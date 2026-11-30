@@ -192,7 +192,7 @@ const AMA_CTL = { threshold: 46, rate: 0.08, floor: 0.03 };
 export const STAT_GROWTH = {
   meet:     { peakAge: 26.5, ref: 50, base: 1.9, cap: 99,  threshold: 52, rate: 0.05, ama: AMA_BAT, decline: 0.66 },
   power:    { peakAge: 28, ref: 50, base: 1.5, cap: 99,  threshold: 52, rate: 0.05, ama: AMA_BAT, decline: 1.78 },
-  eye:      { peakAge: 30, ref: 50, base: 1.5, cap: 99,  threshold: 52, rate: 0.05, ama: AMA_BAT, decline: 0.25 },
+  eye:      { peakAge: 30, ref: 50, base: 1.9, cap: 99,  threshold: 52, rate: 0.05, ama: AMA_BAT, decline: 0.25 },
   defense:  { peakAge: 27, ref: 50, base: 1.7, cap: 99,  threshold: 52, rate: 0.05, decline: 0.80 },
   speed:    { peakAge: 23, ref: 50, base: 0.5, cap: 99,  threshold: 62, rate: 0.03, decline: 5.70 },
   arm:      { peakAge: 25, ref: 50, base: 0.5, cap: 99,  threshold: 62, rate: 0.03, decline: 6.20 },
