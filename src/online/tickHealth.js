@@ -20,37 +20,7 @@ export const TICK_SILENT_MINUTES = TICK_EVERY_MINUTES * 3;
 /** 予定の時刻を過ぎても進んでいないとみなすまでの時間（分）。1回の進行は長くて数分かかる */
 export const TICK_OVERDUE_MINUTES = 10;
 
-export const minutesBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 60000;
-
-// ── 画面（`TickHealth.jsx`）に出す SQL ──────────────────────
-// ⚠ `supabase/cron.example.sql`・`supabase/migrations/202611300001_online_tick_seen.sql` と同じにすること。
-//    食い違うと `online-tick-health-check` が落ちる（片方だけ直して、画面の手順が本番と違う形を案内しないように）
-export const SQL_JOB = `select jobname, schedule, active, command
-from cron.job;`;
-
-export const SQL_RESPONSES = `select created, status_code, left(content::text, 200) as body
-from net._http_response
-order by created desc limit 10;`;
-
-export const SQL_REGISTER = `select cron.schedule('online-turn', '*/5 * * * *', $command$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'online_tick_url' limit 1),
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'online_cron_secret' limit 1)
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 290000
-  );
-$command$);`;
-
-export const SQL_URL = `select name, decrypted_secret
-from vault.decrypted_secrets
-where name = 'online_tick_url';`;
-
-export const SQL_SETUP = `alter table public.online_control
-  add column if not exists last_tick_at timestamptz;
-notify pgrst, 'reload schema';`;
+const minutesBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 60000;
 
 /**
  * 点検の結果。

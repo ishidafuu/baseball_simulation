@@ -318,7 +318,20 @@ export const FIELDER_REST_FATIGUE = 80;
  * 標準は `FIELDER_REST_FATIGUE`。疲労の打撃への響きは 疲労²/1200（60→-3・80→-5・100→-8）。
  * ⚠ アプリは gen-tables で同じ表（Tables.kt の REST_LINES）
  */
-export const REST_LINES = { standard: FIELDER_REST_FATIGUE, early: 60, late: 100 };
+// ⚠ 2026-11-30 に20〜100の10刻みに広げた（いしだ「選手を休ませる目安をトグル型にして、自分で決められるように。
+//    早めの疲労60でも遅い気がします」）。前からある3つの鍵（early・standard・late）はそのまま残す
+//    （保存済みの編成とアプリの古い版が読めるように）。足した鍵は `rest20` のように疲労の数を付けた名前
+export const REST_LINES = {
+  rest20: 20,
+  rest30: 30,
+  rest40: 40,
+  rest50: 50,
+  early: 60,
+  rest70: 70,
+  standard: FIELDER_REST_FATIGUE,
+  rest90: 90,
+  late: 100,
+};
 /** その球団の休ませる目安の疲労（`team.onlineTactics`） */
 export const restFatigueOf = (tactics) => REST_LINES[tactics?.restLine] ?? FIELDER_REST_FATIGUE;
 /** 休ませる野手の代役に選べる守備適性の下限 */

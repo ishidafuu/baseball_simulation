@@ -6,8 +6,7 @@
 //    ここでは ① 判定の表 ② 定期処理が届いたら時刻が残る ③ 管理者だけ ④ 本番の保存先の書き方
 //    （1列だけ PATCH・列が無い環境で定期処理を落とさない）を見る。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { tickHealth, TICK_SILENT_MINUTES, TICK_EVERY_MINUTES, SQL_REGISTER, SQL_SETUP } from '../../src/online/tickHealth.js';
+import { tickHealth, TICK_SILENT_MINUTES } from '../../src/online/tickHealth.js';
 import { createTestStore } from './lib/testStore.mjs';
 import { LeagueService } from '../../server/leagueService.mjs';
 import { routeSignedIn } from '../../server/http.mjs';
@@ -119,22 +118,4 @@ const NOW = '2026-11-30T00:00:00.000Z';
   assert.ok(!store.narrowSelectUnsupported, '列が無いだけで、ほかの読み出しを全列に落としている');
 }
 
-// --- ⑤ 画面に出す SQL が supabase/ の SQL と同じ ----------------------------
-// ⚠ 片方だけ直すと、止まったときの手順が本番と違うジョブを入れ直させてしまう
-{
-  const squash = (text) => text.replace(/\s+/g, ' ').trim();
-  const cron = readFileSync(new URL('../../supabase/cron.example.sql', import.meta.url), 'utf8');
-  const body = (text) => squash(text.slice(text.indexOf('$command$'), text.lastIndexOf('$command$')));
-  assert.equal(body(SQL_REGISTER), body(cron), '画面の「ジョブの入れ直し」が cron.example.sql の中身と違う');
-  const job = cron.match(/\('online-turn', '([^']+)'\)/);
-  assert.ok(job, 'cron.example.sql に online-turn のジョブが無い');
-  assert.ok(SQL_REGISTER.includes(`'online-turn', '${job[1]}'`), '画面の「ジョブの入れ直し」の刻みが cron.example.sql と違う');
-  assert.equal(job[1], `*/${TICK_EVERY_MINUTES} * * * *`, 'cron の刻みと TICK_EVERY_MINUTES が違う');
-  const migration = squash(
-    readFileSync(new URL('../../supabase/migrations/202611300001_online_tick_seen.sql', import.meta.url), 'utf8')
-      .replace(/--.*$/gm, ''),
-  );
-  assert.equal(squash(SQL_SETUP), migration, '画面の「点検の準備」が 202611300001_online_tick_seen.sql と違う');
-}
-
-console.log('■ 自動進行の点検: OK（判定の表 / 届いたら時刻が残る / 管理者だけ / 本番は1列だけ書き、列が無くても定期処理を落とさない / 画面の SQL が supabase/ と同じ）');
+console.log('■ 自動進行の点検: OK（判定の表 / 届いたら時刻が残る / 管理者だけ / 本番は1列だけ書き、列が無くても定期処理を落とさない）');

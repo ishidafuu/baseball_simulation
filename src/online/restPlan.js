@@ -92,7 +92,10 @@ export function planRest(starters, bench, leaving = null, restAt = FIELDER_REST_
   //    画面（`tapLineup.js` の `canPlayField`・アプリの `isActive`）と同じ条件
   if (!starters.every((s) => s.player && s.player.isActive !== false)) return null;
   const fielders = bench.filter((p) => p && p.isActive !== false && p.position !== 'pitcher');
-  const fresh = fielders.filter((p) => (p.fatigue || 0) < SUBSTITUTE_FRESH_FATIGUE);
+  // ⚠ 「疲れの抜けた控え」は休ませる目安より下でもあること。目安を30などにすると、疲労32の先発を
+  //    疲労38の控え（40未満なので前は「疲れの抜けた控え」）と入れ替えていた（2026-11-30 に目安を20から選べるようにした）
+  const freshBelow = Math.min(SUBSTITUTE_FRESH_FATIGUE, restAt);
+  const fresh = fielders.filter((p) => (p.fatigue || 0) < freshBelow);
   // ⚠ その日の二刀流の先発（`leaving`）は守備に残らない（2026-11-20 監査）。以前は残る先発として
   //    数え、二刀流を遊撃へ回して遊撃手を休ませる案を作っていた。その後 `benchTwoWayStarter` が
   //    二刀流を外して空いた遊撃に、いま休ませた遊撃手を戻していた（画面は「休みます」）

@@ -88,9 +88,21 @@ export const TACTIC_FIELDS = {
   //    ある程度の疲労が溜まると控えと入れ替えるシステムが欲しい」）。入れ替えそのものは前から全球団に
   //    効いている（`server/dailyLineup.mjs` の `restTiredFielders`。疲労80から）。ここで早め・遅めを選べる。
   //    疲労の値は `src/online/shared.js` の `REST_LINES`。指導者は決めない（`TACTIC_OWNERS` に無い）
+  //    ⚠ 2026-11-30 に疲労20〜100の10刻み（9つ）から選ぶ形にした（いしだ「トグル型にして、自分で決められるように」）。
+  //    並びは低い順。既定は標準（80）で、**最初の値ではない**ので `TACTIC_DEFAULTS` で名指しする
   restLine: [
-    '疲れた野手を休ませる目安',
-    { standard: '標準（疲労80から）', early: '早め（疲労60から）', late: '遅め（疲労100から）' },
+    '疲れた野手を休ませる目安（疲労）',
+    {
+      rest20: '20',
+      rest30: '30',
+      rest40: '40',
+      rest50: '50',
+      early: '60',
+      rest70: '70',
+      standard: '80（標準）',
+      rest90: '90',
+      late: '100',
+    },
   ],
 };
 
@@ -196,7 +208,9 @@ export const TACTIC_DEFAULTS = Object.fromEntries(
     key,
     ['pinchHitFrom', 'defenseFrom', 'starterLimit'].includes(key)
       ? 0
-      : Object.keys(options)[0],
+      : key === 'restLine'
+        ? 'standard'
+        : Object.keys(options)[0],
   ]),
 );
 export function tacticalChance(chance, setting) {
