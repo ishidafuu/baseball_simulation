@@ -27,7 +27,7 @@
 // ============================================================
 import { getRandomSurname, getRandomGivenName } from '../data/playerNames.js';
 import { hashSeed, withSeededRandom } from '../game/rng.js';
-import { TACTIC_FIELDS, STRATEGY_FIELDS } from './tactics.js';
+import { TACTIC_FIELDS, TACTIC_DEFAULTS, STRATEGY_FIELDS } from './tactics.js';
 import { poleStats, playerWish, menuForStat } from '../season/trainingPolicy.js';
 import { NEED_STATS, needStatValue } from './teamNeeds.js';
 import { overallScore } from './tryoutPlan.js';
@@ -460,13 +460,13 @@ export function staffTactics({
       settingLabel: optionLabel(
         TACTIC_FIELDS,
         key,
-        setting ?? Object.keys(TACTIC_FIELDS[key][1])[0],
+        setting ?? TACTIC_DEFAULTS[key],
       ),
       value: outTactics[key] ?? null,
       valueLabel: optionLabel(
         TACTIC_FIELDS,
         key,
-        outTactics[key] ?? Object.keys(TACTIC_FIELDS[key][1])[0],
+        outTactics[key] ?? TACTIC_DEFAULTS[key],
       ),
       by,
     });

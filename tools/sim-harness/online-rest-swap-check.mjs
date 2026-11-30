@@ -24,7 +24,10 @@ import {
   FIELDER_REST_FATIGUE,
   FIELDER_FORCE_REST_FATIGUE,
   SUBSTITUTE_MIN_FITNESS,
+  REST_LINES,
+  restFatigueOf,
 } from '../../src/online/shared.js';
+import { TACTIC_DEFAULTS } from '../../src/online/tactics.js';
 
 const POSITIONS = ['catcher', 'first', 'second', 'short', 'third', 'left', 'center', 'right'];
 // 本職だけを守れる8人（適性は本職100・ほかは0）と、投手1人
@@ -211,6 +214,28 @@ const snapshot = (t) => JSON.stringify(t.lineupSettings.battingOrder);
     POSITIONS.map((position, i) => ({ player: t.players[i], position })),
     [],
   ), null, '起用できない先発が居るのに休養を組んだ');
+}
+
+// --- 5'. 休ませる目安を低くしたとき（2026-11-30 に疲労20〜100から選べるようにした）
+//     目安より疲れた控えとは入れ替えない（目安30で、疲労32の先発を疲労38の控えと入れ替えていた）
+{
+  const starters = POSITIONS.map((position, i) => ({
+    player: { id: i + 1, position, fatigue: position === 'short' ? 32 : 0, positionFitness: { [position]: 100 }, batting: { meet: 50, power: 50 } },
+    position,
+  }));
+  const spare = (fatigue) => [{ id: 30, position: 'short', fatigue, positionFitness: { short: 100 }, batting: { meet: 50, power: 50 } }];
+  assert.equal(planRest(starters, spare(38), null, 30), null, '目安30で、先発より疲れた控えと入れ替えた');
+  assert.deepEqual(planRest(starters, spare(10), null, 30)?.resting, [4], '目安30で、疲れの抜けた控えが居るのに休ませない');
+  // 標準（80）の線は前のまま（控えは疲労40未満なら入れる）
+  const tiredStarters = starters.map((s) => (s.position === 'short' ? { ...s, player: { ...s.player, fatigue: 85 } } : s));
+  assert.deepEqual(planRest(tiredStarters, spare(38))?.resting, [4], '標準の目安で、疲労38の控えを使わなくなった');
+  // 選べる目安は20〜100の10刻みで、既定は標準80（保存の鍵は前のものを残す）
+  assert.deepEqual(Object.values(REST_LINES), [20, 30, 40, 50, 60, 70, 80, 90, 100]);
+  assert.equal(REST_LINES.early, 60);
+  assert.equal(REST_LINES.late, 100);
+  assert.equal(TACTIC_DEFAULTS.restLine, 'standard');
+  assert.equal(restFatigueOf({ restLine: 'rest30' }), 30);
+  assert.equal(restFatigueOf({}), 80);
 }
 
 // --- 6. 本物の初期の名簿（12球団）で、疲れたレギュラーの全部の組み合わせ
