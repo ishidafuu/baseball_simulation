@@ -280,7 +280,7 @@ export const TRAINING_MENUS = {
     //    長打集中のパワーは +3.45 で不変、打撃練習のミート（+1.83）・選球眼（+2.84）も不変。
     //    ⚠ ミート・パワーに共通で掛かる `CAMP_BAT_GROWTH_MULT`（0.8）とは別の軸。
     //      あちらを下げるとミートと長打集中まで動く。
-    growthMultipliers: { power: 0.45, eye: 1.0, bunt: 0.3 },
+    growthMultipliers: { power: 0.45, eye: 1.5, bunt: 0.3 },
     category: 'batting'
   },
   baserunning: {
@@ -1713,7 +1713,7 @@ export function executeCampTraining(player, trainingType, newPitchType, staffBon
       const effort = EFFORT_DAMP[targetStat];
       if (effort) dampCurve = effort;
       const dampFactor = highStatDamp(currentValue, dampCurve, isIntensive,
-        targetStat === 'velocity' ? Infinity : INTENSIVE_ZERO_MAX,
+        targetStat === 'velocity' ? Infinity : targetStat === 'control' ? 72 : INTENSIVE_ZERO_MAX,
         targetStat === 'velocity' ? VELOCITY_INTENSIVE_WINDOW : INTENSIVE_DAMP_WINDOW);
       const adjustedBaseGrowth = Math.max(0, stochasticRound(rawGrowth * growthMult * dampFactor));
 
