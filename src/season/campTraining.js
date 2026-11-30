@@ -342,7 +342,7 @@ export const TRAINING_MENUS = {
     //      ので、0.4/0.6 の2点（+0.67 / +0.93）から直線で読むこと。
     //      切片の約 +0.15 は覚醒ぶん（係数が掛からない）。
     //    到達点（上と同じ測り方の15年後）: 標準 58.3→**59.0** / 意識90・器用80 65.1→**67.6**。
-    growthMultipliers: { control: 0.55, stamina: 0.5 },
+    growthMultipliers: { control: 0.4, stamina: 0.5 },
     category: 'pitching'
   },
   velocity: {
