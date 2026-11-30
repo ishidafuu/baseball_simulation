@@ -280,7 +280,7 @@ export const TRAINING_MENUS = {
     //    長打集中のパワーは +3.45 で不変、打撃練習のミート（+1.83）・選球眼（+2.84）も不変。
     //    ⚠ ミート・パワーに共通で掛かる `CAMP_BAT_GROWTH_MULT`（0.8）とは別の軸。
     //      あちらを下げるとミートと長打集中まで動く。
-    growthMultipliers: { power: 0.45, eye: 1.0, bunt: 0.3 },
+    growthMultipliers: { power: 0.45, eye: 1.5, bunt: 0.3 },
     category: 'batting'
   },
   baserunning: {
