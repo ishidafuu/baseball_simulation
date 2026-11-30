@@ -1713,7 +1713,7 @@ export function executeCampTraining(player, trainingType, newPitchType, staffBon
       const effort = EFFORT_DAMP[targetStat];
       if (effort) dampCurve = effort;
       const dampFactor = highStatDamp(currentValue, dampCurve, isIntensive,
-        targetStat === 'velocity' ? Infinity : INTENSIVE_ZERO_MAX,
+        targetStat === 'velocity' ? Infinity : targetStat === 'control' ? 78 : INTENSIVE_ZERO_MAX,
         targetStat === 'velocity' ? VELOCITY_INTENSIVE_WINDOW : INTENSIVE_DAMP_WINDOW);
       const adjustedBaseGrowth = Math.max(0, stochasticRound(rawGrowth * growthMult * dampFactor));
 
