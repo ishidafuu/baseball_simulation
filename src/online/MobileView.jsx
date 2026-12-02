@@ -226,7 +226,7 @@ export default function MobileView(props) {
                   pages={['lineup', 'rotation']}
                 />
               )}
-              {shown.teamName === view.teamName && <StaffReport report={view.staffReport} />}
+              {shown.teamName === view.teamName && <StaffReport report={view.staffReport} fold />}
             </>
           )}
         </TeamRoster>

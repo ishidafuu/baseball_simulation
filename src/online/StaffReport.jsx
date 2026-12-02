@@ -9,12 +9,22 @@ import { useTradeStart } from './tradeStart.js';
 // ⚠ 作戦は「方針・采配へ」で開くだけ。勝手に替えない
 // ============================================================
 
-export default function StaffReport({ report, open }) {
+// `fold`: 畳んで出す（スマホWeb の選手。名簿が画面の高さいっぱいに伸びて中で流れる形なので、
+//   開いたままだと名簿が潰れて行の上に重なり、名簿の行が押せなかった。監査 2026-12-02）
+export default function StaffReport({ report, open, fold = false }) {
   const startTrade = useTradeStart();
   if (!report) return null;
+  const title = `編成会議（${report.games}試合の時点）`;
+  const Box = fold ? 'details' : 'section';
   return (
-    <section className="online-card online-diagnosis online-staff-report" aria-label="編成会議">
-      <h2>編成会議（{report.games}試合の時点）</h2>
+    <Box className="online-card online-diagnosis online-staff-report" aria-label="編成会議">
+      {fold ? (
+        <summary>
+          <h2>{title}</h2>
+        </summary>
+      ) : (
+        <h2>{title}</h2>
+      )}
       <p className="online-muted">
         スタッフが{report.every}試合ごとに、裏で作戦を替えた試合を戦わせて比べ、調べた時点でCPU球団が受けるトレードを探しています（その後の試合で変わることがあります）。
         本物の試合・成績には何も残りません。
@@ -62,6 +72,6 @@ export default function StaffReport({ report, open }) {
           </article>
         )}
       </div>
-    </section>
+    </Box>
   );
 }

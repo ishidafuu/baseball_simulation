@@ -377,6 +377,12 @@
 .online-mobile .online-team-selector { padding: 4px 12px; }
 .online-mobile .online-team-selector select { flex: 1; width: 0; }
 .online-mobile .online-team-roster > .online-compact-roster { flex: 1; min-height: 0; }
+/* 名簿の下のカード（チーム診断・編成会議）は縮めない。編成会議（畳んだ details）を開いたら、
+   名簿ごと縦に流す（名簿が潰れて行の上にカードが重なり、押せなかった。監査 2026-12-02） */
+.online-mobile .online-team-roster > .online-card:not(.online-compact-roster) { flex: none; }
+.online-mobile.online-compact-shell .online-team-roster:has(> .online-staff-report[open]) { flex: none; display: block; }
+.online-mobile .online-staff-report > summary { cursor: pointer; }
+.online-mobile .online-staff-report > summary h2 { display: inline; }
 
 .online-mobile .online-roster-toolbar > div:first-child select { width: 126px; max-width: 100%; font-size: 12px; padding: 3px; min-height: 28px; }
 /* ⚠ 球団の切り替えがあるときは、選択欄と「今季 · 24人」を縦に積む。
