@@ -1,1 +1,2 @@
-blank_issues_enabled: true
+# 選ぶ手間をなくすため、白紙の issue は出さない（質問もテンプレートの1欄目へ）。
+blank_issues_enabled: false

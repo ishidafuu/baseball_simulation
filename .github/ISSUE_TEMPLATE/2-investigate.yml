@@ -1,0 +1,17 @@
+# コードは変えない。Claude はソースを読み、答えやまとめを issue のコメントで返す（.github/workflows/claude-issue.yml）。
+name: 調査・相談
+description: コードは変えずに、調べて答える・まとめる（仕組みの質問・数字の決まり方・案の相談など）
+labels: ["調査・相談"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 知りたいこと・相談したいこと
+      placeholder: 例）ドラフトで CPU の球団はどうやって指名する選手を決めている？
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: 画像・参考（あれば）
+      description: ドラッグで貼れます。

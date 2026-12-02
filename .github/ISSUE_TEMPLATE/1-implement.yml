@@ -1,0 +1,28 @@
+# 迷わないよう3欄だけ。Claude（.github/workflows/claude-issue.yml）は「### 欄の名前」の下を読む。
+name: 実装・修正
+description: 直してほしい・変えてほしい・足してほしい（Claude がすぐ直して、ice-north へ PR を出します）
+labels: ["実装・修正"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        書くとすぐに Claude が読んで直し、ice-north へ PR を出します（数分〜30分ほど）。マージすると反映されます。
+        分からないところは、この下のコメントで Claude から質問します。1件に1つの要望だと助かります。
+  - type: textarea
+    id: request
+    attributes:
+      label: してほしいこと
+      description: 今どうなっていて、どうなってほしいか。「おまかせ」でも構いません。
+      placeholder: 例）トレードで相手の選手を選んでも、下の合計が変わらない。選んだら合計に入ってほしい。
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: どの画面で・どう操作したか（わかれば）
+      placeholder: 例）オンラインのPC版、トレード画面で相手の球団を選んだ後
+  - type: textarea
+    id: media
+    attributes:
+      label: 画面の写真（あれば）
+      description: ドラッグで貼れます。（Claude からは画像が見えないことがあるので、文でも書いてもらえると確実です）
