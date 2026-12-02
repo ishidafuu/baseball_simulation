@@ -1,4 +1,4 @@
-# 新しい見た目（試作）の字を書き出す。見出し・本文の日本語・数字と英字は使う字だけに絞る。
+# 新しい見た目の字を書き出す。見出し・本文の日本語・数字と英字は使う字だけに絞る。
 #   pip install fonttools brotli
 #   python3 tools/look-fonts.py <フォントのフォルダ>
 # フォルダには google/fonts の次の TTF を置く:

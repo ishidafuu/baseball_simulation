@@ -13,7 +13,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 // ============================================================
-// 球団ロゴ（新しい見た目（試作））の**描く側**。Web 版 `src/online/look/logoArt.js` と、
+// 球団ロゴ（新しい見た目）の**描く側**。Web 版 `src/online/look/logoArt.js` と、
 // `logoData.js` の `openLayer`・`logoParts.js` の色と字の幅の写し。答え合わせは `LookTest`
 // （期待値は mobile/tools/expect-look.mjs が書き出す）。どちらかを変えたら両方を直す。
 // 図形・字の幅の表は `Tables.kt`（mobile/tools/gen-tables.mjs が Web 版から書き出す）。

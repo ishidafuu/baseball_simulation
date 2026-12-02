@@ -307,7 +307,7 @@ export function photoCaption(tone, s, ls) {
   else if (f?.walkOff === true && innings != null && lastRuns != null) text = `${innings}回裏に${lastRuns}点を奪われた${park}の得点板`;
   else if (f?.walkOff === true) text = `サヨナラ負けを喫した${park}の得点板`;
   else if (tone === TONE.Win && s.theirs === 0) text = `相手の欄に0が並んだ${park}の得点板`;
-  else if (tone === TONE.Win && f?.winningHit != null) text = `${f.winningHit.inning}回に勝ち越した${park}の得点板`;
+  else if (tone === TONE.Win && f?.winningHit != null) text = `${f.winningHit.inning}回に${f.winningHit.did}${park}の得点板`;
   else if (tone === TONE.Lose && s.ours === 0) text = `0が並んだ${park}の得点板`;
   else text = `${park}の得点板`;
   return `▲${text}`;

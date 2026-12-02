@@ -718,6 +718,39 @@ try {
   }
 }
 
+// --- セットの選手の id が世界のほかの選手と重ならない ----------------------
+// ⚠ セットの id は `種 × 1000 + 番号`。種が小さいと企業・クラブの選手（21001〜）と重なり、
+//    トライアウトでクラブから来た人と同じ id になって「同じ選手が2球団」に見えた
+//    （10年シミュの種22: 29477 が鳥取のセットの選手とオール苫小牧の選手）。入れるときに付け替える
+{
+  const { createLeague, submitPhase } = await import('../../server/leagueEngine.mjs');
+  const { quiet } = await import('./lib/quiet.mjs');
+  const now = '2026-10-28T00:00:00Z';
+  const league = quiet(() => createLeague({ seed: 22, members: [{ userId: 'a' }, { userId: 'b' }], now }));
+  assert.equal(league.phase?.kind, 'pack_select', '種22のリーグが初期メンバー選びから始まらない');
+  const clash = new Set((league.packs || []).flatMap((p) => p.players.map((x) => x.id)));
+  const worldIds = Object.values(league.game.teams).flatMap((t) => (t.players || []).map((x) => x.id));
+  assert.ok(worldIds.some((id) => clash.has(id)), '種22のセットの id が世界と重ならなくなった（この検査の前提が崩れた。重なる種を選び直す）');
+  for (const m of league.members)
+    quiet(() => submitPhase(league, m.userId, { phaseId: league.phase.id, plan: defaultPhasePlan(league, m.teamName), ready: true }, now));
+  assert.notEqual(league.phase?.kind, 'pack_select', '初期メンバー選びが終わらない');
+  const owner = new Map();
+  const twice = [];
+  for (const [name, t] of Object.entries(league.game.teams))
+    for (const x of t.players || []) {
+      if (owner.has(x.id)) twice.push(`${x.id} ${owner.get(x.id)}/${name}`);
+      owner.set(x.id, name);
+    }
+  assert.deepEqual(twice.slice(0, 5), [], `同じ選手 id が2球団に居る（${twice.length}件）`);
+  // 打順・投手起用は付け替えた後の id で作る
+  for (const name of league.season.settings.teamNames) {
+    const t = league.game.teams[name];
+    const ids = new Set(t.players.map((x) => x.id));
+    for (const id of (t.battingOrder || []).map((x) => (typeof x === 'object' ? x?.id : x)).filter((x) => x != null))
+      assert.ok(ids.has(id), `${name} の打順に名簿に居ない id ${id}`);
+  }
+}
+
 console.log(
-  `■ 初期メンバーセット: OK（${PACK_COUNT}セット×${PACK_SIZE}人 / 出身の高校・大学（在学の印は付けない）/ 構成と格の型がばらけ、型の決まりを守る / 同じ枠の平均からの開きが3%以内 / 19〜32歳（衰える年齢も混ざる）/ 版1・版2は前の作り方のまま / 作り直しても同じ24人 / 取り合いを解く / 288人が重複しない / 途中参加は次のキャンプで入れ替わる）`,
+  `■ 初期メンバーセット: OK（${PACK_COUNT}セット×${PACK_SIZE}人 / 出身の高校・大学（在学の印は付けない）/ 構成と格の型がばらけ、型の決まりを守る / 同じ枠の平均からの開きが3%以内 / 19〜32歳（衰える年齢も混ざる）/ 版1・版2は前の作り方のまま / 作り直しても同じ24人 / 取り合いを解く / 288人が重複しない / 途中参加は次のキャンプで入れ替わる / セットの id は世界のほかの選手と重ならない）`,
 );

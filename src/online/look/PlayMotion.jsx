@@ -1,5 +1,5 @@
 // ============================================================
-// 新しい見た目（試作）: 「動きで見る」の絵。夜の球場で、選手と球を `playMotion.js` の軌跡どおりに動かす。
+// 新しい見た目: 「動きで見る」の絵。夜の球場で、選手と球を `playMotion.js` の軌跡どおりに動かす。
 //
 // ここは canvas と時計だけ。中身は別の所が決める:
 //   どこへ・いつ = `playMotion.js`、カメラ = `motionCamera.js`、姿勢 = `motionPose.js`、
@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { teamLook, NEUTRAL_LOOK } from './teamLook.js';
 import { stadiumScene } from './sceneArt.js';
 import { makeStage, stadiumOf, paintFrame } from './motionPaint.js';
-import { VIEW_W, VIEW_H } from './motionCamera.js';
+import { VIEW_W, VIEW_H, replayWindow } from './motionCamera.js';
 import { teamCity, teamShort } from '../gameText.js';
 
 /** 絵の中で使う字（`look.css` の @font-face。canvas は使うだけでは読みにいかないので先に読む） */
@@ -54,7 +54,14 @@ function useMotionFonts() {
  * @param replayKey 変えると頭から
  * @param onDone 動きが終わったとき
  */
-export default function PlayMotion({ game, scene, before, speed = 1, replayKey = 0, onDone }) {
+// リプレイ（スロー）の速さ
+const REPLAY_SPEED = 0.4;
+
+/**
+ * @param replay リプレイ（スロー）で流すなら理由の文字（「ホームラン」など）。`replayWindow` の区間だけを、
+ *   寄ったカメラ（`replayTrack`）でゆっくり流す。null ならふだんの動き
+ */
+export default function PlayMotion({ game, scene, before, speed = 1, replayKey = 0, replay = null, onDone }) {
   const canvasRef = useRef(null);
   const fonts = useMotionFonts();
   const home = teamLook(game.home) || NEUTRAL_LOOK;
@@ -109,9 +116,12 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
       canvas.width = width;
       canvas.height = height;
     }
-    if (clock.current.stage !== stage || clock.current.replay !== replayKey) clock.current = { stage, replay: replayKey, t: 0, done: false };
-    const c = clock.current;
     const { motion } = stage;
+    const [from, to] = replay ? replayWindow(motion) : [0, motion.duration];
+    if (clock.current.stage !== stage || clock.current.replay !== replayKey || clock.current.slow !== replay)
+      clock.current = { stage, replay: replayKey, slow: replay, t: from, done: false };
+    const c = clock.current;
+    const paint = (t) => paintFrame(ctx, stage, stadium, t, width, { replay });
     const finish = () => {
       if (c.done) return;
       c.done = true;
@@ -120,7 +130,8 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       // 動かさない: 結果の文字が出ている所を1枚
       const last = motion.marks[motion.marks.length - 1];
-      paintFrame(ctx, stage, stadium, last ? Math.min(motion.duration, last.t + 0.6) : motion.duration, width);
+      // ⚠ リプレイも流さない（同じ絵になるので、すぐ終わったことにする）
+      paint(last ? Math.min(motion.duration, last.t + 0.6) : motion.duration);
       finish();
       return undefined;
     }
@@ -128,10 +139,11 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
     let prev = null;
     const tick = (now) => {
       // 1コマで進むのは最大0.1秒（タブを離れていた間のぶんを飛ばさない）
-      if (prev != null) c.t = Math.min(motion.duration, c.t + Math.min(0.1, (now - prev) / 1000) * speedRef.current);
+      const rate = speedRef.current * (replay ? REPLAY_SPEED : 1);
+      if (prev != null) c.t = Math.min(to, c.t + Math.min(0.1, (now - prev) / 1000) * rate);
       prev = now;
-      paintFrame(ctx, stage, stadium, c.t, width);
-      if (c.t >= motion.duration) {
+      paint(c.t);
+      if (c.t >= to) {
         finish();
         return;
       }
@@ -139,7 +151,7 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [stage, home, away, homeCity, width, fonts, replayKey]);
+  }, [stage, home, away, homeCity, width, fonts, replayKey, replay]);
   return (
     <canvas
       ref={canvasRef}
@@ -147,7 +159,8 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
       width={VIEW_W}
       height={VIEW_H}
       role="img"
-      aria-label={`動きで見る: ${scene.batter?.name || ''} ${scene.phrase || ''}`}
+      aria-label={`動きで見る${replay ? '（リプレイ）' : ''}: ${scene.batter?.name || ''} ${scene.phrase || ''}`}
+      data-replay={replay ? 'on' : undefined}
     />
   );
 }

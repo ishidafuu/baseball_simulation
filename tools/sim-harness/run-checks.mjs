@@ -55,8 +55,12 @@ const CHECKS = [
   // 高さと球種の噛み合い（高めの速球は振らせて当てさせない・低めの速球は手が出ない）
   { name: 'pitch-height-check', group: 'quick', slow: 1 },
   { name: 'doc-check', group: 'quick', slow: 1 },
+  // アプリが写している Web 版のファイルが android.yml の paths に入っているか（足し忘れで写しが古いまま残った）
+  { name: 'app-paths-check', group: 'quick', slow: 1 },
   // 社会人・独立の最初の名簿に投手が4人以上いるか（投手0人で試合が壊れた）
   { name: 'corporate-roster-check', group: 'quick', slow: 1 },
+  // オンラインの見た目のファイルを順番どおりに全部読む・幅の境目は決めた値だけ
+  { name: 'online-css-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-config-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-pyramid-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-membership-check', group: 'quick', online: true, slow: 1 },
@@ -82,7 +86,7 @@ const CHECKS = [
   { name: 'online-owner-five-check', group: 'quick', online: true, slow: 2 },
   { name: 'online-owner-extra-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-history-analysis-check', group: 'quick', online: true, slow: 1 },
-  // 新しい見た目（試作）: 土地・愛称の表、12球団で色と字が重ならない、年齢で顔が変わらない
+  // 新しい見た目: 土地・愛称の表、12球団で色と字が重ならない、年齢で顔が変わらない
   { name: 'online-look-check', group: 'quick', online: true, slow: 1 },
   // 球団ロゴ（絵の表と絵の形の突き合わせ・型どおりのロゴが保存できる・保存の確かめ・ビュー）
   { name: 'online-logo-check', group: 'quick', online: true, slow: 15 },
@@ -111,6 +115,8 @@ const CHECKS = [
   { name: 'online-parts-check', group: 'check', online: true, slow: 45 },
   { name: 'online-past-games-check', group: 'check', online: true, slow: 200 },
   { name: 'online-roster-recovery-check', group: 'check', online: true, slow: 27 },
+  // 自由契約の選手（シーズン中の獲得・CPU の補充・その年のトレードの値段・自主トレ。先方要望 #18）
+  { name: 'online-free-agent-check', group: 'check', online: true, slow: 14 },
   { name: 'online-snapshot-check', group: 'check', online: true, slow: 8 },
   { name: 'online-records-check', group: 'check', online: true, slow: 52 },
   // プロ野球への道（年0〜3人の指名・ご褒美・球団史とリーグ記録）
@@ -138,17 +144,6 @@ const CHECKS = [
     online: true,
     slow: 80,
     args: [harness('online-view-contract-check'), '--year'],
-  },
-  // 固定の種で回した結果（一人用の自動試合・オンラインの開幕40回と参加者のビュー）が記録と同じか。
-  // 動きを変えない整理の安全網。狙って結果を変えたら `--update` で書き直す（replay-hashes.json）
-  { name: 'replay-hash-check', group: 'check', online: true, slow: 40 },
-  // 同じものを年度更新をまたいで次の年の最初の試合まで（約2分）
-  {
-    name: 'replay-hash-check-year',
-    group: 'full',
-    online: true,
-    slow: 150,
-    args: [harness('replay-hash-check'), '--year'],
   },
   // アプリの共通部（mobile/shared）に写した表と計算の期待値が、Web 版と食い違っていないか（どれも0.2秒未満）。
   // ⚠ 写し元（src/）だけを変えたときに気づくため、mobile を触らなくても毎回回す（android.yml は paths で絞っている）
@@ -184,6 +179,9 @@ const DIST_UI = [
 // ここに無い *-check.mjs は、別の手順で回すもの。サーバーやブラウザが要る通し検査と、
 // 長くかかる通年検査（CI では別の手順・ジョブ）。
 const SEPARATE = [
+  // check:replay（固定の種で回した結果を main との分かれ目と比べる。比べる相手も回すので約1分半。
+  // CI は check.yml の replay ジョブ。整理の PR だけ違ったら落とす）
+  'replay-hash-check',
   'online-engine-check', // check:online:season
   'online-size-budget-check', // check:online:size（保存とビューの大きさの上限。1年と少し進めるので約3分）
   'online-ui-check', // check:online:ui（開発サーバー2つが要る）

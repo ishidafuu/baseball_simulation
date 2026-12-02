@@ -1,4 +1,4 @@
-// 新しい見た目（試作）の「ホーム画面に追加」の絵（public/look-icon-*.png）を書き出す。
+// 新しい見た目の「ホーム画面に追加」の絵（public/look-icon-*.png）を書き出す。
 //   node tools/look-icon.mjs
 // 絵はコードで描く（夜の球場の色に白い球と赤い縫い目）。⚠ 周りに余白を取る（丸く切る端末がある）
 import { chromium } from 'playwright';

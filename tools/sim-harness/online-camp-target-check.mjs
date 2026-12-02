@@ -152,4 +152,23 @@ const roster = () => league.game.teams[name].players;
   }
   assert.deepEqual([...formsSeen], [to], `フォームが選んだ形以外に動いた: ${[...formsSeen]}`);
 }
+// ------------------------------------------------------------------ 4. CPU球団の最後の捕手は、サブポジ練習の後も捕手のまま
+// ⚠ 適性への合わせ（`syncPositionToFitness`）で唯一の捕手が一塁へ移り、その球団が1年捕手なしになっていた
+{
+  const cpu = league.season.settings.teamNames.find((n) => !league.members.some((m) => m.teamName === n));
+  const players = league.game.teams[cpu].players;
+  const catchers = players.filter((p) => p.position === 'catcher');
+  assert.ok(catchers.length > 0, 'CPU球団に捕手がいない（検査の前提）');
+  // 捕手を1人だけにし、その人の適性を一塁寄りにする
+  for (const c of catchers.slice(1)) c.position = 'first';
+  const last = catchers[0];
+  last.positionFitness = { ...(last.positionFitness || {}), catcher: 20, first: 95 };
+  const plan = { policy: { mode: 'recommended' }, players: {}, main: {}, sub: { [last.id]: 'subposition' }, subTarget: { [last.id]: 'first' } };
+  loadLeagueWorld(league);
+  quiet(() => runCampRound(league, cpu, plan));
+  league.game = captureLeagueWorld();
+  const after = league.game.teams[cpu].players;
+  assert.equal(after.find((p) => p.id === last.id).position, 'catcher', 'CPU球団の最後の捕手がサブポジ練習の後に別の位置へ移った');
+  assert.ok(after.some((p) => p.position === 'catcher'), 'CPU球団が捕手なしになった');
+}
 console.log('online-camp-target-check PASS');

@@ -21,7 +21,7 @@ val CAMP_MENUS: List<Menu> = listOf(
 )
 val CAMP_SUB_MENUS: List<Menu> = listOf(
     Menu("physique", "基礎体力", "🏃", "体力+2〜4/クール確定・体幹+0〜1（投手：スタミナ+1〜2も）", only = null),
-    Menu("weight", "ウエイト", "🏋️", "体幹+2〜4（確定）・パワー+0〜1・肩力+0〜1", only = null),
+    Menu("weight", "ウエイト", "🏋️", "体幹+2〜4（体幹60から伸びにくく、85で止まる）・パワー+0〜1・肩力+0〜1", only = null),
     Menu("stretch", "ストレッチ", "🧘", "野手：ミート/パワー/選球眼/走力/肩/守備からランダム1能力+1。投手：制球/球速/スタミナ/肩/守備/ミートからランダム1能力+1。回復力30%UP", only = null),
     Menu("long_throw", "遠投", "🎯", "肩力を重点強化（+0〜3）投手は球速連動", only = null),
     Menu("eye", "選球眼練習", "👁️", "選球眼を強化（+0〜2）", only = null),
@@ -98,7 +98,7 @@ val SEASON_STEPS: List<SeasonStep> = listOf(
 val CAMP_POLICY_GUIDE: Map<String, Pair<String, String>> = mapOf(
     "balanced:skill" to ("選球眼+2 ミート+2 パワー+1 回復+1" to "スタミナ+5 制球+1 回復+1 肩力+1 球速+1"),
     "balanced:physique" to ("体力+12 体幹+2 盗塁+2 バント+1" to "体力+12 スタミナ+10 体幹+2 球速+2"),
-    "sharpen:skill" to ("ミート+2 選球眼+1 守備+1（いちばん高い能力に集中）" to "制球+2 守備+2"),
+    "sharpen:skill" to ("ミート+2 選球眼+1 守備+1（いちばん高い能力に集中）" to "守備+2 制球+1"),
     "sharpen:physique" to ("体幹+11 パワー+2 肩力+2 盗塁+2" to "体幹+10 肩力+2 球速+2 守備+2 スタミナ+1"),
     "patch:skill" to ("守備+2 盗塁+1 選球眼+1 ミート+1・守備位置の適性（いちばん低い能力を底上げ）" to "守備+3 スタミナ+2"),
     "patch:physique" to ("体力+12 盗塁+2 体幹+2 バント+1" to "体力+12 スタミナ+9 体幹+2 球速+1"),

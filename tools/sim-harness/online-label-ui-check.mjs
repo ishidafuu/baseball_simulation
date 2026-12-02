@@ -463,15 +463,25 @@ try {
     // 候補は選んだ地方の地名だけに絞る
     const hokkaidoCount = KNOWN_CITIES.filter((name) => regionOfCity(name) === 'hokkaido').length;
     assert.ok(hokkaidoCount > 0 && hokkaidoCount < KNOWN_CITIES.length, '前提: 地方で絞れない');
+    // ⚠ 地域名の欄は自分の候補（`list` の先）を使う。id が固定だと、ほかに名前の欄が出ている画面で
+    //    同じ id が2つになり、先の方の候補を引いた（監査 2026-11-29）
+    const listId = await cityBox.getAttribute('list');
+    assert.ok(listId, '地域名の欄に候補が付いていない');
+    const sameIds = await p.evaluate(
+      (id) => document.querySelectorAll(`datalist[id="${CSS.escape(id)}"]`).length,
+      listId,
+    );
+    assert.equal(sameIds, 1, `地域名の候補の id が画面に${sameIds}つある`);
+    const cityOptions = rename.locator(`datalist[id="${listId}"] option`);
     assert.equal(
-      await rename.locator('#online-city-options option').count(),
+      await cityOptions.count(),
       hokkaidoCount,
       '地域名の候補を選んだ地方で絞っていない',
     );
     // 地方を選ばなければ全部の候補
     await regionBox.selectOption('');
     assert.equal(
-      await rename.locator('#online-city-options option').count(),
+      await cityOptions.count(),
       KNOWN_CITIES.length,
       '地方を選ばないときの候補の数が表と違う',
     );
@@ -616,6 +626,8 @@ try {
         .innerText(),
       '70',
     );
+    // ⚠ 小窓はふわっと出る（新しい見た目の `look-pop`。少し縮んだ形から開く）ので、動きが終わってから測る
+    await d.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const detailBounds = await d.boundingBox();
     assert.ok(
       Math.abs(detailBounds.width - width) <= 1,

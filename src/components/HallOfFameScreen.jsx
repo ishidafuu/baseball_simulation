@@ -10,6 +10,7 @@ import { SECOND_CAREER_META } from '../season/secondCareer.js';
 import PlayerDetailModal from './PlayerDetailModal.jsx';
 import SoloHonors from './SoloHonors.jsx';
 import { formatInnings } from '../utils/physics.js';
+import { eraValue } from '../utils/pitchingRates.js';
 
 const NPB_TEAMS_CE = [
   { name: '読売ジャイアンツ', short: '読売', color: '#FF6600', flag: 'giants' },
@@ -308,7 +309,7 @@ const HallOfFameScreen = ({ hallOfFamePlayers = [], allTeams = {}, teamHistory =
 
   const pitchingCategories = [
     // inningsPitched はアウト数（3で1回）。防御率は 自責点 × 27 ÷ アウト数、規定は10回＝30アウト。
-    { key: 'era', label: '防御率', getValue: (s) => { const outs = s.pitching?.inningsPitched || 0; return outs >= MIN_ERA_OUTS ? ((s.pitching?.earnedRuns || 0) * 27) / outs : 999; }, format: (v) => v < 999 ? v.toFixed(2) : '-', ascending: true, minIP: MIN_ERA_OUTS },
+    { key: 'era', label: '防御率', getValue: (s) => { const outs = s.pitching?.inningsPitched || 0; return outs >= MIN_ERA_OUTS ? eraValue(s.pitching?.earnedRuns, outs) : 999; }, format: (v) => v < 999 ? v.toFixed(2) : '-', ascending: true, minIP: MIN_ERA_OUTS },
     { key: 'wins', label: '勝利', getValue: (s) => s.pitching?.wins || 0, format: (v) => v },
     { key: 'saves', label: 'S', getValue: (s) => s.pitching?.saves || 0, format: (v) => v },
     { key: 'strikeouts', label: '奪三振', getValue: (s) => s.pitching?.strikeouts || 0, format: (v) => v },

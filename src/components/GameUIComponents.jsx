@@ -4,6 +4,7 @@ import { formatInnings, getAbilityTextColor } from '../utils/physics.js';
 import { CONDITION_LEVELS, CONDITION_COLORS, CONDITION_ICONS } from '../game/condition.js';
 import { calculateDefensiveFitness } from '../simulation-logic.js';
 import { canModifyRegulations } from '../season/regulationSettings.js';
+import { formatEra } from '../utils/pitchingRates.js';
 
 // ============================================================
 // 画面の外枠と見出し（全画面で共通）
@@ -36,7 +37,7 @@ export const ScreenShell = ({ width = 'wide', className = '', children }) => (
 
 /**
  * 画面の見出し。大きさ・色は1つに揃える。
- * @param title 画面名（絵文字は付けない。サイドバーのアイコンと重複するため）
+ * @param title 画面名（絵文字は付けない。左メニューと同じく字だけにする）
  * @param sub   補足の1行
  * @param right 右端に置く操作（タブ・フィルタ・戻るなど）
  */
@@ -444,7 +445,7 @@ const isNavBlocked = (managementView, seasonData) => {
 // `dim`: 押せるが、いまは見るだけの項目（レギュレーションのシーズン中）。薄く出し、理由は `title` と開いた画面の帯で見せる
 // ⚠ **見た目はオンライン（PC）の左メニューにそろえる**（要望 #14）。字だけの詰まった行（13px・高さ32px）、
 //    選んだ項目は左の色の線と濃い地。以前は絵文字つきの大きい行で、オンラインと別のゲームに見えた。
-//    `icon` は受け取るが出さない（呼ぶ側の並びを変えないため）
+//    絵文字のアイコンは持たない（呼ぶ側も `icon` を渡さない）
 const SidebarButton = ({ view, label, screenMode, managementView, seasonData, setScreenMode, setManagementView, dim = false, title, home = false }) => {
   const isActive = screenMode === 'management' && managementView === view;
   const isBlocked = screenMode === 'management' && isNavBlocked(managementView, seasonData) && !isActive;
@@ -979,7 +980,7 @@ export const TeamMemberPanel = ({
                       if (isPitcher) {
                         const ps = player.seasonStats?.pitching;
                         if (ps && ps.inningsPitched > 0) {
-                          const era = ((ps.earnedRuns || 0) * 27 / ps.inningsPitched).toFixed(2);
+                          const era = formatEra(ps);
                           return <span>防御率 {era}</span>;
                         }
                       }

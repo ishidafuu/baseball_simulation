@@ -1,4 +1,4 @@
-// 新しい見た目（試作）「動きで見る」（`src/online/look/playMotion.js`・`motionDefense.js`・`motionCamera.js`・`motionPose.js`）の検査。
+// 新しい見た目「動きで見る」（`src/online/look/playMotion.js`・`motionDefense.js`・`motionCamera.js`・`motionPose.js`）の検査。
 //   node tools/sim-harness/online-motion-check.mjs
 //
 // 見ること:
@@ -14,11 +14,13 @@
 import assert from 'node:assert/strict';
 import { assignRunners, motionOf, basesBeforeOf, sample } from '../../src/online/look/playMotion.js';
 import { liveScenes } from '../../src/online/look/playByPlay.js';
-import { cameraTrack, cameraAt, poisAt, ballInView, WORLD_W, WORLD_H, VIEW_W, VIEW_H } from '../../src/online/look/motionCamera.js';
+import { cameraTrack, cameraAt, poisAt, ballInView, replayTrack, replayWindow, WORLD_W, WORLD_H, VIEW_W, VIEW_H } from '../../src/online/look/motionCamera.js';
+import { replayReasonOf, callOf, clutchOf, homerNumberOf, finalSummaryOf } from '../../src/online/look/playCall.js';
+import { situationalBefore, situationalAt, rispText, vsText } from '../../src/online/look/situational.js';
 import { actorsAt } from '../../src/online/look/motionPose.js';
 import { skeleton } from '../../src/online/look/motionFigure.js';
 import { BASES, FIELDER_HOME, inGround } from '../../src/online/look/motionField.js';
-import { sampleOnlineGames } from './lib/sampleOnlineGames.mjs';
+import { sampleOnlineLeague } from './lib/sampleOnlineGames.mjs';
 
 const targets = (args) => assignRunners(args)?.map((r) => `${r.start}>${r.target}`).join(' ');
 
@@ -141,11 +143,15 @@ const made = (scene, before = 0) => motionOf({ runs: 0, outsBefore: 0, outs: 0, 
 assert.equal(assignRunners({ code: '安', before: 0, after: 7, runs: 0, outs: 0, batter: true }), null);
 
 // ② 本物の試合
-const games = sampleOnlineGames(24, 'motion');
+const { league: sampleLeague, games } = sampleOnlineLeague(24, 'motion');
 let scenes = 0;
 let matched = 0;
 let ballChecks = 0;
 let ballLost = 0;
+let replays = 0;
+let replayChecks = 0;
+let replayLost = 0;
+let clutches = 0;
 let throwCount = 0;
 let backupCount = 0;
 let batted = 0;
@@ -226,6 +232,31 @@ for (const game of games) {
         if (!ballInView(cameraAt(track, t), ball)) ballLost++;
       }
     }
+    // リプレイ（要望 #17 の6）: 区間が場面の中・カメラが絵の内・球が窓から出ない
+    const reason = replayReasonOf(scene, m);
+    if (reason) {
+      replays++;
+      const [from, to] = replayWindow(m);
+      assert.ok(from >= 0 && to > from && to <= m.duration + 1e-9, `リプレイの区間: ${where}`);
+      const rt = replayTrack(m);
+      for (const [, x, y, zoom] of rt) {
+        assert.ok([x, y, zoom].every(Number.isFinite) && zoom >= 1 - 1e-9 && zoom <= 2.8 + 1e-9, `リプレイのカメラ: ${where}`);
+        const hw = VIEW_W / 2 / zoom;
+        const hh = VIEW_H / 2 / zoom;
+        assert.ok(x >= hw - 1e-6 && x <= WORLD_W - hw + 1e-6 && y >= hh - 1e-6 && y <= WORLD_H - hh + 1e-6, `リプレイのカメラが絵の外: ${where}`);
+      }
+      const homer = m.events.find((e) => e.kind === 'homer');
+      for (let t = Math.max(from, 1.3); t <= to; t += 0.1) {
+        if (homer && t >= homer.t) break;
+        const ball = sample(m.ball, t);
+        replayChecks++;
+        if (!ballInView(cameraAt(rt, t), ball)) replayLost++;
+      }
+    }
+    // 実況の一言は打席のある場面に必ず出る（走塁だけの行は無し）
+    if (scene.batter && !['走', '刺'].includes(scene.code) && (scene.batted || !['凡', '併'].includes(scene.code)))
+      assert.ok(callOf(scene), `実況の一言が無い: ${where}`);
+    if (clutchOf(scene, basesBeforeOf(list, i))) clutches++;
     // 姿勢
     for (let t = 0; t <= m.duration; t += 0.3) {
       for (const a of actorsAt(m, t, { offenseHome: scene.offense === 'home' })) {
@@ -296,6 +327,98 @@ assert.ok(ballLost / ballChecks <= 0.005, `球が窓から出る（${ballLost} /
 assert.ok(movers / batted >= 7, `打球に動く野手が少ない（1打球あたり ${(movers / batted).toFixed(1)}人）`);
 const rate = matched / scenes;
 assert.ok(rate >= 0.99, `記録と合う走者の割り当てが少ない（${(rate * 100).toFixed(1)}%）`);
+// --- 利き手（2026-12-01 いしだ「打者全員が右打席、投手全員が左投げになっています」）--------------
+//     打席の左右は打者の `bats`（両打ちは投手の逆）、投げる手は打席ごとの投手の `throws`。
+//     投手は先発から交代の順に、相手にした打者の数（battersFaced）ずつ打席に当てる
+{
+  const game = {
+    away: 'A',
+    home: 'H',
+    teams: {
+      A: [
+        { id: 1, name: '右打', batting: {} },
+        { id: 2, name: '左打', bats: 'left', batting: {} },
+        { id: 3, name: '両打', bats: 'switch', batting: {} },
+      ],
+      H: [
+        { id: 10, name: '右先発', pitching: { inningsPitched: 2, battersFaced: 2 } },
+        { id: 11, name: '左救援', throws: 'left', pitching: { inningsPitched: 1, battersFaced: 2 } },
+        { id: 12, name: '打者', batting: {} },
+      ],
+    },
+    pitcherChanges: [{ team: 'H', out: '右先発', in: '左救援', inning: 1, isTop: true }],
+    plays: { '1t': [[0, '振', 0, 1, 0], [1, '振', 0, 1, 0], [2, '安', 0, 0, 1], [0, '振', 0, 1, 1]], '1b': [[2, '振', 0, 1, 0]] },
+  };
+  const scenes = liveScenes(game);
+  assert.deepEqual(scenes.map((s) => s.pitcherThrows), ['R', 'R', 'L', 'L', 'R'], '打席ごとの投げる手が交代の順と打者の数に合わない');
+  // 両打ちは投手の逆（左投手なので右打席）
+  assert.deepEqual(scenes.map((s) => s.batterBats), ['R', 'L', 'R', 'R', 'R'], '打席の左右が利き手に合わない');
+  // 左打者は一塁側に立ち、打席の姿勢だけ左右を返す。右投手は投げる形を返す（人形は左投げで作ってある）
+  const left = motionOf(scenes[1], 0);
+  const pose = (m, t, key) => actorsAt(m, t).find((a) => a.key === key);
+  const batterOf = (m, t) => actorsAt(m, t).find((a) => a.kit === 'off' && a.pose?.kind === 'bat');
+  assert.ok(batterOf(left, 0.2)?.pos[0] > 0 && batterOf(left, 0.2)?.pose.mirror, '左打者が一塁側に立たない・左右を返していない');
+  const right = motionOf(scenes[0], 0);
+  assert.ok(batterOf(right, 0.2)?.pos[0] < 0 && !batterOf(right, 0.2)?.pose.mirror, '右打者が三塁側に立たない');
+  assert.equal(pose(right, 0.2, 'f1')?.pose.mirror, true, '右投手の投げる形を返していない');
+  assert.equal(pose(motionOf(scenes[2], 0), 0.2, 'f1')?.pose.mirror, false, '左投手の投げる形を返している');
+  // 記録に利き手の無い古い試合は右打者・右投手
+  const old = liveScenes({ away: 'A', home: 'H', teams: { A: [{ id: 1, name: 'x' }] }, plays: { '1t': [[0, '振', 0, 1, 0]] } });
+  assert.deepEqual([old[0].batterBats, old[0].pitcherThrows], ['R', 'R']);
+}
+
+// ③ 状況の数字（得点圏打率・この投手との対戦）と、今季N号・試合終了のまとめ（要望 #17 の3段目）
+{
+  // 作った2試合: 1試合目に x が p から 安打・三振（2死二塁で）、2試合目の前は 2打数1安打・得点圏 1打数0安打
+  const box = (bats) => ({
+    A: [{ id: 1, key: 'A:1', name: 'x', battingOrder: 1, seasonHomeruns: bats }],
+    H: [{ id: 2, key: 'H:2', name: 'p', pitching: { inningsPitched: 3, battersFaced: 9 } }],
+  });
+  const g1 = { gameId: 1, date: { year: 2026, month: 4, day: 1 }, away: 'A', home: 'H', teams: box(0), plays: { '1t': [[0, '安', 0, 0, 2], [0, '振', 0, 1, 2]] } };
+  const g2 = { gameId: 2, date: { year: 2026, month: 4, day: 2 }, away: 'A', home: 'H', teams: box(2), plays: { '1t': [[0, '本', 1, 0, 0], [0, '安', 0, 0, 1], [0, '本', 2, 0, 0]] } };
+  const base = situationalBefore({ 1: g1, 2: g2 }, g2);
+  assert.deepEqual(base.vs['A:1|H:2'], [1, 2, 2]);
+  assert.deepEqual(base.risp['A:1'], [0, 1, 1]);
+  const s2 = liveScenes(g2);
+  // この試合の打席も足す（3打席目は 3打数2安打。前が一塁なので得点圏ではない）
+  assert.deepEqual(situationalAt(base, s2, 2), { risp: null, vs: [3, 4, 4] });
+  assert.equal(vsText('p', situationalAt(base, s2, 2).vs), '対 p 4打数3安打');
+  assert.equal(rispText([7, 20, 22]), '得点圏 .350（20打数7安打）');
+  assert.equal(vsText('p', [0, 0, 0]), '対 p 今季初対戦');
+  // 後の試合は数えない
+  assert.equal(situationalBefore({ 1: g1, 2: g2 }, g1).vs['A:1|H:2'], undefined);
+  // 今季N号: 記録はその試合の後の本数（2本目が2号、1本目が1号）
+  assert.deepEqual([homerNumberOf(s2, 0), homerNumberOf(s2, 1), homerNumberOf(s2, 2)], [1, null, 2]);
+  const sum = finalSummaryOf({ ...g2, decisions: { winningPitcher: { name: 'w' } } }, s2);
+  assert.equal(sum.winner, 'A');
+  assert.deepEqual(sum.rows.map((r) => r.label), ['勝', '本塁打']);
+  assert.equal(sum.rows[1].text, 'x 1号（A）、x 2号（A）');
+
+  // 本物の試合: 最後の日の試合の後まで数えた得点圏の打席を、記録の得点圏（`splits.batting.risp`）と照らす。
+  // ⚠ 打席の途中の盗塁・暴投で得点圏に進んだ打席は塁の記録に残らないので、少なく数えることはある（多くは数えない）
+  const map = Object.fromEntries(games.map((g) => [g.gameId, g]));
+  const day = (g) => g.date.month * 100 + g.date.day;
+  const lastDay = Math.max(...games.map(day));
+  const players = sampleLeague.records.seasons[sampleLeague.season.year].players;
+  let same = 0;
+  let checked = 0;
+  for (const g of games.filter((x) => day(x) === lastDay)) {
+    const after = situationalBefore(map, { ...g, gameId: 1e9, date: { ...g.date, day: g.date.day + 1 } });
+    for (const [key, v] of Object.entries(after.risp)) {
+      const r = players[key]?.splits?.batting?.risp || {};
+      checked++;
+      assert.ok(v[2] <= (r.pa || 0) && v[0] <= (r.hits || 0), `得点圏の打席を多く数えた ${key} ${v} / ${r.pa}`);
+      if (v[0] === (r.hits || 0) && v[1] === (r.atBats || 0) && v[2] === (r.pa || 0)) same++;
+    }
+  }
+  assert.ok(checked > 50 && same / checked >= 0.8, `得点圏の数が記録と合わない ${same} / ${checked}`);
+  console.log(`  状況の数字: 得点圏が記録と同じ ${same} / ${checked}人`);
+}
+
+// リプレイは見どころだけ（多すぎると試合が進まない）、球を見失わない。勝負所の帯は1試合に数回まで
+assert.ok(replays > 0 && replays / games.length <= 6, `リプレイの数 ${replays} / ${games.length}試合`);
+assert.ok(replayLost / Math.max(1, replayChecks) < 0.03, `リプレイで球が窓の外 ${replayLost} / ${replayChecks}`);
+assert.ok(clutches > 0 && clutches / games.length <= 8, `勝負所の数 ${clutches} / ${games.length}試合`);
 console.log(
-  `online-motion-check PASS（${games.length}試合・${scenes}場面・走者の割り当て ${(rate * 100).toFixed(2)}%・球が窓の外 ${ballLost} / ${ballChecks}・送球 ${throwCount}・逸れへの備え ${backupCount}・1打球に動く野手 ${(movers / batted).toFixed(1)}人・総当たり ${swept}場面）`,
+  `online-motion-check PASS（リプレイ ${replays}（球が窓の外 ${replayLost} / ${replayChecks}）・勝負所 ${clutches}・${games.length}試合・${scenes}場面・走者の割り当て ${(rate * 100).toFixed(2)}%・球が窓の外 ${ballLost} / ${ballChecks}・送球 ${throwCount}・逸れへの備え ${backupCount}・1打球に動く野手 ${(movers / batted).toFixed(1)}人・総当たり ${swept}場面）`,
 );

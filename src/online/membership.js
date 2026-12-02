@@ -299,7 +299,7 @@ export function applyProfile(league, { userId, teamName, cityName, nickname, reg
   } else if (teamName !== undefined) {
     const shown = String(teamName || '').trim() || team.name;
     assertTeamNameFree(league, team, shown);
-    // ⚠ 古い送り方（アプリ・初めのセット選びの `TeamIdentity`）は名前を変えなくても
+    // ⚠ 古い送り方（要望 #13 より前のアプリ。いまのアプリと Web はどちらも分けた形で送る）は名前を変えなくても
     //    毎回 `teamName` を送ってくるので、**名前が変わったときだけ**分けた名前を直す。
     //    残すと正式名だけ変わって略称・地域名・地元が前の名前のままになっていた
     //    （2026-11-20 監査）。新しい名前がいまの地域名で始まるなら地域名と地方は残し、

@@ -16,6 +16,24 @@ export function setTeamLabels(map) {
   LABELS = map || {};
 }
 export const teamLabel = (name) => LABELS[name]?.label || name;
+/**
+ * 文の中の球団の内部名を表示名に替える（`teamLabel` は名前ちょうどのときだけ）。
+ * ⚠ いしだ 2026-11-30「選手の経歴について、チーム名を変更しても旧チーム名のまま表示されます」。
+ *    経歴には「新潟ブルズ入団」「新潟ブルズ退団」のように**内部名に語を足した文**で残るもの
+ *    （世界を作るときの経歴・一人用の処理が書いたもの）があり、名前ちょうどの引き直しでは替わらなかった。
+ *    長い名前から先に替える（ある球団名が別の球団名の一部のときに、短い方で半端に替えない）。
+ * ⚠ アプリの `LeagueView.teamLabelText`（Text.kt）と同じ。
+ */
+export function teamLabelText(text) {
+  if (typeof text !== 'string' || !text) return text;
+  if (LABELS[text]) return teamLabel(text);
+  let out = text;
+  const names = Object.keys(LABELS)
+    .filter((name) => LABELS[name]?.label && LABELS[name].label !== name)
+    .sort((a, b) => b.length - a.length);
+  for (const name of names) if (out.includes(name)) out = out.split(name).join(LABELS[name].label);
+  return out;
+}
 export const teamShort = (name) =>
   LABELS[name]?.short || ABBREVIATIONS.get(name) || name;
 /** 球団の本拠地の土地の名前（球場の景色を決める。今日の一戦の札と同じく `teamLabels` の `city`） */

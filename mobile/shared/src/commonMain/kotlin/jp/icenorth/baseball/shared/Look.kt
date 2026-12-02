@@ -1,7 +1,7 @@
 package jp.icenorth.baseball.shared
 
 // ============================================================
-// 新しい見た目（試作）: 球団の色と「帽子のマーク」を球団名から決める。
+// 新しい見た目: 球団の色と「帽子のマーク」を球団名から決める。
 // Web 版 `src/online/look/rng.js`・`teamLook.js` の写し。答え合わせは `LookTest`
 // （期待値は mobile/tools/expect-look.mjs が書き出す）。どちらかを変えたら両方を直す。
 //

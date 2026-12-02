@@ -431,7 +431,8 @@ fun gettingTradeValues(roster: List<Player>?, getting: List<Player>, giving: Lis
     if (roster == null || getting.any { it.tradeBase == null }) return getting.map { it.tradeValue }
     if (getting.size < 2 && giving.isEmpty()) return getting.map { it.tradeValue }
     val factors = needFactors(roster, getting, giving)
-    return getting.map { max(1.0, it.tradeBase!! * (factors[it.id] ?: 1.0)) }
+    // ⚠ その年に自由契約で獲った選手はいつも1（サーバーの `setValuesOf` と同じ。先方要望 #18）
+    return getting.map { if (it.freeSigned) 1.0 else max(1.0, it.tradeBase!! * (factors[it.id] ?: 1.0)) }
 }
 
 // ------------------------------------------------------------------ CPUの判断の目安

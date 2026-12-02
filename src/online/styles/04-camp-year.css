@@ -1,0 +1,601 @@
+/* --- キャンプ ---------------------------------------------------------- */
+.online-camp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* ⚠ 見出しは縮めない。スマホ 360px で「春季キャン／プ」と1文字だけ
+   次の行に落ちた（縮むのは横の締め切りに任せる） */
+.online-camp-head h3 {
+  flex: none;
+  margin: 0;
+  font-size: 15px;
+  white-space: nowrap;
+}
+/* 見出しの横の締め切り（手続きの帯をホームで出さないぶんの受け皿） */
+.online-camp-deadline {
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+}
+.online-camp-rounds {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.online-camp-rounds span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ffffff14;
+  color: #cbd5e1;
+}
+.online-camp-rounds span.is-done {
+  background: #15803d;
+  color: #fff;
+}
+.online-camp-rounds span.is-now {
+  background: var(--accent-strong);
+  color: #04222b;
+}
+.online-camp-rounds small {
+  color: #9fb0c4;
+  font-size: 11px;
+}
+/* 練習の成果（このクール／キャンプ通算）。伸びは緑、下がったものは赤 */
+.online-camp-gains {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #15803d66;
+  background: #15803d14;
+}
+.online-camp-gains-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.online-camp-gains-head h4:not(:where(.online-sp *)) {
+  margin: 0;
+  font-size: 14px;
+}
+/* ⚠ `.online` を前に付けて強くする。PC の `.online-desktop .online-segments`
+   （下余白 12px・同じ強さで後ろにある）に負けて、見出しの行だけ 12px 高かった */
+.online .online-camp-gains-head .online-segments {
+  margin: 0;
+}
+.online-camp-gain-totals {
+  margin: 8px 0 6px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+/* --- その年のまとめ（`YearSummary.jsx`。年度更新〜開幕の間だけ） ------------
+   ⚠ いしだ 2026-11-18「キャンプの結果やオフの成長は要りません。その年の順位、
+      入退団の選手、主なトピックに止めて下さい」。3つを**横に並べて1画面**に収める
+      （縦に積むと、キャンプの下でスクロールしないと読めない）。 */
+.online-year-summary h2 small {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #cbd5e1;
+}
+.online-year-summary h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.online-year-summary h3 small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #cbd5e1;
+}
+.online-year-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .online-year-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.online-year-standings {
+  width: 100%;
+  font-size: 13px;
+}
+/* 自球団の行（どこに居たかが一目で分かるように） */
+.online-year-standings tr[data-mine] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.online-year-moves,
+.online-year-topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.online-year-moves li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.online-year-topics li {
+  padding: 3px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+/* 入団・トレードは色を付け、退団・引退・プロ入りは落ち着いた色（向きが一目で分かる） */
+.online-year-move-how {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.online-year-move-how[data-side='in'] {
+  color: var(--accent, #67e8f9);
+}
+.online-year-move-name small {
+  margin-left: 4px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+/* NPBドラフトの発表（`ProDraftResult.jsx`）。1人1行で「順位・選手・行き先・理由」 */
+.online-pro-draft h2 small {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #cbd5e1;
+}
+.online-pro-draft-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.online-pro-draft-list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ffffff0f;
+  font-size: 13px;
+}
+/* 自球団から抜かれた選手は目立たせる（いちばん知りたいこと） */
+.online-pro-draft-list li[data-mine] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.online-pro-draft-rank {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffffff1f;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* 名前を押すと指名時の能力が開く（`PlayerStatsButton`）。⚠ 行を高くしない
+   （`.online button` の min-height が効くと、1行が32pxになって札が間延びする） */
+.online-pro-draft-list .online-player-name,
+.online-news-list .online-player-name {
+  min-height: 0;
+  font-weight: inherit;
+}
+.online-pro-draft-who small {
+  margin-left: 4px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.online-pro-draft-move {
+  font-size: 12px;
+  font-weight: 400;
+  color: #d0d9e5;
+}
+/* 理由（「19歳の将来性、最優秀防御率」）は次の行に回す */
+.online-pro-draft-reason {
+  flex: 1 1 100%;
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+}
+/* 狭い画面では行き先も行を分ける（320pxで球団名2つが並ばない） */
+.online-mobile .online-pro-draft-move {
+  flex: 1 1 100%;
+}
+.online-camp-gain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 4px 16px;
+}
+.online-camp-gain-list li:not(:where(.online-sp *)) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.online-camp-gain-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 110px;
+}
+.online-camp-gain-name small:not(:where(.online-sp *)) {
+  color: #9fb0c4;
+}
+.online-camp-gain-items {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+/* キャンプ後の成果の表（1人1行。`CampResultList`）。先方指摘「各選手1行にし、チームメイトと比べられるように」 */
+.online-camp-result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.online-camp-result-table th,
+.online-camp-result-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #3c526b;
+  text-align: right;
+}
+.online-camp-result-table .online-camp-result-name {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--surface-2);
+  font-weight: 400;
+}
+.online-camp-result-name small {
+  margin-left: 4px;
+  color: #9fb0c4;
+}
+.online-camp-result-name .online-camp-gain-event {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.online .online-camp-result-table thead button {
+  min-height: 0;
+  padding: 2px 2px;
+  border: 0;
+  background: none;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+.online .online-camp-result-table thead button[aria-pressed='true'] {
+  color: #fde68a;
+  font-weight: 700;
+}
+.online-camp-result-table td.online-camp-gain-rounds {
+  text-align: left;
+}
+/* キャンプ後の選手ごとの総合上昇値。「計」を先頭で目立たせ、クールごとの合計は小さく */
+.online-camp-gain-sum {
+  font-size: 13px;
+}
+.online-camp-gain-rounds {
+  color: #9fb0c4;
+  font-variant-numeric: tabular-nums;
+}
+/* トライアウトの結果。交渉で取った人は目立たせる（自動は地の色） */
+.online-tryout-result strong {
+  color: #9fb0c4;
+  font-weight: 600;
+}
+.online-tryout-result strong.is-wish {
+  color: #4ade80;
+}
+.online-gain {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+small.online-gain:not(:where(.online-sp *)) {
+  margin-left: 2px;
+  font-size: 10px;
+}
+.online-gain.is-up {
+  color: #4ade80;
+}
+.online-gain.is-down {
+  color: #f87171;
+}
+.online-camp-gain-event {
+  color: #fbbf24;
+  font-size: 12px;
+}
+/* ⚠ 列が20以上ある。**横に送れるようにする**（折り返すと行が読めない） */
+.online-camp-scroll {
+  overflow-x: auto;
+}
+.online-camp-scroll table {
+  min-width: 1100px;
+  font-size: 12px;
+}
+/* ⚠ 行の高さ（`padding` と選択欄の大きさ）は**ここでは触らない**。PC版の
+   指定が `.online-desktop .online-camp-group td` / `select` にあり、そちらに
+   詰める理由を書いてある。2か所に書くと片方だけ変わる。
+   ⚠ 縦が長かったのは行の高さより**人数**。守備位置のタブで1グループずつ
+   出すようにして、24行→12行にした（実測で1914px→970px）。 */
+.online-camp-scroll td,
+.online-camp-scroll th {
+  font-variant-numeric: tabular-nums;
+  /* ⚠ 折り返さない。「スリクォ」が2行に割れて行の高さが倍になっていた */
+  white-space: nowrap;
+}
+/* ⚠ **氏名の列は左に留める**。1584px より狭い画面では表が横に送れるので、
+   右端の練習・希望の列を見ていると誰の行か分からなくなっていた（1280px で実測）。
+   地色はキャンプのカードと同じにして、送った列を下に隠す */
+.online-camp-scroll tbody th,
+.online-camp-scroll thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-2);
+}
+/* ⚠ **練習を選ぶ2列（メイン・サブ）は右に留める**（氏名の列を左に留めるのと同じ）。
+   1440px より狭いと表が横に送れ、1280px では中身 1129px・枠 978px でサブの列が
+   丸ごと枠の外にあった（再監査 F11）。読むだけの能力の列を、氏名と練習の間で送る。
+   メインを留める位置はサブの列の幅（`CampTableScroll` が測って入れる。測る前は
+   `right` が無効になり、メインは留まらないだけ）。収まる幅では留める位置まで来ないので
+   何も変わらない */
+.online-camp-scroll .online-camp-main,
+.online-camp-scroll .online-camp-sub {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface-2);
+}
+.online-camp-scroll .online-camp-sub {
+  right: 0;
+}
+.online-camp-scroll .online-camp-main {
+  right: var(--online-camp-sub-width);
+}
+/* キャンプのサブ練習の「対象」。
+   ⚠ サブ練習の欄の**中に横に並べる**（列を足すと横に溢れ、下に積むと
+      行が倍の高さになって12人が1画面に入らない） */
+.online-camp-target:not(:where(.online-sp *)) {
+  margin-left: 3px;
+  min-width: 0;
+  width: 66px;
+  font-size: 10px;
+}
+.online-camp-scroll select {
+  min-width: 90px;
+  font-size: 11px;
+}
+/* ⚠ 横に送れることが見えるようにする。23列あるので、画面が1500pxだと
+   100px前後はみ出す（1584pxなら収まる）。見えない横送りは気づかれない */
+.online-camp-scroll::-webkit-scrollbar {
+  height: 10px;
+}
+.online-camp-scroll::-webkit-scrollbar-thumb {
+  background: #ffffff33;
+  border-radius: 5px;
+}
+/* ⚠ やる気と希望は折り返さない。3行に割れると行の高さが倍になる */
+.online-camp-scroll .online-mood,
+.online-camp-wish small {
+  white-space: nowrap;
+}
+/* ⚠ 変化球は長い（4球種で40字を超える）。**ここで止めないと表が横に伸び**、
+   右端が切れる。溢れたぶんは … にして、全文は title で出す */
+/* 持ち球。⚠ **幅で切らない**（いしだ指摘: 文字が切れている）。5球種でも
+   入るよう上限を広く取り、足りない画面でだけ … で止めて全文は title で出す。
+   表は余った幅を意欲の列に配っているので、ここを広げても横には溢れない
+   （実測 1440px で 変化球110px・意欲148→143px・表1138px のまま） */
+/* ⚠ 2026-11-24: 1行（上限 200px）のままだと、4〜5球種の投手と「合わせる」「サブポジ練習＋おまかせ」が
+   同じ表に揃ったときに 1440px でも表が横に溢れた（選手は毎回くじで決まるので、検査がときどき落ちた）。
+   **2行に折り返して幅を 120px に留める**（3文字×3球種で1行。行の高さは選択欄の方が高いので伸びない） */
+.online-camp-pitches {
+  font-size: 10px;
+  line-height: 1.25;
+  color: #cbd5e1;
+  white-space: normal;
+  max-width: 120px;
+  overflow: hidden;
+}
+.online-camp-bulk-all {
+  font-size: 12px;
+  color: #9fb0c4;
+  margin-left: 6px;
+}
+/* ⚠ `.online-desktop .online-actions`（margin-top 12px）に詳細度で負けるので、
+   こちらも `.online-desktop` を付けて書く（4pxのつもりが12pxになっていた） */
+.online-camp-run,
+.online-desktop .online-camp-run {
+  justify-content: center;
+  margin-top: 4px;
+}
+.online-desktop .online-camp-run button {
+  font-size: 14px;
+  min-height: 0;
+  height: 32px;
+  padding: 0 28px;
+}
+
+/* --- キャンプの割り当て ------------------------------------------------ */
+/* ⚠ **詰めること**。キャンプはホームに出すので、方針の欄・タブ・実行ボタンと
+   12人の表が1画面（1000px）に収まる必要がある。実測の内訳（1440×1000・
+   投手11人の表・2026-11-10）は ヘッダー85 / 見出し24 / 説明29 / 方針71 /
+   タブ32 / 表509 / 凡例17 / 実行32 で、カードの下端が 853px。 */
+.online-camp-bulk {
+  margin: 4px 0 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ffffff0c;
+}
+/* ⚠ 決め方のボタン（`Choice` の `.online-segments` の中）にも当てる。
+   `.online-desktop .online-segments button` と同じ強さで後ろにあるそちらが勝ち、
+   28px のままだった */
+.online-desktop .online-camp-bulk button,
+.online-desktop .online-camp-bulk .online-segments button {
+  min-height: 0;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+/* ⚠ **キャンプのときだけ本文の下余白を詰める**。この画面は1画面に収めるのが
+   決まりで、ほかのページと同じ48pxを空けると12人目の行と実行ボタンが出る。
+   ほかのページの余白は変えない（`:has` でこの画面だけに当てる） */
+.online-desktop main:has(.online-camp) {
+  padding-top: 10px;
+  padding-bottom: 0;
+}
+/* ホームに出すキャンプのカード。
+   ⚠ **カードの余白だけ詰める**（ほかのカードの 22px は変えない）。地色のまま
+      出すとグレーに溶けるのでカードは外せず、既定の余白だと 12人目の行が
+      1画面から出る（上下22px＋枠2px＋下marginの20pxで44px取られる）。 */
+.online-camp-card:not(:where(.online-sp *)) {
+  --online-card-pad: 4px 8px;
+  --online-card-gap: 0;
+}
+/* キャンプの下に置くカード（オフの成長）。キャンプのカードは下の余白を0にして
+   いるので、ここで間を空ける（1画面に収めるのはキャンプのカードまで） */
+.online-camp-card + .online-card {
+  margin-top: 12px;
+}
+/* ⚠ カードの中では `.online-desktop .online-card h3`（margin 14px/8px）が
+   `.online-camp-head h3`（margin 0）に詳細度で勝つ。見出しの行が 24px→43px に
+   なり、12人目の行が1画面から出た。ここで勝たせ直す（実測 1012px→993px） */
+.online-desktop .online-card .online-camp-head h3 {
+  margin: 0;
+}
+/* ⚠ ホームに出すので**説明は1行**（折り返しは禁じない。詰めるのは余白だけ）。
+   指導者の案内（`.online-staff-note`、このファイルの後ろで margin 8px 0）と重ねて
+   使うので、重ねたときも余白はこちらが勝つよう2クラスで書く（文字の大きさは
+   1クラスのまま。スマホの `.online-decision p` の 12px を上書きしない） */
+.online-camp-note:not(:where(.online-sp *)) {
+  margin: 2px 0;
+  font-size: 11px;
+}
+.online-staff-note.online-camp-note:not(:where(.online-sp *)) {
+  margin: 2px 0;
+}
+.online-camp-bulk h3,
+.online-camp-group h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.online-camp-bulk-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+/* ⚠ キャンプの決め方は**見出しをボタンの左に置く**（既定は上）。上に積むと
+   1つの設定で51pxになり、「全員同じ方針」は設定が3つに増えるので、その
+   モードだけ実行ボタンが1画面から出ていた（実測 方針の欄 141px→95px） */
+.online-camp-bulk-fields .online-choice:not(:where(.online-sp *)) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* ⚠ スマホは**見出しを上に置き、ボタンは折り返す**。PCと同じく横に並べると、
+   見出しが1文字の幅に潰れて縦に割れ（決／め／方）、ボタンの列は右へはみ出して
+   「全員同じ方針」「短所を埋める」が切れていた */
+.online-mobile .online-camp-bulk-fields .online-choice:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+.online-mobile .online-camp-bulk-fields .online-segments {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.online-camp-bulk-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-camp-bulk p {
+  margin: 6px 0 0;
+}
+/* ⚠ 守備位置のタブ。1グループずつ出すので、表の上に置く。
+   ⚠ 要素は `.online-segments.online-camp-tabs`（1つの要素に2つ）。2つを重ねて
+   当てる。以前は `.online-camp-tabs .online-segments`（子孫）と、同じ強さで
+   後ろにある `.online-desktop .online-segments` に負ける指定で、どれも効いて
+   いなかった（タブの帯は 38px・下余白 12px のままだった） */
+.online-desktop .online-segments.online-camp-tabs {
+  margin: 2px 0 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.online-desktop .online-segments.online-camp-tabs button {
+  min-height: 0;
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.online-camp-group th small {
+  margin-left: 5px;
+  font-weight: 400;
+  color: #9fb0c4;
+}
+/* ⚠ **幅を詰める**。投手の表は持ち球の列（`.online-camp-pitches`）も並ぶので、
+   1440pxの画面でも横に溢れる（150px では意欲の欄の「身が入らない」「合わせる」と
+   合わせて右端の列が切れた）。メニュー名は「🔀サブポジ練習」が最長で、選択欄は
+   中身の幅までは縮まないので、104px にしても字は切れない。
+   1440px より狭い画面では、メイン・サブの2列を右に留めて横に送る（下の
+   `.online-camp-main` / `.online-camp-sub`） */
+.online-camp-group select {
+  min-width: 104px;
+}
+/* ⚠ `.online td` の中央寄せより強く当てる（クラスだけだと負けて中央に寄っていた） */
+.online td.online-camp-wish {
+  text-align: left;
+}
+.online-camp-wish small {
+  display: block;
+  font-size: 11px;
+  color: #9fb0c4;
+}
+/* 表の下の凡例（希望の印・成長の数字の読み方）。⚠ 1行に収める */
+.online-camp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #9fb0c4;
+}
+/* ⚠ やる気は**色だけに頼らない**（文字でも出す）。色覚に依らず読めるように */
+.online-mood.is-good {
+  color: #86efac;
+}
+.online-mood.is-bad {
+  color: #fca5a5;
+}
+/* この選手だけ希望に合わせる。⚠ やる気の欄に置く（右端の希望の欄だと
+   表の横スクロールで隠れる）。行の高さを増やさない小ささにする */
+.online-camp-scroll .online-mood .online-camp-wish-fit {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  min-height: 0;
+  border-radius: 6px;
+}
+

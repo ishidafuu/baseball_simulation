@@ -13,6 +13,7 @@ import { getZoneProfile, zoneHeatmap, describeZoneProfile, describeBatterShape, 
 import { getDeception, describeDeception } from '../game/deception.js';
 import { getBatterType, BATTER_TYPE_LABEL, BATTER_TYPE_NOTE } from '../game/batterType.js';
 import { naturalGrowthOf, naturalGrowthText, naturalGrowthColor, naturalGrowthTitle } from '../utils/naturalGrowth.js';
+import { formatEra } from '../utils/pitchingRates.js';
 
 // コース適性のヒートマップ（5×5）。内側の3×3がストライクゾーン。
 // 色はパワプロ等と同じ慣習で 赤=得意（ホットゾーン） / 青=苦手（コールドゾーン）。
@@ -514,7 +515,7 @@ export default function PlayerDetailModal({ player, onClose, scoutAccuracy = 1 }
                   <tbody>
                     {history.map((h, i) => {
                       const p = h.pitching || {};
-                      const era = p.inningsPitched > 0 ? ((p.earnedRuns * 27) / p.inningsPitched).toFixed(2) : '-.--';
+                      const era = formatEra(p, '-.--');
                       return (
                         <tr key={i} className="border-b border-gray-700 hover:bg-gray-700">
                           <td className="px-2 py-1 text-white font-bold">{h.year}年目</td>
@@ -540,7 +541,7 @@ export default function PlayerDetailModal({ player, onClose, scoutAccuracy = 1 }
                         <td className="px-2 py-1 text-center">{pitching.saves || 0}</td>
                         <td className="px-2 py-1 text-center">{pitching.holds || 0}</td>
                         <td className="px-2 py-1 text-center">{pitching.inningsPitched > 0 ? formatInnings(pitching.inningsPitched) : '0'}</td>
-                        <td className="px-2 py-1 text-center text-yellow-400">{pitching.inningsPitched > 0 ? ((pitching.earnedRuns * 27) / pitching.inningsPitched).toFixed(2) : '-.--'}</td>
+                        <td className="px-2 py-1 text-center text-yellow-400">{formatEra(pitching, '-.--')}</td>
                         <td className="px-2 py-1 text-center">{pitching.strikeouts || 0}</td>
                         <td className="px-2 py-1 text-center">{pitching.walks || 0}</td>
                         <td className="px-2 py-1 text-center">{pitching.runsAllowed || 0}</td>
@@ -555,7 +556,7 @@ export default function PlayerDetailModal({ player, onClose, scoutAccuracy = 1 }
                         <td className="px-2 py-1 text-center">{career.saves || 0}</td>
                         <td className="px-2 py-1 text-center">{career.holds || 0}</td>
                         <td className="px-2 py-1 text-center">{career.inningsPitched > 0 ? formatInnings(career.inningsPitched) : '0'}</td>
-                        <td className="px-2 py-1 text-center text-yellow-400">{career.inningsPitched > 0 ? ((career.earnedRuns * 27) / career.inningsPitched).toFixed(2) : '-.--'}</td>
+                        <td className="px-2 py-1 text-center text-yellow-400">{formatEra(career, '-.--')}</td>
                         <td className="px-2 py-1 text-center">{career.strikeouts || 0}</td>
                         <td className="px-2 py-1 text-center">{career.walks || 0}</td>
                         <td className="px-2 py-1 text-center">{career.runsAllowed || 0}</td>

@@ -223,6 +223,10 @@ try {
   {
     const board = cardBox.locator('.online-scoreboard').first();
     await board.waitFor();
+    // ⚠ 小窓は開くときに少し膨らむ（新しい見た目の look-pop）。収まってから測る
+    await cardBox.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))),
+    );
     const boardWidth = (await board.boundingBox()).width;
     const dialogWidth = (await cardBox.boundingBox()).width;
     // ⚠ 小窓を中身の幅まで狭めたので（いしだ 2026-11-20）、**盤は小窓いっぱい**になる。

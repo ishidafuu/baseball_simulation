@@ -10,6 +10,7 @@ import { initializeUniversityLeagues } from './universityLeagueManager.js';
 import { generateCorporateRoster, initializeCorporateParallelWorld } from '../corporate/corporateInit.js';
 import { seedInitialUniversityClasses, warmUpPlayerPipeline, absorbUniversityPoolIntoRosters } from '../season/universityPool.js';
 import { clearUniversityPool, clearHighSchoolPool, universityPool } from '../state/schoolPools.js';
+import { autoSelectActive } from './activeRoster.js';
 
 // 大学チームの学年あたり人数（1〜4年生 × 人数 = 総在籍数）
 const UNI_PLAYERS_PER_GRADE = { S: 14, A: 12, B: 10, C: 8, D: 6 };
@@ -25,35 +26,7 @@ const UNI_BATTING_CAP = { S: 68, A: 62, B: 55, C: 47, D: 40 };
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
-// ユーザーチームのベンチ登録選手を初期化（投手10名+野手15名=25名）
-const BENCH_LIMIT = 25;
-// 必須確保ポジション（各1名以上）
-const REQUIRED_POSITIONS = ['catcher', 'short', 'second', 'third', 'first', 'left', 'center', 'right'];
-const initializeActiveRoster = (players) => {
-  players.forEach(p => { p.isActive = false; });
-  const score = (p) => p.position === 'pitcher'
-    ? (p.pitching?.velocity || 0) * 0.4 + (p.pitching?.control || 0) * 0.35 + (p.pitching?.stamina || 0) * 0.25
-    : (p.batting?.meet || 0) * 0.4 + (p.batting?.power || 0) * 0.25 + (p.fielding?.defense || 0) * 0.2 + (p.physical?.speed || 0) * 0.15;
-  const pitchers = [...players.filter(p => p.position === 'pitcher')].sort((a, b) => score(b) - score(a));
-  const fielders = [...players.filter(p => p.position !== 'pitcher')].sort((a, b) => score(b) - score(a));
-  const pitcherSlots = Math.round(BENCH_LIMIT * 0.4); // 10
-  const fielderSlots = BENCH_LIMIT - pitcherSlots;    // 15
-
-  // 必須ポジションを1名ずつ確保してから残りをスコア順
-  const activated = new Set();
-  for (const pos of REQUIRED_POSITIONS) {
-    if (activated.size >= fielderSlots) break;
-    const best = fielders.find(p => p.position === pos && !activated.has(p.id));
-    if (best) { best.isActive = true; activated.add(best.id); }
-  }
-  // 残り野手枠はスコア順
-  for (const p of fielders) {
-    if (activated.size >= fielderSlots) break;
-    if (!activated.has(p.id)) { p.isActive = true; activated.add(p.id); }
-  }
-  pitchers.slice(0, pitcherSlots).forEach(p => { p.isActive = true; });
-};
-
+// ユーザーチームのベンチ登録選手を初期化（投手10名+野手15名=25名）。⚠ 編成の「自動で選ぶ」と同じ関数（`activeRoster.js`）
 const makeAbbreviation = (name) => {
   if (name.length <= 3) return name;
   return name.slice(0, 3);
@@ -191,7 +164,7 @@ export const initializeUniversityGame = (teamDef) => {
   if (userDef) {
     const roster = generateUniversityRoster(userDef, true);
     // ベンチ登録選手を初期化: 投手10名+野手15名=25名をアクティブに
-    initializeActiveRoster(roster);
+    autoSelectActive(roster);
     TEAMS_DATA[userDef.name] = {
       name: userDef.name,
       abbreviation: makeAbbreviation(userDef.name),

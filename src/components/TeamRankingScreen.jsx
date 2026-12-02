@@ -10,6 +10,7 @@ import { calcPlayerOverall } from '../season/dispatchSystem.js';
 import { POSITION_NAMES, getOverallColor } from '../utils/constants.js';
 import PlayerDetailModal from './PlayerDetailModal.jsx';
 import { SegmentBar, Segments } from './SoloSegments.jsx';
+import { eraValue } from '../utils/pitchingRates.js';
 
 const RANK_COLOR = { S: 'text-yellow-400', A: 'text-orange-400', B: 'text-green-400', C: 'text-blue-400', D: 'text-gray-300' };
 const RANK_BG = { S: 'bg-yellow-900/40 border-yellow-700/60', A: 'bg-orange-900/30 border-orange-700/50', B: 'bg-green-900/30 border-green-700/50', C: 'bg-blue-900/20 border-blue-700/40', D: 'bg-gray-900/20 border-gray-700/30' };
@@ -70,7 +71,7 @@ const computeTeamStats = (team) => {
   const ip = outs / 3;
   return {
     avg: atBats > 0 ? hits / atBats : null,
-    era: ip > 0 ? (er / ip) * 9 : null,
+    era: eraValue(er, outs),
     hits, atBats, homeruns, earnedRuns: er, inningsPitched: ip, strikeouts: k,
   };
 };

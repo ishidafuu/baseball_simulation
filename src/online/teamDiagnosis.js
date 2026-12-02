@@ -4,6 +4,8 @@
 // ⚠ 先方回答（2026-11-16）「余裕があれば」A1。得点と失点を部の平均と比べ、
 //    **自分で直せること（打順・起用・守備位置・休ませ方）だけ**を3つまで挙げる。
 //    能力そのもの（「打てる選手がいない」）や運は挙げない。直す画面へ飛べるよう `page` を付ける。
+// ⚠ 運の分と部の中の戦力の順位は、項目とは別の `outlook`（見せるだけの文）に出す
+//    （いしだ 2026-12-02「負けが込むとどうしようもない」。負けが運か力かを見分けるとっかかり）。
 // ⚠ 数字と文はサーバーが作り（`projectLeague` の `diagnosis`）、PC・スマホWeb・アプリは並べるだけ。
 // ⚠ 新しい記録は足さない。今季の成績（`seasonStats`）・名簿・疲労・起用・試合結果から作る。
 // ⚠ 乱数を引かない。強さにも効かない（見せるだけ）。
@@ -11,6 +13,7 @@
 import { plateAppearances } from '../season/seasonManager.js';
 import { POS_FULL } from './api.js';
 import { restFatigueOf } from './shared.js';
+import { squadStrength, rosterTops, TRADE_SLOTS } from './tradeSearch.js';
 
 /** 診断を出し始める試合数（少ないうちは数字が揺れる） */
 export const DIAGNOSIS_MIN_GAMES = 10;
@@ -33,7 +36,7 @@ const MIN_RELIEF_OUTS = 24;
 const MIN_ALT_OUTS = 30;
 /** 疲れ: 野手の疲労がこれ以上だと試合の打撃・守備が目に見えて落ちる（疲労²/1200 で約3） */
 export const DIAGNOSIS_FATIGUE = 60;
-// ⚠ 球団の休養の目安（自動采配の `restLine`。`restFatigueOf`、標準80・早め60・遅め100）以上で代わりの居る野手は、
+// ⚠ 球団の休養の目安（自動采配の `restLine`。`restFatigueOf`、疲労20〜100の10刻み、標準80）以上で代わりの居る野手は、
 //    試合の日にサーバーが自動で休ませる。「疲れたまま出ています」とは言えないので、その人は挙げない
 /** 守備: 守らせている位置の適性がこれ未満 */
 const FITNESS_LOW = 60;
@@ -52,15 +55,79 @@ const usable = (p) => p?.isActive !== false;
 
 /** 部の球団ごとの得点・失点（1試合あたり）と、試合数 */
 function runTable(teamNames, results) {
-  const t = Object.fromEntries(teamNames.map((name) => [name, { games: 0, runs: 0, allowed: 0 }]));
+  const t = Object.fromEntries(teamNames.map((name) => [name, { games: 0, runs: 0, allowed: 0, wins: 0, losses: 0 }]));
+  const tally = (name, mine, theirs) => {
+    if (!t[name]) return;
+    if (mine > theirs) t[name].wins += 1;
+    else if (mine < theirs) t[name].losses += 1;
+  };
   for (const g of results || []) {
     const hs = g.result?.homeScore;
     const as = g.result?.awayScore;
     if (!Number.isFinite(hs) || !Number.isFinite(as)) continue;
     if (t[g.home]) Object.assign(t[g.home], { games: t[g.home].games + 1, runs: t[g.home].runs + hs, allowed: t[g.home].allowed + as });
     if (t[g.away]) Object.assign(t[g.away], { games: t[g.away].games + 1, runs: t[g.away].runs + as, allowed: t[g.away].allowed + hs });
+    tally(g.home, hs, as);
+    tally(g.away, as, hs);
   }
   return t;
+}
+
+/** 得失点から勝率を見積もる指数（ピタゴラス勝率。野球でよく使う 1.83） */
+export const PYTHAGOREAN_EXPONENT = 1.83;
+/** 運の分をこれ以上のときだけ言う（勝ち数） */
+const LUCK_MIN = 1.5;
+
+/**
+ * 運の分。得点と失点から見た勝ち数（ピタゴラス勝率）と、実際の勝ち数の差。
+ * ⚠ 引き分けは数えない（勝ち＋負けの試合数で見積もる）。
+ */
+export function luckOf(row) {
+  const decided = n(row?.wins) + n(row?.losses);
+  if (!decided || !(row.runs + row.allowed > 0)) return null;
+  const r = Math.pow(row.runs, PYTHAGOREAN_EXPONENT);
+  const a = Math.pow(row.allowed, PYTHAGOREAN_EXPONENT);
+  const expected = (r / (r + a)) * decided;
+  return { expected, decided, wins: row.wins, losses: row.losses, luck: row.wins - expected };
+}
+
+function luckLine(row) {
+  const l = luckOf(row);
+  if (!l) return null;
+  const ew = Math.round(l.expected);
+  const pace = `得失点から見ると${ew}勝${l.decided - ew}敗のペース`;
+  if (Math.abs(l.luck) < LUCK_MIN)
+    return `運: ${pace}で、実際の${l.wins}勝${l.losses}敗とほぼ同じです。勝ち負けは力どおり出ています。`;
+  return l.luck < 0
+    ? `運: ${pace}で、実際の${l.wins}勝${l.losses}敗より約${Math.round(-l.luck)}勝多いはずでした。この差は運で、この先は力どおりに戻りやすい分です。`
+    : `運: ${pace}で、実際の${l.wins}勝${l.losses}敗は約${Math.round(l.luck)}勝ぶん運に助けられています。`;
+}
+
+/** 部の中の戦力（`squadStrength`）の順位と、順位がいちばん低い持ち場（2つまで） */
+export function strengthRanks(teamName, rivals) {
+  const rows = rivals.map((r) => ({ name: r.name, total: squadStrength(r.players || []), tops: rosterTops(r.players || []) }));
+  const own = rows.find((r) => r.name === teamName);
+  if (!own || rows.length < 2) return null;
+  const rankBy = (get) => 1 + rows.filter((r) => r.name !== teamName && get(r) > get(own)).length;
+  const slots = TRADE_SLOTS.filter((s) => s.key !== 'rp').map((s) => ({
+    key: s.key,
+    label: s.label,
+    rank: rankBy((r) => r.tops[s.key]?.score || 0),
+  }));
+  const weakest = slots
+    .filter((s) => s.rank > Math.ceil(rows.length / 2))
+    .sort((a, b) => b.rank - a.rank || TRADE_SLOTS.findIndex((t) => t.key === a.key) - TRADE_SLOTS.findIndex((t) => t.key === b.key))
+    .slice(0, 2);
+  return { rank: rankBy((r) => r.total), of: rows.length, weakest };
+}
+
+function strengthLine(teamName, rivals, leagueName) {
+  const s = strengthRanks(teamName, rivals);
+  if (!s) return null;
+  const weak = s.weakest.length
+    ? `部の中で順位が低い持ち場は${s.weakest.map((w) => `${w.label}（${w.rank}位）`).join('・')}です。`
+    : '目立って弱い持ち場はありません。';
+  return `戦力: 名簿の力は${leagueName}で${s.rank}位（${s.of}球団中）。${weak}`;
 }
 
 /**
@@ -225,6 +292,8 @@ export function diagnoseTeam({ team, teamName, rivals, results, leagueName = '�
     });
   }
 
+  const outlook = [luckLine(own), strengthLine(teamName, rivals, leagueName)].filter(Boolean);
+
   const picked = items
     .sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind))
     .slice(0, DIAGNOSIS_MAX_ITEMS)
@@ -233,6 +302,8 @@ export function diagnoseTeam({ team, teamName, rivals, results, leagueName = '�
     games: own.games,
     summary,
     items: picked,
+    // 運の分（得失点から見た勝ち数との差）と、部の中の戦力の順位・弱い持ち場（見せるだけ。いしだ 2026-12-02）
+    outlook,
     // 何も無いときの一言
     note: picked.length ? null : '起用で直せそうな目立つ穴はありません。',
   };

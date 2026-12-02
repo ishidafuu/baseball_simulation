@@ -3,6 +3,8 @@ name: android
 # スマホアプリ（mobile/）の検査と APK のビルド。mobile/ を触ったときだけ動く。
 # できた APK は実行結果の「Artifacts」から落として端末に入れる。
 # ⚠ アプリの共通部は Web 版の表と計算を写している（mobile/tools/）。写し元を直したときも動かす
+# ⚠ paths の src/ の一覧は、Kotlin の注に出てくる写し元を全部入れる。足し忘れは app-paths-check が止める
+#    （push と pull_request の両方に同じものを足す）
 # 画面の見回りは android-screens.yml（別の実行。APK のリンクを待たせないため）
 on:
   push:
@@ -11,6 +13,7 @@ on:
     paths:
       - 'mobile/**'
       - '.github/workflows/android.yml'
+      - '.github/ci/gradle-retry.sh'
       - 'src/season/campTraining.js'
       - 'src/season/trainingPolicy.js'
       - 'src/online/shared.js'
@@ -37,10 +40,46 @@ on:
       - 'public/look/**'
       - 'src/online/gamePlays.js'
       - 'src/utils/constants.js'
+      - 'src/online/scoreBoard.js'
+      - 'src/online/Chronicle.jsx'
+      - 'src/online/standingsGap.js'
+      - 'src/online/LeagueHistory.jsx'
+      - 'src/online/TeamLineup.jsx'
+      - 'src/online/SeasonFlow.jsx'
+      - 'src/online/YearSummary.jsx'
+      - 'src/online/ProDraftResult.jsx'
+      - 'src/online/SocialPages.jsx'
+      - 'src/online/StaffPage.jsx'
+      - 'src/online/TeamAnalysis.jsx'
+      - 'src/online/ageOutlook.js'
+      - 'src/online/AgeOutlook.jsx'
+      - 'src/online/BatteryStats.jsx'
+      - 'src/online/campGains.js'
+      - 'src/online/hometown.js'
+      - 'src/online/strategyStats.js'
+      - 'src/online/notices.js'
+      - 'src/online/CareerStats.jsx'
+      - 'src/online/PlayerPerformance.jsx'
+      - 'src/online/playerYears.js'
+      - 'src/online/teamPolicy.js'
+      - 'src/online/coaches.js'
+      - 'src/online/contractTable.js'
+      - 'src/online/teamRatings.js'
+      - 'src/utils/defenseRange.js'
+      - 'src/online/teamHistory.js'
+      - 'src/online/teamDiagnosis.js'
+      - 'src/online/TeamDiagnosis.jsx'
+      - 'src/online/StaffReport.jsx'
+      - 'server/staffReport.mjs'
+      - 'src/online/gameText.js'
+      - 'src/utils/careerHistory.js'
+      - 'src/game/autoSimulation.js'
+      - 'src/online/trades.js'
   pull_request:
     paths:
       - 'mobile/**'
       - '.github/workflows/android.yml'
+      - '.github/ci/gradle-retry.sh'
       - 'src/season/campTraining.js'
       - 'src/season/trainingPolicy.js'
       - 'src/online/shared.js'
@@ -67,6 +106,41 @@ on:
       - 'public/look/**'
       - 'src/online/gamePlays.js'
       - 'src/utils/constants.js'
+      - 'src/online/scoreBoard.js'
+      - 'src/online/Chronicle.jsx'
+      - 'src/online/standingsGap.js'
+      - 'src/online/LeagueHistory.jsx'
+      - 'src/online/TeamLineup.jsx'
+      - 'src/online/SeasonFlow.jsx'
+      - 'src/online/YearSummary.jsx'
+      - 'src/online/ProDraftResult.jsx'
+      - 'src/online/SocialPages.jsx'
+      - 'src/online/StaffPage.jsx'
+      - 'src/online/TeamAnalysis.jsx'
+      - 'src/online/ageOutlook.js'
+      - 'src/online/AgeOutlook.jsx'
+      - 'src/online/BatteryStats.jsx'
+      - 'src/online/campGains.js'
+      - 'src/online/hometown.js'
+      - 'src/online/strategyStats.js'
+      - 'src/online/notices.js'
+      - 'src/online/CareerStats.jsx'
+      - 'src/online/PlayerPerformance.jsx'
+      - 'src/online/playerYears.js'
+      - 'src/online/teamPolicy.js'
+      - 'src/online/coaches.js'
+      - 'src/online/contractTable.js'
+      - 'src/online/teamRatings.js'
+      - 'src/utils/defenseRange.js'
+      - 'src/online/teamHistory.js'
+      - 'src/online/teamDiagnosis.js'
+      - 'src/online/TeamDiagnosis.jsx'
+      - 'src/online/StaffReport.jsx'
+      - 'server/staffReport.mjs'
+      - 'src/online/gameText.js'
+      - 'src/utils/careerHistory.js'
+      - 'src/game/autoSimulation.js'
+      - 'src/online/trades.js'
   workflow_dispatch:
 
 concurrency:
@@ -90,7 +164,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # ⚠ Gradle の取った依存をブランチでも残す（2026-12-01）。既定は main だけが残すが、フォークの main は
+      #    ほとんど動かないので、どの実行も毎回すべての依存を Maven Central から取り直して 429 で落ちていた
+      #    （ログに「Gradle User Home cache not found」）。同じブランチの2回目からは手元の写しで済む
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -104,11 +183,9 @@ jobs:
           node tools/expect-look.mjs --check
           node tools/expect-stats.mjs --check
       - name: 共通部分の検査
-        run: ./gradlew :shared:jvmTest --console=plain
-      - name: アプリの通信・画面の回帰検査
-        run: ./gradlew :androidApp:testDebugUnitTest --console=plain
+        run: bash ../.github/ci/gradle-retry.sh :shared:jvmTest --console=plain
       - name: APK をビルド
-        run: ./gradlew :androidApp:assembleDebug --console=plain
+        run: bash ../.github/ci/gradle-retry.sh :androidApp:assembleDebug --console=plain
       - name: アプリの版が入ったか
         run: |
           want=$(git log -1 --format=%H -- .)
@@ -121,3 +198,30 @@ jobs:
           name: baseball-online-apk
           path: mobile/androidApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      # ⚠ **APK を上げてから**画面の回帰検査をする（2026-11-30）。Robolectric は検査のときに Android の部品
+      #    （android-all）を Maven Central から落とすが、混み合うと 429 で断られ、11/25 から main の実行が
+      #    全部この段で落ちて APK が1つも作られなかった（アプリの「新しいアプリが出ています」の配布ページに
+      #    APK が無く、先方の端末は古い版のまま）。落とした部品は下のキャッシュに残し、断られたら待ってやり直す
+      #    （gradle-retry.sh。依存の取得で落ちたときだけ。assert で落ちた検査はやり直さない）。
+      #    検査が落ちれば実行は赤のまま（APK だけは取れる）
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-${{ hashFiles('mobile/androidApp/build.gradle.kts') }}
+          restore-keys: robolectric-android-all-
+      - name: アプリの通信・画面の回帰検査
+        run: bash ../.github/ci/gradle-retry.sh :androidApp:testDebugUnitTest --console=plain
+      # 検査が落ちたら、落ちた検査の文（どの assert でどう落ちたか）をログにも出す。ふだんのログには行番号しか出ない
+      - name: 落ちた検査の中身
+        if: failure()
+        run: |
+          for f in androidApp/build/test-results/testDebugUnitTest/*.xml; do
+            grep -q "<failure" "$f" && sed -n '/<failure/,/<\/failure>/p' "$f" | head -60
+          done || true
+      # 検査が落ちたら結果の詳細（どの assert でどう落ちたか）を残す。ログには行番号しか出ない
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-test-results
+          path: mobile/androidApp/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore

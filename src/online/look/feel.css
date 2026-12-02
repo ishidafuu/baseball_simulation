@@ -1,4 +1,4 @@
-/* 新しい見た目（試作）その2: 「ブラウザゲームっぽさ」を減らす（いしだ依頼 2026-11-23。案1〜5）。
+/* 新しい見た目その2: 「ブラウザゲームっぽさ」を減らす（いしだ依頼 2026-11-23。案1〜5）。
    1 ブラウザの部品を消す  2 動き  3 表の型をそろえる  4 数字の札と棒  5 地の質感
    ⚠ `look.css` と同じく `.online.online-look` の下にだけ書く（切のときは今までと1画素も変えない）。
       html に当てるものは `html.online-look-root`（入のときだけ `look/chrome.js` が付ける）。
@@ -158,8 +158,10 @@ html.online-look-root ::-webkit-scrollbar-thumb,
 .online.online-look .online-look-bar {
   animation: look-grow-bg 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
-/* 並べ替わる行が、表の見出しの上まで滑って重ならないように（`look/motion.js`） */
-.online.online-look .online-compact-roster .online-roster-rows {
+/* 並べ替わる行が、表の見出しの上まで滑って重ならないように（`look/motion.js`）。
+   ⚠ スマホは枠の中を縦に送る（overflow-y: auto。それも枠の外を切る）ので当てない。
+   当てると選手成績を下へ送れなかった（2026-11-29、既定を入にして見つかった） */
+.online.online-look:not(.online-mobile) .online-compact-roster .online-roster-rows {
   overflow-y: clip;
 }
 /* 行に乗せたときの明るさ */

@@ -26,6 +26,7 @@ import { prepareDailyLineup } from './dailyLineup.mjs';
 import { applyStaffTactics } from './coachEngine.mjs';
 import { scoringPlaysOf, winningHitOf } from './recordedStats.mjs';
 import { pushInbox, teamLabelIn, assertCanPlay } from './social.mjs';
+import { handOf } from './recordedStats.mjs';
 
 const BATTING = ['atBats', 'hits', 'homeruns', 'rbis', 'walks', 'strikeouts', 'doubles', 'triples', 'stolenBases'];
 const PITCHING = ['runsAllowed', 'earnedRuns', 'strikeouts', 'hits', 'walks', 'homeruns', 'pitches'];
@@ -223,6 +224,8 @@ function exhibitionBox(result, events) {
         name: p.name,
         position: p.position,
         battingOrder: p.battingOrder || 0,
+        // 利き手（「動きで見る」。公式戦の記録と同じ `handOf`）
+        ...handOf(p),
         batting: pick(p.gameStats?.batting, BATTING),
         pitching: {
           ...pick(p.gameStats?.pitching, PITCHING),

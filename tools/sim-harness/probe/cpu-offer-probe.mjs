@@ -31,6 +31,7 @@ try {
   }
   const seen = new Set();
   const rows = [];
+  const notes = [];
   for (let i = 0; i < TURNS; i += 1) {
     await quiet(() => send('step'));
     now = new Date(Date.parse(now) + 3600000).toISOString();
@@ -56,7 +57,9 @@ try {
         get: get.map((p) => `${p.name}(${p.age},${bestSlot(p)?.key},${bestSlot(p)?.strength?.toFixed(0)},#${ranked.indexOf(p) + 1})`).join('+'),
         cpuGain: cpuGain.toFixed(1), humanGain: humanGain.toFixed(1),
         valueRatio: (vGive / vGet).toFixed(2), humanSideRatio: (vGive / vGetHuman).toFixed(2) });
+      notes.push(`${t.id}: ${t.note || ''}`);
     }
   }
   console.table(rows);
+  for (const n of notes) console.log(n);
 } finally { await rm(dir, { recursive: true, force: true }); }

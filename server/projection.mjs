@@ -34,6 +34,7 @@ import {
 import { packSummary, packsForMember } from '../src/online/rosterPack.js';
 import { ageOutlook } from '../src/online/ageOutlook.js';
 import { diagnoseTeam } from '../src/online/teamDiagnosis.js';
+import { staffReportView } from './staffReport.mjs';
 import { teamRatings } from '../src/online/teamRatings.js';
 import { ownerRecords } from './ownerRecords.mjs';
 import { seasonReview } from './seasonReview.mjs';
@@ -72,6 +73,8 @@ import { canPickStarters, starterContext, ownGamesByDate } from './starterPicks.
 import { exhibitionsView } from './exhibition.mjs';
 import { proWatchList } from './proDraft.mjs';
 import { tryoutInterest, tryoutPickOrder } from '../src/online/tryoutPlan.js';
+import { situationalBefore } from '../src/online/look/situational.js';
+import { freeAgentWindowOpen, releasedByOwn } from './freeAgents.mjs';
 
 /** 指導者のキャンプの案を画面に渡す形に（メイン練習は `main`、覚えさせる的 `aims` は渡さない） */
 const suggestedCamp = (plan) => {
@@ -192,6 +195,12 @@ const playerViewWithGrowth = (p, team = null) => ({
   ...playerView(p),
   naturalGrowth: expectedNaturalGrowth(p, 'online', team ? teamRankMult(team) : 0.90, { team }),
 });
+/**
+ * その年に自由契約で獲った選手の印（先方要望 #18）。CPU はトレードの値段を1にする（`tradeJudge.mjs`）。
+ * 画面は「今季、自由契約で獲得（トレードの価値なし）」の札を出し、見込みメーターも1で数える
+ */
+const freeSignedMark = (l, p) =>
+  p.freeSignedYear != null && p.freeSignedYear === l.season?.year ? { freeSigned: true } : {};
 const dateKey = (d) =>
   d ? (d.year || 0) * 10000 + (d.month || 0) * 100 + (d.day || 0) : Infinity;
 
@@ -760,10 +769,12 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
     recentGames: ownRecentGames(l.season.schedule, member.teamName, 5, l),
     // ⚠ 並べ方は `upcomingGames` が正本（日付順・自球団を必ず含む）。
     //    先発予定はその上に重ねるだけにする
+    // ⚠ 先発予定の今季成績も重ねる（2026-12-01 いしだ「自チーム以外の対戦カードの先発投手成績も表示して」。
+    //    ホームの今日の一戦の札が、ほかの試合の先発にも顔と「〇勝〇敗 防〇」を出す。`look/todayGame.js` の `otherStarters`）
     upcoming: withStarters(
       upcomingGames(l.season.schedule, member.teamName),
       l.game.teams,
-      null,
+      seasonStatsOf,
       pickContext,
     ),
     // 予告先発を選ぶ画面（ローテのページ）。この先の試合と、確定までのターン数
@@ -782,6 +793,7 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
       ...playerViewWithGrowth(p, team),
       ...currentPlayerStats(l, member.teamName, p, statistics),
       ...watchMark(watchById, p),
+      ...freeSignedMark(l, p),
       detailAvailable: true,
     })),
     // ⚠ ドラフトの気配（NPB が注目している選手。噂の出た日から指名の日まで）。
@@ -847,6 +859,8 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
                 ...view,
                 ...(note ? { koshien: note } : {}),
                 ...(listed ? { listedBy: listed } : {}),
+                // 年度替わりの自主トレで伸びた人（`freeAgents.mjs` の `applySelfTraining`）。「自主トレ明け」の札
+                ...(c.selfTrained != null && c.selfTrained === l.season.year ? { selfTrained: true } : {}),
               };
             });
           })(),
@@ -935,6 +949,8 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
         fromCpu: t.from === null,
         expires: t.expires ? { month: Math.floor(t.expires / 100) % 100, day: t.expires % 100 } : null,
       })),
+    // 自由契約の選手（シーズン中の獲得。先方要望 #18）。公式戦の間だけ（一覧は芯の `league.freeAgents`）
+    freeAgents: freeAgentsView(l, member, team),
     history: l.history,
     // その年のまとめ（年度更新の直後に出す。順位・入退団・主なトピックだけ）。
     // ⚠ 保存は増やさない（年度の記録・取引の記録・球団史から毎回組む）
@@ -951,6 +967,8 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
     owners: ownerRecords(l),
     // チーム診断「なぜ勝てない？」（自球団だけ。直せることを3つまで。`teamDiagnosis.js`）
     diagnosis: diagnosisFor(l, member.teamName, team, seasonStatsOf),
+    // 編成会議（もしもの作戦・トレード調査。自球団だけ。定期進行が数試合に1回作る。`staffReport.mjs`）
+    staffReport: staffReportView(l, member.teamName, labelOf),
     // 同窓・地元の縁（地元紙の記事。自球団と次の相手。飾り。`hometown.js`）
     ties: tiesFor(l, member.teamName, team, teamLabels),
     // 作戦別成績（自球団だけ。今季、方針の印のある試合。`strategyStats.js`）
@@ -972,6 +990,29 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
   };
 }
 
+/**
+ * 自由契約の選手の一覧と、自分の申し込み。期間の外・一覧が無いときは null。
+ * ⚠ 決まるのは次の定期進行（`freeAgents.mjs` の `resolveFreeAgents`）。画面はそれを書く
+ */
+function freeAgentsView(l, member, team) {
+  if (!l.freeAgents || !freeAgentWindowOpen(l)) return null;
+  const year = l.season.year;
+  const claim = (l.freeAgentClaims || []).find((c) => c.team === member.teamName);
+  return {
+    claim: claim ? claim.playerId : null,
+    // 今週もう獲ったか（週に1人まで。週の印は定期進行で今週のぶんだけ残る）
+    weekUsed: !!l.freeAgentSigned?.[member.teamName],
+    rosterFull: team.players.length >= ROSTER_LIMIT,
+    blocked: !!member.packSeed,
+    players: l.freeAgents.players.map((p) => ({
+      ...playerView(p),
+      // 自由契約になって何年目か（解雇は年の終わりなので、次の年のシーズンが1年目）
+      yearsFree: Math.max(1, year - (p.releasedYear ?? year - 1)),
+      ...(releasedByOwn(p, member.teamName, year) ? { ownRelease: true } : {}),
+    })),
+  };
+}
+
 /** トレードに出ている選手を、画面に出すぶんだけ */
 function tradePlayers(league, teamName, ids) {
   const players = league.game.teams[teamName]?.players || [];
@@ -986,6 +1027,7 @@ function tradePlayers(league, teamName, ids) {
           age: player.age,
           position: player.position,
           gone: false,
+          ...freeSignedMark(league, player),
         }
       : { id, name: '（移籍済み）', position: null, gone: true };
   });
@@ -1024,6 +1066,7 @@ export function projectTeamInfo(bundle, userId, teamName, context = null) {
         .filter((name) => l.game.teams[name])
         .map((name) => [name, l.game.teams[name].players]),
     ),
+    { year: l.season.year },
   );
   const isMemberTeam = l.members.some((m) => m.teamName === teamName);
   // スタメン（打順・守備）と投手陣（先発ローテ・救援の役割）。順位表から球団を押したときと、
@@ -1082,6 +1125,7 @@ export function projectTeamInfo(bundle, userId, teamName, context = null) {
         ...visible,
         ...currentPlayerStats(l, teamName, p, statistics),
         ...watchMark(teamWatch, p),
+        ...freeSignedMark(l, p),
         // CPU球団がトレードで付ける値段（監督の見る目をかける前）。画面は目安の段と釣り合いに使う。
         // ⚠ CPU球団の選手は**その球団の事情こみ**（`createTradeJudge` の `valueOf` の第2引数）。
         //    参加者の球団は素の値段（CPUはもらう選手に事情を掛けない）
@@ -1212,6 +1256,10 @@ export function projectGameInfo(bundle, userId, id, year) {
   const game = storedGame(l, id, year);
   requireOnline(game, '試合記録が見つかりません', 404);
   const result = structuredClone(slimGame(game));
+  // 状況の数字（「動きで見る」の得点圏打率・この投手との対戦。先方 Issue #17）。その年の前の試合をさかのぼって数える
+  //（保存はしない。`src/online/look/situational.js`）
+  const situational = situationalBefore(l.records?.seasons?.[year]?.games, game);
+  if (situational) result.situational = situational;
   if (result.replay?.appliedPlans) {
     const ownTeam = l.members.find((m) => m.userId === userId).teamName;
     result.replay.appliedPlan = result.replay.appliedPlans[ownTeam] || null;

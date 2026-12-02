@@ -1,0 +1,518 @@
+/* --- 人どうしの関わり（2026-11-14: お知らせ・オーナーたち・取引の記録・予告先発・練習試合・得点経過） ---
+   ⚠ `SocialPages.jsx`・`ScoringPlays.jsx`・`TradeScreen.jsx` のひとこと。色は手続きの帯と同じ考え方で、
+      急ぎでないもの（留守中のまとめ。色は開幕待ちの帯 `.is-waiting` と共にする）は青、
+      人の言葉（ひとこと）は引用の形にする。 */
+.online-inbox-list:not(:where(.online-sp *)),
+.online-owner-list:not(:where(.online-sp *)) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.online-inbox-list li:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+}
+.online-inbox-list small:not(:where(.online-sp *)) {
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+.online-owner-list li:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+.online-owner-list li.is-own b:not(:where(.online-sp *)) {
+  color: #fde68a;
+}
+.online-owner-list li button:not(:where(.online-sp *)) {
+  margin-left: auto;
+}
+.online-owner-comment:not(:where(.online-sp *)) {
+  flex-basis: 100%;
+  color: #e2e8f0;
+  font-size: 12px;
+}
+.online-owner-away:not(:where(.online-sp *)) {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+  font-size: 11px;
+}
+.online-confirm:not(:where(.online-sp *)) {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #f8717199;
+  border-radius: 8px;
+  background: #f8717114;
+  font-size: 13px;
+}
+/* ⚠ 消す操作だけ赤（検証用の見出しのボタン・球団をCPUに戻す確認）。押し間違いで成績や球団が
+   消えるので、色でも「ここから先は違う」と分かるようにする */
+.online .online-danger:not(:where(.online-sp *)) {
+  background: #b91c1c;
+  border-color: #ef4444;
+  color: #fff;
+}
+/* 予告先発の印（順位表の下の「次の試合」と予告先発のページ） */
+.online-starter-mark:not(:where(.online-sp *)) {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde68a;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.online-starter-mark.is-pick:not(:where(.online-sp *)) {
+  background: rgba(134, 239, 172, 0.16);
+  color: #bbf7d0;
+}
+.online-starter-picks select:not(:where(.online-sp *)) {
+  min-width: 12em;
+}
+/* 得点経過 */
+.online-scoring:not(:where(.online-sp *)) {
+  margin: 0 0 12px;
+}
+.online-scoring h3:not(:where(.online-sp *)) {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.online-scoring ol:not(:where(.online-sp *)) {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.online-scoring.is-folded:not(:where(.online-sp *)) {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.online-scoring.is-folded summary:not(:where(.online-sp *)) {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.online-scoring.is-folded ol:not(:where(.online-sp *)) {
+  margin-top: 4px;
+}
+/* 取引の記録 */
+.online-transactions:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 10px;
+}
+.online-transactions article:not(:where(.online-sp *)) {
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-left-width: 4px;
+  border-radius: 6px;
+}
+.online-transactions article.is-trade:not(:where(.online-sp *)) {
+  border-left-color: #facc15;
+}
+.online-transactions article.is-release:not(:where(.online-sp *)) {
+  border-left-color: #f87171;
+}
+.online-transactions article.is-signing:not(:where(.online-sp *)) {
+  border-left-color: #4ade80;
+}
+.online-transactions header:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 4px;
+}
+.online-transaction-kind:not(:where(.online-sp *)) {
+  font-size: 12px;
+  font-weight: 700;
+}
+.online-transactions ul:not(:where(.online-sp *)) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16em, 1fr));
+  gap: 2px 16px;
+  font-size: 13px;
+}
+.online-transactions li:not(:where(.online-sp *)) {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+/* 練習試合 */
+.online-challenge:not(:where(.online-sp *)) + .online-challenge {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+.online-challenge-list:not(:where(.online-sp *)) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.online-challenge-list li:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: minmax(8em, max-content) minmax(6em, 1fr) minmax(10em, 2fr) max-content;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+/* 練習試合の結果: 回ごとの得点・勝敗投手 */
+.online-line-score:not(:where(.online-sp *)) {
+  border-collapse: collapse;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.online-line-score th:not(:where(.online-sp *)),
+.online-line-score td:not(:where(.online-sp *)) {
+  min-width: 1.8em;
+  padding: 2px 4px;
+  text-align: center;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+.online-line-score tbody th:not(:where(.online-sp *)) {
+  text-align: left;
+  padding-right: 10px;
+}
+.online-line-score thead th:not(:where(.online-sp *)) {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 400;
+}
+.online-decisions:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+/* 申し込めない理由（行の下に、ひとことの欄の位置から） */
+.online-challenge-why:not(:where(.online-sp *)) {
+  grid-column: 2 / -1;
+  font-size: 12px;
+}
+.online-challenge-out:not(:where(.online-sp *)) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+/* トレードのひとこと（入れる欄と、カードの上の引用） */
+.online-trade-note:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.online-trade-note textarea:not(:where(.online-sp *)) {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+}
+.online-trade-note small:not(:where(.online-sp *)) {
+  justify-self: end;
+}
+.online-trade-notes:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.online-trade-notes blockquote:not(:where(.online-sp *)) {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid #facc15;
+  background: rgba(250, 204, 21, 0.08);
+  font-size: 13px;
+}
+.online-trade-notes blockquote small:not(:where(.online-sp *)) {
+  display: block;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+/* 選手の詳細の「年ごとの推移」（1年1行。列が多いので表だけ横に送る） */
+.online-years-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.online-years-table {
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.online-years-table th,
+.online-years-table td {
+  padding: 4px 6px;
+  text-align: right;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+.online-years-table thead th {
+  color: #cbd5e1;
+  font-weight: 650;
+}
+.online-years-table tbody th,
+.online-years-table td:nth-child(3) {
+  text-align: left;
+}
+.online-years-table .online-years-stat:last-of-type {
+  padding-right: 12px;
+}
+.online-years-table small {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.online-years-table small.is-up {
+  color: #4ade80;
+}
+.online-years-table small.is-down {
+  color: #f87171;
+}
+
+/* 球団史の入退団履歴（入は緑、出は赤の印） */
+.online-moves-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.online-moves-table th,
+.online-moves-table td {
+  padding: 4px 6px;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  white-space: nowrap;
+}
+.online-moves-table thead th {
+  color: #cbd5e1;
+  font-weight: 650;
+}
+.online-moves-table small {
+  margin-left: 2px;
+  color: #cbd5e1;
+}
+.online-moves-table tr[data-side='in'] .online-moves-side {
+  color: #4ade80;
+  font-weight: 700;
+}
+.online-moves-table tr[data-side='out'] .online-moves-side {
+  color: #f87171;
+  font-weight: 700;
+}
+/* 年齢構成と3年後の見込み（`AgeOutlook.jsx`） */
+.online-age-bands {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 10px;
+}
+.online-age-band {
+  display: grid;
+  grid-template-columns: 76px 1fr 110px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.online-age-bar {
+  display: flex;
+  height: 10px;
+  background: rgba(148, 163, 184, 0.15);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.online-age-bar i.is-fielder {
+  background: #38bdf8;
+}
+.online-age-bar i.is-pitcher {
+  background: #f59e0b;
+}
+/* 年齢 × 守備位置の図（`AgeOutlook.jsx` の AgeGrid）。縦が年齢（上ほど高い）、横が守備位置 */
+.online-age-grid-wrap {
+  margin: 4px 0 12px;
+}
+.online-age-grid {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.online-age-grid th,
+.online-age-grid td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #ffffff14;
+  vertical-align: top;
+  text-align: left;
+}
+.online-age-grid thead th {
+  color: #9fb0c4;
+  font-weight: 700;
+  text-align: center;
+}
+.online-age-grid thead th small {
+  margin-left: 4px;
+  font-weight: 400;
+}
+.online-age-grid thead th:first-child,
+.online-age-grid tbody th {
+  width: 64px;
+  color: #9fb0c4;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.online-age-grid td + td {
+  border-left: 1px solid #ffffff10;
+}
+.online-age-person {
+  display: inline-block;
+  margin: 0 8px 0 0;
+  white-space: nowrap;
+  color: #cbd5e1;
+}
+.online-age-person.is-core {
+  color: #f1f5f9;
+  font-weight: 700;
+}
+.online-age-person.is-warn {
+  color: #fca5a5;
+}
+.online-age-person small {
+  margin-left: 2px;
+  color: #9fb0c4;
+  font-weight: 400;
+}
+.online-age-core tr.is-warn td,
+.online-age-core tr.is-warn th {
+  color: #fca5a5;
+}
+/* プロ入りした選手のその後（`Chronicle.jsx` の ProDrafted） */
+.online-news-list .online-pro-after {
+  display: block;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+/* チーム診断（`TeamDiagnosis.jsx`）。直す画面へのボタンは文の後ろに小さく */
+.online-diagnosis article {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.online-diagnosis article span {
+  flex: 1;
+}
+.online .online-diagnosis article button {
+  flex: none;
+  min-height: 0;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+/* 運の分・戦力の順位（診断の見出しの下の2行） */
+.online-diagnosis-outlook {
+  margin: 4px 0;
+  font-size: 13px;
+}
+/* 編成会議（`StaffReport.jsx`）。もしもの作戦とトレード調査の小見出し */
+.online-staff-report h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
+/* 作戦別成績（方針・采配の下。`StrategyStats.jsx`） */
+.online-strategy-stats {
+  display: grid;
+  gap: 10px;
+}
+.online-strategy-stats table {
+  width: 100%;
+}
+.online-strategy-stats td,
+.online-strategy-stats th {
+  text-align: right;
+  white-space: nowrap;
+}
+.online-strategy-stats th[scope='row'] {
+  text-align: left;
+}
+.online-strategy-stats.is-compact {
+  overflow-x: auto;
+  font-size: 12px;
+}
+.online-mobile-strategy-stats {
+  margin-top: 4px;
+}
+
+/* 球団の顔（主将・永久欠番。`Chronicle.jsx` の TeamFace） */
+.online-team-face select {
+  margin-left: 8px;
+}
+.online-team-face h3 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+.online-team-face li button {
+  margin-left: 8px;
+}
+
+/* 球団史・記録の折りたたみ（`Chronicle.jsx` の `Fold`）。見出しの行を押して開け閉めする */
+.online-fold {
+  --online-card-pad: 0;
+  margin-bottom: 10px;
+}
+.online-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.online-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.online-fold > summary::before {
+  content: '▸';
+  color: var(--accent);
+  transition: transform 0.12s;
+}
+.online-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+.online-fold > summary:hover {
+  background: #ffffff08;
+}
+.online-fold > summary h2 {
+  margin: 0;
+}
+.online-fold > summary h2 small {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #9fb0c4;
+}
+.online-fold-body {
+  padding: 4px 18px 18px;
+}
+.online-fold-group {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  color: #9fb0c4;
+}
+

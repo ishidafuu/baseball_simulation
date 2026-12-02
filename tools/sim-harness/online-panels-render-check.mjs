@@ -779,10 +779,7 @@ try {
     }),
   );
   assert.ok(tied.indexOf('C球団') < tied.indexOf('Z球団'), '同率の並びが昇降格の判定と違う');
-  // 部の情報が無い古いビューでは、従来どおり1つの表で出す（落ちない）
-  assert.doesNotThrow(() =>
-    renderToString(h(Standings, { view: { standings, teamName: 'x' } })),
-  );
+  // ⚠ 部の情報（`teamLeagues`）が無い古いビュー向けの1つの表は外した（版9から必ず載る。2026-12-02）
 
   // ⚠ 「差」の列は狭いスマホ（370px 以下）で列ごと隠す（`online.css` の `.online-standings-gap`）。
   //    見出しにも同じ印が無いと見出しだけ残って列がずれる。過去の順位の表で見出しに付け忘れていた
@@ -812,7 +809,7 @@ try {
         },
       }),
     );
-    const now = render(h(Standings, { view: { standings, teamName: 'x' } }));
+    const now = render(h(Standings, { view: { standings, teamName: 'x', teamLeagues: Object.fromEntries(standings.map((r) => [r.team, 'A'])) } }));
     for (const [name, html] of [['過去の順位', past], ['順位表', now]]) {
       const tables = gapCells(html);
       assert.ok(tables.length > 0 && tables.every((t) => t.rows.length > 0), `${name}の表が描けていない`);
@@ -974,7 +971,7 @@ try {
     assert.match(html, /方針・采配/, '見出しが変わっていない');
     assert.match(html, /基本方針/, '基本方針が出ていない');
     assert.match(html, /自動采配/, '自動采配が出ていない');
-    // ⚠ 自動采配は「バント」「代打・守備固め」「継投」の3つに分けて左右に配る（P3 2026-11-25）
+    // ⚠ 自動采配は「バント」「代打・守備固め・休養」「継投」の3つに分けて左右に配る（P3 2026-11-25）
     // ⚠ 名前はスマホと同じ表（`tactics.js` の `TACTIC_GROUPS`。先方要望 #10-7）
     for (const title of ['バント', '代打・守備固め・休養', '継投'])
       assert.match(html, new RegExp(`aria-label="自動采配: ${title}"`), `自動采配の「${title}」のまとまりが無い`);
@@ -990,7 +987,7 @@ try {
     const headings = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
     assert.deepEqual(
       headings,
-      // 作戦別成績は見るだけ（操作は無い。B2）。自動采配は3つに分けた（P3。左の列に継投、右にバント・代打・守備固め）
+      // 作戦別成績は見るだけ（操作は無い。B2）。自動采配は3つに分けた（P3。左の列に継投、右にバント・代打・守備固め・休養）
       ['基本方針', '自動采配 継投', '自動采配 バント', '自動采配 代打・守備固め・休養', '作戦別成績'],
       `小見出しがちがう: ${headings.join('・')}`,
     );

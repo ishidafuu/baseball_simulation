@@ -16,6 +16,36 @@ data class TeamDiagnosis(
     val summary: String = "",
     val items: List<DiagnosisItem> = emptyList(),
     val note: String? = null,
+    /** 運の分と部の中の戦力の順位（見せるだけの文。古いサーバーは送らない） */
+    val outlook: List<String> = emptyList(),
+)
+
+// ============================================================
+// 編成会議（自球団だけ）。もしもの作戦とトレード調査。文はサーバーが作る（server/staffReport.mjs）。
+// ⚠ 並びとボタンは Web 版（src/online/StaffReport.jsx）と同じにすること
+// ============================================================
+
+@Serializable
+data class StaffWhatIf(val key: String = "", val label: String = "", val text: String = "")
+
+@Serializable
+data class StaffTradePlayer(val id: Long = 0, val name: String = "", val position: String = "")
+
+@Serializable
+data class StaffTradeIdea(
+    val to: String = "",
+    val toLabel: String = "",
+    val give: List<StaffTradePlayer> = emptyList(),
+    val get: List<StaffTradePlayer> = emptyList(),
+    val text: String = "",
+)
+
+@Serializable
+data class StaffReport(
+    val games: Int = 0,
+    val every: Int = 0,
+    val whatIf: List<StaffWhatIf> = emptyList(),
+    val trades: List<StaffTradeIdea> = emptyList(),
 )
 
 /** 直す画面のボタンの見出し（Web 版 PAGE_LABEL と同じ）。知らない画面は null（ボタンを出さない） */

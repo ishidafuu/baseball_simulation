@@ -271,8 +271,8 @@ export default function PackSelect({ packs, plan, busy, onChange, view, run, com
           広げたとき、ここが「19〜24歳」のまま残った */}
       {packs.some((p) => p.feature) ? (
         <p className="online-muted">
-          20セットから1つ選びます。セットごとに<strong>構成</strong>
-          （投手厚め・野手厚め・二刀流・捕手3人など）と<strong>格付けの配り方</strong>
+          20セットから1つ選びます。セットごとに<strong className="whitespace-nowrap">構成</strong>
+          （投手厚め・野手厚め・二刀流・捕手3人など）と<strong className="whitespace-nowrap">格付けの配り方</strong>
           （少数精鋭・粒ぞろい・大黒柱など）が違います。年齢は{ageRange}歳です。
           格の総量（A=3・B=2・C=1点の合計）はどれも同じにしてあり、
           同じ枠の平均からの開きも1%前後に揃えてあるので、戦い方の好みで選んでください。

@@ -484,7 +484,7 @@ fun StatTable(
     trailingHeader: String = "",
     trailingWidth: Dp = 76.dp,
     /**
-     * 新しい見た目（試作）: 成績の数字の段位（S〜F、リーグ平均比。`statGrade`）。渡さなければ付けない。
+     * 新しい見た目: 成績の数字の段位（S〜F、リーグ平均比。`statGrade`）。渡さなければ付けない。
      * ⚠ 入のときだけ使う（切のときは今までと同じ表）
      */
     grade: ((StatColumn, Double?, JsonObject) -> Char?)? = null,
@@ -495,7 +495,7 @@ fun StatTable(
     expansion: (@Composable (JsonObject) -> Unit)? = null,
 ) {
     val divider = MaterialTheme.colorScheme.outlineVariant
-    // 新しい見た目（試作。Web の `look/feel.css` 案2〜4と同じ考え）: 見出しの下に球団色の線・1行おきの縞・
+    // 新しい見た目（Web の `look/feel.css` 案2〜4と同じ考え）: 見出しの下に球団色の線・1行おきの縞・
     // 数字の頭に S〜F の札・並べ替えた列の棒（左から伸びる）・並べ替え／項目を変えたら行が上から順に浮かぶ
     val look = LocalLook.current
     val lookLine = if (look.on) lookColor(look.teamLook(look.capTeam)?.c2) ?: divider else null
@@ -675,7 +675,7 @@ fun StatTable(
 /** 並べ替えた列の棒の色（Web の `look/feel.css` と同じ水色） */
 private val LookBarColor = Color(0xFF67E8F9)
 
-/** @param line 新しい見た目（試作）の見出しの下の線（球団の色）。切のときは null */
+/** @param line 新しい見た目の見出しの下の線（球団の色）。切のときは null */
 @Composable
 private fun HeaderCell(text: String, width: Dp, align: TextAlign, onClick: (() -> Unit)?, line: Color? = null) {
     Box(

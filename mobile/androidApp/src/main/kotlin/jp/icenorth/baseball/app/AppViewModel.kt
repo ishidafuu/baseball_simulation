@@ -56,6 +56,9 @@ class AppViewModel internal constructor(
 
     private val store = SessionStore(app)
 
+    // 前に覚えた新しい見た目の入／切の鍵を消す（いつも入になった。2026-11-29）
+    init { store.forgetLookOn() }
+
     var endpoint by mutableStateOf(store.endpoint ?: BuildConfig.DEFAULT_ENDPOINT)
         private set
     var auth by mutableStateOf(store.auth)
@@ -179,7 +182,7 @@ class AppViewModel internal constructor(
         store.campSeen = key
     }
 
-    /** 新しい見た目（試作）段4: 見た球団の出来事の場面（同じ場面を2度出さない。Web 版の `baseball-online-look-seen-v1` と同じ） */
+    /** 新しい見た目段4: 見た球団の出来事の場面（同じ場面を2度出さない。Web 版の `baseball-online-look-seen-v1` と同じ） */
     var lookSeen by mutableStateOf(store.lookSeen)
         private set
 
@@ -199,15 +202,6 @@ class AppViewModel internal constructor(
     fun changeHomeStyle(name: String) {
         homeStyle = name
         store.homeStyle = name
-    }
-
-    /** 新しい見た目（試作）を出すか（[jp.icenorth.baseball.app.ui.LookState]）。既定は切。端末に覚える */
-    var lookOn by mutableStateOf(store.lookOn)
-        private set
-
-    fun changeLookOn(on: Boolean) {
-        lookOn = on
-        store.lookOn = on
     }
 
     /** スタメンの行に能力まで出すか（既定は成績だけ）。端末に覚える */
@@ -268,6 +262,15 @@ class AppViewModel internal constructor(
         // ⚠ 作りかけの案（逆提案を含む）は捨てずに「下書きの続き」へ退避する（黙って消さない）
         tradeDraft?.let { parkedTradeDraft = it }
         tradeDraft = jp.icenorth.baseball.app.ui.TradeDraft(partner = team, get = setOf(id), step = jp.icenorth.baseball.app.ui.TradeStep.Players)
+        procTrade = true
+        tabRequest = "Procedures"
+    }
+
+    /** 編成会議のトレード案（出す・もらう選手）を入れて、トレードの画面へ移る */
+    fun startTradeDeal(team: String, give: Set<Long>, get: Set<Long>) {
+        openPlayer = null
+        tradeDraft?.let { parkedTradeDraft = it }
+        tradeDraft = jp.icenorth.baseball.app.ui.TradeDraft(partner = team, give = give, get = get, step = jp.icenorth.baseball.app.ui.TradeStep.Players)
         procTrade = true
         tabRequest = "Procedures"
     }

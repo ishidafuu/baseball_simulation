@@ -11,7 +11,7 @@
 // 6. チームの方針（`teamPolicy`・先方要望 #9）: 監督の型から6行。人の球団は注つき、監督不在はバランス型。
 //    ビュー（自球団 `staff.policy`・他球団の `projectTeamInfo`）に載る。
 //    積極補強の監督ほどCPU同士のトレードを言い出す（`pickTradeMover`。重みに比例）
-// 7. 人の球団の提出（`submitPhase`）も育成の的を通す（自分の名簿・形の合うものだけ）
+// 7. 人の球団の提出（`submitPhase`）も育成の的を通す（自分の名簿・形の合うもの＝決まった種類と能力だけ）
 import './lib/bootstrap.mjs';
 import assert from 'node:assert/strict';
 import { createLeague, runCampRound, campFallbackPlan, submitPhase, defaultPhasePlan } from '../../server/leagueEngine.mjs';
@@ -247,12 +247,26 @@ const rosterOf = (name) => league.game.teams[name].players;
   assert.ok(ids.length > 0, '人の球団の指導者の案に的が無い');
   // 他球団の選手・形の崩れた的は落とす
   const other = rosterOf(cpuTeam)[0].id;
-  const sent = { ...plan, aims: { ...plan.aims, [other]: plan.aims[ids[0]], [ids[0]]: { stat: 1 } } };
+  // ⚠ 知らない種類・知らない能力の名前も落とす（読む側 `aimStillGood` と同じ線 `aimShapeOk`。監査 2026-11-29）
+  const [, second, third] = ids;
+  const since = plan.aims[ids[0]].since;
+  const sent = {
+    ...plan,
+    aims: {
+      ...plan.aims,
+      [other]: plan.aims[ids[0]],
+      [ids[0]]: { stat: 1 },
+      ...(second ? { [second]: { stat: 'x'.repeat(5000), mode: 'sharpen', since } } : {}),
+      ...(third ? { [third]: { stat: plan.aims[third].stat, mode: 'boost', since } } : {}),
+    },
+  };
   submitPhase(l, member.userId, { phaseId: l.phase.id, plan: sent, ready: false }, now);
   const kept = l.phase.submissions[member.userId].plan.aims || {};
   assert.equal(kept[other], undefined, '他球団の選手の的を受け取った');
   assert.equal(kept[ids[0]], undefined, '形の崩れた的を受け取った');
-  for (const id of ids.slice(1)) assert.deepEqual(kept[id], plan.aims[id], '提出で的が落ちた');
+  if (second) assert.equal(kept[second], undefined, '知らない能力の名前の的を受け取った');
+  if (third) assert.equal(kept[third], undefined, '知らない種類の的を受け取った');
+  for (const id of ids.slice(3)) assert.deepEqual(kept[id], plan.aims[id], '提出で的が落ちた');
 }
 
 console.log('online-vision-check PASS');

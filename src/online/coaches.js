@@ -798,11 +798,24 @@ const aimBase = (player) => {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 };
 
+/**
+ * 育成の的の形が正しいか（決まった的の種類と、その選手が選べる能力か）。
+ * ⚠ サーバーの入口（`validatePhasePlan` の `aims`）と読む側（`aimStillGood`）の共通の線。入口で見ないと、
+ *    知らない値がそのまま `player.campAim` に保存されて残る（読む側で弾くので効き目は無い。監査 2026-11-29）
+ */
+export function aimShapeOk(player, aim) {
+  return (
+    !!aim &&
+    Object.hasOwn(AIM_POOL, aim.mode) &&
+    AIM_POOL[aim.mode][groupOf(player)].includes(aim.stat) &&
+    Number.isFinite(aim.since)
+  );
+}
+
 /** 覚えている的がまだ使えるか */
 function aimStillGood(player, aim, year, line) {
-  if (!aim || !['sharpen', 'patch'].includes(aim.mode)) return false;
-  if (!AIM_POOL[aim.mode][groupOf(player)].includes(aim.stat)) return false;
-  if (!Number.isFinite(aim.since) || year - aim.since >= AIM_YEARS || year < aim.since) return false;
+  if (!aimShapeOk(player, aim)) return false;
+  if (year - aim.since >= AIM_YEARS || year < aim.since) return false;
   const v = needStatValue(player, aim.stat);
   if (v == null) return false;
   if (aim.mode === 'sharpen') return v < (line ?? AIM_CAP);

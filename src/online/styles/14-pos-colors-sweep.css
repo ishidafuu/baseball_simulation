@@ -1,0 +1,377 @@
+/* ------------------------------------------------------------
+   守備位置の色（先方要望 2026-11-23「パワプロリスペクトで投手→赤・捕手→青・内野→黄・外野→緑」）。
+   クラスは api.js の `posTone`（札）・`posInk`（字だけ）。⚠ アプリは FielderRow.kt の `positionColor`。
+   ⚠ 選んでいる札は色を変えず白い縁で示す（色＝守備位置の意味を崩さない）
+   ------------------------------------------------------------ */
+.is-pos-pitcher {
+  --pos-bg: #c81e3a;
+  --pos-line: #fb7185;
+  --pos-ink: #ffffff;
+  --pos-soft: #fda4af;
+  --pos-tint: #c81e3a40;
+}
+.is-pos-catcher {
+  --pos-bg: #1d4ed8;
+  --pos-line: #60a5fa;
+  --pos-ink: #ffffff;
+  --pos-soft: #93c5fd;
+  --pos-tint: #1d4ed840;
+}
+.is-pos-infield {
+  --pos-bg: #eab308;
+  --pos-line: #fde047;
+  --pos-ink: #1c1917;
+  --pos-soft: #fde047;
+  --pos-tint: #eab30838;
+}
+.is-pos-outfield {
+  --pos-bg: #15803d;
+  --pos-line: #4ade80;
+  --pos-ink: #ffffff;
+  --pos-soft: #86efac;
+  --pos-tint: #15803d40;
+}
+.online .online-lineup-pos.has-pos,
+.online .online-lineup-pos.has-pos:hover:enabled,
+.online .online-tap-pos.has-pos,
+.online button.online-tap-pos.has-pos,
+.online button.online-tap-pos.has-pos:hover:enabled {
+  border-color: var(--pos-line);
+  background: var(--pos-bg);
+  color: var(--pos-ink);
+}
+.online .online-lineup-pos.has-pos:hover:enabled,
+.online button.online-tap-pos.has-pos:hover:enabled {
+  filter: brightness(1.12);
+}
+.online .online-lineup-pos.has-pos.is-selected,
+.online .online-lineup-pos.has-pos.is-selected:hover:enabled,
+.online button.online-tap-pos.has-pos.is-selected,
+.online button.online-tap-pos.has-pos.is-selected:hover:enabled {
+  border-color: #ffffff;
+  background: var(--pos-bg);
+  color: var(--pos-ink);
+  box-shadow: 0 0 0 3px #ffffffb3;
+}
+/* 控え・候補の札は薄く塗る（守っている位置より一段控えめに） */
+.online .online-lineup-pos.is-bench.has-pos,
+.online .online-tap-pos.is-bench.has-pos {
+  border-color: var(--pos-line);
+  background: var(--pos-tint);
+  color: var(--pos-soft);
+}
+/* ほかに守れる位置の小さな字 */
+.online .pos-ink {
+  color: var(--pos-soft);
+  font-weight: 700;
+}
+
+/* トライアウトの「能力で絞り込む」（`TryoutPlanner.jsx` の `AbilityFilters`。先方要望 2026-11-23） */
+.online-tryout-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.online-tryout-filters-title {
+  font-weight: 700;
+}
+.online-tryout-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 6px;
+  border: 1px solid #fcd34d66;
+  border-radius: 6px;
+}
+.online-tryout-filter {
+  white-space: nowrap;
+}
+.online .online-tryout-filter select {
+  width: auto;
+  min-width: 0;
+}
+.online .online-tryout-filter input {
+  width: 5em;
+  min-width: 0;
+}
+.online-tryout-extra {
+  color: #fcd34d;
+}
+/* ---- UI総点検の直し（2026-11-25・オンライン） ---- */
+/* 長い一覧の「続きを表示」（`PageNav.jsx` の `ShowMore`。X1・M1。ページ送りの代わり） */
+.online-show-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+.online-show-more button:not(:where(.online-sp *)) {
+  min-width: 180px;
+}
+/* スマホの選手成績は全員を出し、表の中を縦に送る（M1。以前は6人ごとのページ送り） */
+.online-mobile .online-compact-roster .online-roster-rows {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* トライアウト（P4）: 受験者の表の横に、いまの名簿と年齢構成を固定する（PC）。
+   ⚠ 受験者の枠は包みの中に入ったので、`.online-tryout > section` の枠をここでも当てる */
+.online-tryout-pool-wrap {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.online-tryout-pool-wrap > section {
+  min-width: 0;
+  border: 1px solid #536b85;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.online-tryout-pool-wrap.has-aside {
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+}
+.online-tryout-side {
+  position: sticky;
+  top: 96px;
+  display: grid;
+  gap: 12px;
+  max-height: calc(100vh - 112px);
+  overflow-y: auto;
+}
+.online-tryout-side .online-card {
+  margin: 0;
+}
+.online-tryout-now p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.online-tryout-now span[data-short] {
+  color: #fbbf24;
+}
+.online-tryout-rules {
+  margin: 8px 0 4px;
+  padding-left: 1.2em;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.online-tryout-more summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+@media (max-width: 1279px) {
+  .online-tryout-pool-wrap.has-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .online-tryout-side {
+    position: static;
+    max-height: none;
+  }
+}
+/* スマホの投手の役割は全員を出し、枠の中を縦に送る（X1。以前は4人ごとのページ送り） */
+.online-mobile-role-list { overflow-y: auto; overscroll-behavior: contain; }
+/* ホームの個人成績ランキング（P1）。名前の欄は可変、入らないときは「…」で切って球団名と
+   重ねない（以前は名前のボタンが欄からはみ出し、5文字の名前が球団名に重なっていた）。
+   球団名は少し小さくして、名前に幅を回す。
+   ⚠ PC のホーム（1440px）は1つの箱が約160px。5文字の名前（山下 真名斗）＋3文字の球団（佐世保）＋
+   率（.438）が並ぶよう、箱の余白・順位の丸・すき間を詰めて名前に回す（毎晩チェック 2026-11-30:
+   打率・防御率の欄だけ名前が「山下 真…」と欠けた。検査は online-paper-ui-check） */
+.online-leaders {
+  gap: 6px;
+}
+.online-leader-box {
+  padding: 6px 5px;
+}
+.online-leaders li {
+  gap: 3px;
+}
+.online-leader-rank {
+  flex-basis: 14px;
+}
+.online-leader-name {
+  display: flex;
+  align-items: center;
+}
+.online .online-leader-name .online-player-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-leader-team {
+  font-size: 11px;
+}
+/* 決定待ちが無いときの「次に決める手続き」（P2。`SeasonFlow.jsx` の `NextProcedure`） */
+.online-next-procedure > small {
+  display: block;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-next-procedure > p {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0;
+}
+.online-next-procedure > p strong {
+  font-size: 26px;
+  color: var(--accent);
+}
+.online-next-procedure > p b {
+  font-size: 20px;
+}
+.online-next-procedure > span {
+  font-size: 13px;
+  color: #d0d9e5;
+}
+/* シーズン中のキャンプ結果を開いたとき（P2）: 選手ごとに伸びた項目だけ1行 */
+.online-camp-lines {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.online-camp-lines li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.online-camp-lines li > span {
+  color: #d0d9e5;
+}
+/* 方針・采配（P3。`DesktopTactics.jsx`）: 左＝基本方針・継投、右＝バント・代打・守備固め・休養。
+   ⚠ 2つの縦の列に積む（grid の行で揃えると、短いカードの下に空きができる） */
+.online-tactics-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.online-tactics-column {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.online-tactics-column > .online-card {
+  margin: 0;
+}
+.online-tactics-column h2 small {
+  margin-left: 8px;
+  font-size: 0.85em;
+  color: var(--accent);
+}
+@media (max-width: 1100px) {
+  .online-tactics-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 左メニューの下の、見た目の切り替え・一人用・ログアウト（P5。以前は上の帯にあった）。
+   ⚠ **字のリンクの形で2行に収める**（枠のあるボタンにすると、1280×800 で左メニューの
+   最後の項目が画面の外に出る。`online-lineup-board-ui-check` が見ている） */
+.online-nav-account {
+  margin-top: auto;
+  padding: 4px 6px 0;
+  border-top: 1px solid #536b85;
+  display: grid;
+  gap: 0;
+}
+/* ⚠ **左メニューの下に貼り付ける**（要望 #10）。管理者の検証モードでは「1日程進める」などが
+   足されて 1280×800 でも左メニューが画面より高くなり、見た目の切り替え・ログアウトが
+   メニューを送らないと見えなかった。メニューの項目は後ろで送れるまま、下の操作はいつも見える。
+   `online-edit-ui-check` が 1280×800 で全部押せるかを見ている */
+.online-desktop .online-page-nav .online-nav-account {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-bottom: 4px;
+  background: var(--surface-1);
+}
+/* 検証モードの注記（ローカルだけ）。左メニューの高さを使わないよう、画面の右下に浮かせる */
+.online-desktop .online-dev-badge {
+  position: fixed;
+  right: 8px;
+  bottom: 4px;
+  z-index: 30;
+  margin: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #00000066;
+  font-size: 11px;
+  color: #cbd5e1;
+  pointer-events: none;
+}
+.online-nav-account .online-testbar {
+  margin: 0 0 4px;
+  flex-wrap: wrap;
+}
+.online-nav-account-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.online-desktop .online-page-nav .online-nav-account-links button:not(:where(.online-sp *)) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.online-nav-account-links a {
+  color: var(--accent);
+}
+/* スマホのホームの「そのほか（PC・アプリで）」の案内（M2） */
+.online-home-others {
+  margin: 0 12px 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+/* 入口の数が奇数になったら、最後の1つは横いっぱいに（M2。1列だけ半分で残さない） */
+.online-home-actions > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* スマホの試合成績（M1）: 出場した全員を出し、表の枠の中を縦に送る（以前は6人ごとのページ送り）。
+   枠の高さは見出し＋6行ぶんのまま（小窓は縦に収める）。見出しは送っても上に残す */
+.online-mobile .online-game-dialog .online-record-area {
+  max-height: calc(7 * 44px + 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.online-mobile .online-game-dialog .online-record-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-2);
+}
+.online .online-camp-lines .online-player-name {
+  min-height: 0;
+}
+/* トライアウト（P4）: 横に年齢構成を置いて表が狭くなったぶん、選手の欄はほかの球団の札を
+   折り返して行を伸ばす（1行に押し込むと札が守備の列に重なった） */
+.online-desktop .online-tryout-pool-wrap.has-aside .online-tryout-table td.online-tryout-person:not(:where(.online-sp *)) {
+  height: auto;
+  min-height: 40px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  white-space: normal;
+  min-width: 180px;
+  max-width: 300px;
+}
+

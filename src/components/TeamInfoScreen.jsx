@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { TEAMS_DATA } from '../teams-data.js';
 import { ScreenShell, ScreenHeader } from './GameUIComponents.jsx';
 // ⚠ チーム戦力レーダーはこの画面から撤去した（下記）。`AbilityRadar` / `teamRadarAxes`
@@ -9,12 +9,13 @@ import { CompactRoster, PlayerOpenContext } from '../online/PlayerPerformance.js
 import { Overview, Defense } from '../online/TeamAnalysis.jsx';
 import { TeamLineupBody } from '../online/TeamLineup.jsx';
 import { teamRatings } from '../online/teamRatings.js';
-import { pitchingFromTeam } from './lineup/soloPitchingEdit.js';
+import { pitchingFromTeam, nextStarterIdOf, NO_ROLE } from './lineup/soloPitchingEdit.js';
 import { SegmentBar, Segments } from './SoloSegments.jsx';
 // ⚠ 成績の率（打率・防御率など）と「アベレージヒッター」などの札は、オンラインの名簿と
 //    **同じ式**で出す（サーバーの `performanceLabels.mjs`。今季成績を読むだけで書き換えない）
 import { performanceFor, comparisonFromPlayers } from '../../server/performanceLabels.mjs';
 import '../online/online.css';
+import { eraValue } from '../utils/pitchingRates.js';
 
 // ============================================================
 // 一人用のチーム情報（管理 → チーム情報）。
@@ -47,12 +48,17 @@ const TABS = [
 /** 球団の起用をオンラインのビューの形に（サーバーの `projectLineup` と同じ形。投手の役割は投手起用の表と同じ読み方） */
 function lineupOfTeam(team) {
   const { starters, roles } = pitchingFromTeam(team);
+  // ⚠ 一人用だけの「役割なし」（`NO_ROLE`）は落とす（監査 2026-11-30）。オンラインの役割の表には無いので、
+  //    そのまま渡すと投手陣の表（`TeamLineup.jsx` は救援の役割の順に行を作る）から消え、
+  //    チーム能力値（`teamRatings` は役割の付いた投手を全部救援に数える）では救援の顔ぶれに入らない投手が数えられた
+  const pitcherRoles = Object.fromEntries(Object.entries(roles).filter(([, role]) => role !== NO_ROLE));
   return {
     battingOrder: (team.lineupSettings?.battingOrder || []).filter((e) => e.position !== 'pitcher'),
     starters,
-    pitcherRoles: roles,
+    pitcherRoles,
   };
 }
+
 
 /** 球団の今季のチーム成績（サーバーの `teamSeasonStats` の、試合の記録が無いときと同じ足し方） */
 function teamStatsOf(players) {
@@ -71,7 +77,7 @@ function teamStatsOf(players) {
   }
   return {
     average: atBats > 0 ? hits / atBats : null,
-    era: outs > 0 ? (earnedRuns * 27) / outs : null,
+    era: eraValue(earnedRuns, outs),
     obp: onBaseDenom > 0 ? onBase / onBaseDenom : null,
     slg: atBats > 0 ? bases / atBats : null,
   };
@@ -83,7 +89,9 @@ function shownOfTeam(teamName, team, comparison) {
     teamName,
     roster: team.players.map((p) => ({ ...p, performance: performanceFor(p, comparison) })),
     lineup: lineupOfTeam(team),
-    nextStarterId: team.pitchingRotation?.starters?.[0] ?? null,
+    // ⚠ 次の先発はローテの今の番（`currentStarterIndex`。サーバーの `projection.mjs` と同じ読み方）。
+    //    1番手を出すと、2巡目以降の守備図に次に投げない投手が出た（2026-11-29 監査）
+    nextStarterId: nextStarterIdOf(team),
   };
 }
 
@@ -100,6 +108,8 @@ function leagueViewOf(userTeamName, leagueNames) {
     teamStats[name] = teamStatsOf(t.players);
     ratings[name] = teamRatings(t.players, lineupOfTeam(t));
   }
+  // ⚠ 順位表は載せない。新しい見た目（成績の札 S〜F が順位表の試合数を読む）はオンラインだけで、
+  //    一人用には `LookProvider` が無く札は出ない（監査 2026-11-30 に確かめた）
   return { teamName: userTeamName, teamNames: leagueNames, teamStats, teamRatings: ratings };
 }
 
@@ -112,17 +122,30 @@ const TeamInfoScreen = ({ gameMode, seasonData }) => {
   const [tab, setTab] = useState('overview');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
 
+  // ⚠ 全球団の成績の基準と部のチーム能力値は、描くたびに作り直さない（タブの切り替えでも全球団ぶん回っていた。
+  //    監査 2026-11-30）。この画面を開いている間は日付が進まないので、球団と日付（`seasonData`）で作り直せば足りる。
+  //    ⚠ 下の「チームデータがありません」の早期 return より前に置く（フックの呼び出し順）
+  const comparison = useMemo(
+    () => comparisonFromPlayers(teamNames.flatMap((name) => TEAMS_DATA[name]?.players || [])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [seasonData],
+  );
+  const leagueKey = leagueNames.includes(selectedTeam) ? leagueNames : [...leagueNames, selectedTeam];
+  const league = useMemo(
+    () => leagueViewOf(userTeamName, leagueKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [userTeamName, leagueKey.join('\u0000'), seasonData],
+  );
+
   const team = TEAMS_DATA[selectedTeam];
   if (!team || !team.players) {
-    return <div className="text-gray-300 text-center p-8">チームデータがありません</div>;
+    return <div className="text-ink-sub text-center p-8">チームデータがありません</div>;
   }
   ensureTeamJerseyNumbers(team); // 背番号を（未設定なら）割り当て
 
-  // 札（アベレージヒッターなど）は全球団の今季の平均と比べる（オンラインはリーグの平均）
-  const comparison = comparisonFromPlayers(teamNames.flatMap((name) => TEAMS_DATA[name]?.players || []));
+  // 札（アベレージヒッターなど）は全球団の今季の平均と比べる（オンラインはリーグの平均。`comparison` は上で作る）
   const shown = shownOfTeam(selectedTeam, team, comparison);
-  // 部の中で比べる（選んだ球団が部の外なら、その球団も足して比べる）
-  const league = leagueViewOf(userTeamName, leagueNames.includes(selectedTeam) ? leagueNames : [...leagueNames, selectedTeam]);
+  // 部の中で比べる（選んだ球団が部の外なら、その球団も足して比べる。`league` は上で作る）
   // ⚠ 表の行は `performance` を足した写しなので、元の選手で開く（詳細で書き換える項目がある）
   const openPlayer = (p) => setSelectedPlayer(team.players.find((x) => x.id === p.id) || p);
   // 大学は学年と入部の種類を名前の横に（以前の表の「出身校・入部」の列。出身校は印の説明に）
@@ -192,7 +215,8 @@ const TeamInfoScreen = ({ gameMode, seasonData }) => {
       {/* ⚠ 切り替えはオンラインのチーム分析と同じ並び（#14）。球団の選び直しは切り替えをまたいで保つ */}
       <SegmentBar className="mb-3">
         <Segments label="チームの切り替え" items={TABS} value={tab} onChange={setTab} />
-        {tab !== 'players' && <div className="online-team-selector">{selector}</div>}
+        {/* `selector` 自体が .online-team-selector（二重に包まない。監査 2026-11-30） */}
+        {tab !== 'players' && selector}
       </SegmentBar>
 
       <PlayerOpenContext.Provider value={openPlayer}>

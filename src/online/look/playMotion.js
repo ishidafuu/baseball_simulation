@@ -1,5 +1,5 @@
 // ============================================================
-// 新しい見た目（試作）: 「動きで見る」。打席速報の1場面（`playByPlay.js` の `liveScenes`）を、
+// 新しい見た目: 「動きで見る」。打席速報の1場面（`playByPlay.js` の `liveScenes`）を、
 // 投げる→打つ→打球→野手が追う→送球→走者が進む、の数秒の動きにする。
 //
 // ⚠ **記録に無いものは推す**。行にあるのは結果・点・アウト・その行の後の塁・打球（守備位置・向き・
@@ -291,13 +291,17 @@ const BUNT_CODES = new Set(['犠', '安', '凡', '失']);
  *   - `batter` `{ swingAt, bunt, walk, hbp }` | null
  *   - `acts` 野手のしぐさ `[{ t, who, kind, to, until }]`（kind: receive・scoop・catch・catch-high・throw・tag・stretch・dive）
  *   - `events` 絵の効果 `[{ t, kind, x, y, z, base }]`（kind: contact・bounce・catch・slide・out・score・homer・punch・hbp）
- *   - `marks` 大きな文字 `[{ t, text, tone, sub }]`（tone: out・hit・run・homer・walk・error）
+ *   - `marks` 大きな文字 `[{ t, text, tone, sub, flip }]`（flip は字を左右に返す。見逃し三振の逆 K）（tone: out・hit・run・homer・walk・error）
  *   - `throws` 送球 `[{ from, to, base, by, who, t0, end }]`（`base` は塁への送球だけ。`who` は受ける野手）
  *   - `roles` 野手の役（1〜9。field 打球を捕る・cover 塁に入る・relay 中継・cut 本塁への返球の間・backup 逸れに備える）
  *   - `backups` 送球の逸れに備えた野手 `[{ n, base, from, to }]`
  *   - `scoreTimes` 点が入る時、`main` 打球を捕る野手と時、`guessed` 走者の割り当てが合わず動かさずに置いたとき true
  */
-export function motionOf(scene, before = 0) {
+/**
+ * 場面の走者の動き（`assignRunners` に場面を渡す形）。「動きで見る」の絵と、塁に居る走者の名前（`liveBoard.js`）が
+ * 同じ割り当てを使う（絵と名前がずれないように）
+ */
+export function runnerMovesOf(scene, before = 0) {
   const { code } = scene;
   const hasBatter = code !== '走' && code !== '刺';
   // 打球の記録が無い犠打・安打・凡退・失策はバント。打球の無いまま描くと四球の絵になるので、打球を作って描く
@@ -315,6 +319,12 @@ export function motionOf(scene, before = 0) {
     batter: hasBatter,
     batted,
   });
+  return { hasBatter, bunted, batted, rowOuts, threeOuts, assigned };
+}
+
+export function motionOf(scene, before = 0) {
+  const { code } = scene;
+  const { hasBatter, bunted, batted, rowOuts, threeOuts, assigned } = runnerMovesOf(scene, before);
   const fielders = FIELDER_HOME.map((p) => (p ? [[0, p[0], p[1], 0]] : null));
   const lastOf = (n) => fielders[n][fielders[n].length - 1];
   // 野手を動かす（`t1` に着く。前の動きが終わってから。時間は戻さない）
@@ -342,12 +352,18 @@ export function motionOf(scene, before = 0) {
   const roles = Array(10).fill(null);
   const plate = [0, 0.6];
   const mound = FIELDER_HOME[P];
-  const release = [0.35, mound[1] - 1.5];
-  // 四球は外へ外れる球、死球は打者へ
-  const pitchTo = code === '四' ? [0.85, 0.2] : code === '死' ? [-0.95, 0.5] : plate;
+  // 投げる手の側（左投げは画面の右 +1、右投げは左 -1）と打者の側（右打者は三塁側＝画面の左 -1）
+  const arm = scene.pitcherThrows === 'L' ? 1 : -1;
+  const box = scene.batterBats === 'L' ? 1 : -1;
+  const release = [0.35 * arm, mound[1] - 1.5];
+  // 四球は外へ外れる球（打者から離れる側）、死球は打者へ
+  const pitchTo = code === '四' ? [-0.85 * box, 0.2] : code === '死' ? [0.95 * box, 0.5] : plate;
   // 球: 投手の手の中 → 投球
-  const ball = [[0, mound[0] + 0.3, mound[1], 1.3], [PITCH_RELEASE - 0.02, release[0], release[1], 1.9]];
-  ball.push(...flightTrack(release, pitchTo, PITCH_RELEASE, CONTACT - PITCH_RELEASE, 0.25, 1.9, code === '死' ? 1.25 : 0.9, 6));
+  const ball = [[0, mound[0] + 0.3 * arm, mound[1], 1.3], [PITCH_RELEASE - 0.02, release[0], release[1], 1.9]];
+  // 三振は空振り（記録の無い古い試合も）か見逃し（`scene.swung === false`）。空振りは低めに落ちる球をバットが上から切る
+  const whiff = code === '振' && scene.swung !== false;
+  const looking = code === '振' && scene.swung === false;
+  ball.push(...flightTrack(release, pitchTo, PITCH_RELEASE, CONTACT - PITCH_RELEASE, 0.25, 1.9, code === '死' ? 1.25 : whiff ? 0.42 : 0.9, 6));
   let tAfter = CONTACT;
   /** 刺す走者と時間（送球が着いたとき） */
   const outsAt = new Map();
@@ -493,11 +509,17 @@ export function motionOf(scene, before = 0) {
       marks.push({ t: CONTACT + 0.12, text: '死球', tone: 'walk' });
     } else {
       acts.push({ t: CONTACT, who: C, kind: 'receive' });
-      ball.push([CONTACT + 0.06, pitchTo[0] * 0.6, -1.1, 0.9]);
-      if (code === '振') {
-        swingAt = CONTACT - 0.07;
+      // 空振りは低めでミットに収まる
+      ball.push([CONTACT + 0.06, pitchTo[0] * 0.6, -1.1, whiff ? 0.35 : 0.9]);
+      if (whiff) {
+        // 空振り: バットが球の上を空を切り（少し早く振りだす）、振り抜いて体が回る。中継の K
+        swingAt = CONTACT - 0.12;
+        marks.push({ t: CONTACT + 0.15, text: 'K', tone: 'out', sub: '空振り三振' });
+      } else if (looking) {
+        // 見逃し: 打者は振らずに立ったまま、球審が大きく構える。中継の逆 K
         events.push({ t: CONTACT + 0.15, kind: 'punch' });
-        marks.push({ t: CONTACT + 0.15, text: '三振', tone: 'out' });
+        // ⚠ 逆 K は字（ꓘ）にせず K を左右に返して描く（`flip`。使う字に絞った字のファイルに ꓘ が無い）
+        marks.push({ t: CONTACT + 0.15, text: 'K', flip: true, tone: 'out', sub: '見逃し三振' });
       } else {
         marks.push({ t: CONTACT + 0.15, text: '四球', tone: 'walk' });
       }
@@ -821,8 +843,10 @@ export function motionOf(scene, before = 0) {
           const turn = catchT ?? CONTACT + 0.5;
           const back = Math.max(outT + 0.12, turn + 0.3);
           const track = [[0, lead[0], lead[1], 0], [CONTACT + 0.1, lead[0], lead[1], 0], [turn, out[0], out[1], 0], [back, base0[0], base0[1], 0]];
-          runners.push({ start: r.start, target: 'out', track, outAt: outT, homeAt: null, slide: [back - 0.35, back] });
-          events.push({ t: back - 0.1, kind: 'slide', x: base0[0], y: base0[1] });
+          // 一塁へは足から滑らない（帰塁は手から飛びこむので、滑る形は二塁から先だけ）
+          const slides = r.start !== 1;
+          runners.push({ start: r.start, target: 'out', track, outAt: outT, homeAt: null, slide: slides ? [back - 0.35, back] : null });
+          if (slides) events.push({ t: back - 0.1, kind: 'slide', x: base0[0], y: base0[1] });
           end = Math.max(end, back);
           continue;
         }
@@ -843,7 +867,7 @@ export function motionOf(scene, before = 0) {
         const arrive = t0 + len / sp;
         // 間に合わない走者は、アウトの少し後で止まる
         track = cutTrack(track, outT + (through ? 0.8 : 0.2));
-        const slide = !through && arrive <= outT + 0.2 ? [arrive - 0.4, arrive] : null;
+        const slide = base !== 1 && arrive <= outT + 0.2 ? [arrive - 0.4, arrive] : null;
         if (slide) events.push({ t: arrive - 0.15, kind: 'slide', x: baseAt(base)[0], y: baseAt(base)[1] });
         runners.push({ start: r.start, target: 'out', track, outAt: outT, homeAt: null, slide });
         end = Math.max(end, outT + 0.3);
@@ -878,7 +902,8 @@ export function motionOf(scene, before = 0) {
       const home = r.target === 4;
       // 滑りこむ: 送球が来る塁（返球が着く前後に着く走者）・長打の打者・打席の外の進塁（盗塁など）
       const contested = leadBase === r.target && leadEnd != null && arrive > leadEnd - 1.6;
-      const sliding = !walk && code !== '本' && (contested || (r.start === 0 && (code === '二' || code === '三')) || (!hasBatter && !home));
+      // ⚠ 一塁へは滑らない（足からの滑りこみは無い。打者走者は駆け抜ける）
+      const sliding = !walk && code !== '本' && r.target !== 1 && (contested || (r.start === 0 && (code === '二' || code === '三')) || (!hasBatter && !home));
       if (sliding) events.push({ t: arrive - 0.15, kind: 'slide', x: baseAt(r.target)[0], y: baseAt(r.target)[1] });
       if (home) events.push({ t: arrive, kind: 'score' });
       if (r.start === 0 && r.target === 1 && batted && !sliding) {
@@ -998,7 +1023,9 @@ export function motionOf(scene, before = 0) {
     fielders,
     umpires,
     runners,
-    batter: hasBatter ? { swingAt, bunt, walk: code === '四', hbp: code === '死' } : null,
+    batter: hasBatter ? { swingAt, bunt, walk: code === '四', hbp: code === '死', whiff } : null,
+    // 打席の左右と投げる手（'L' | 'R'。`playByPlay.js` の `liveScenes`。記録に無い古い試合は右）
+    hands: { bats: scene.batterBats === 'L' ? 'L' : 'R', throws: scene.pitcherThrows === 'L' ? 'L' : 'R' },
     acts,
     events,
     marks,

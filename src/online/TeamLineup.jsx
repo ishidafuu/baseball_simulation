@@ -132,7 +132,8 @@ export function TeamLineupBody({ team, own, view }) {
             })}
           </tbody>
         </table>
-        {order.length > 0 && (
+        {/* ⚠ DH 制（一人用）では投手は打たないので出さない（監査 2026-11-30） */}
+        {order.length > 0 && !order.some((e) => e.position === 'dh') && (
           <p className="online-muted">
             9番は先発投手（その日の先発ローテの番）です。
           </p>

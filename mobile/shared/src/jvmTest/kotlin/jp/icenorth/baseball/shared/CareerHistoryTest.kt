@@ -21,4 +21,18 @@ class CareerHistoryTest {
     fun keepsPlaceholderWhenItIsTheOnlyHighSchool() {
         assertEquals(listOf("高校卒", "三陸"), strip("highschool" to "高校卒", "join" to "三陸"))
     }
+
+    @Test
+    fun relabelsTeamNamesInsideCareerText() {
+        // 名前を変えた球団が、経歴の「〇〇入団」で古い名前のまま出ていた（いしだ 2026-11-30。Web 版の teamLabelText と同じ）
+        val view = LeagueView(
+            teamLabels = mapOf(
+                "新潟ブルズ" to TeamLabel(label = "津田沼ラプリ"),
+                "新潟" to TeamLabel(label = "新潟"),
+            ),
+        )
+        assertEquals("津田沼ラプリ", view.teamLabelText("新潟ブルズ"))
+        assertEquals("津田沼ラプリ入団", view.teamLabelText("新潟ブルズ入団"))
+        assertEquals("札幌第一高", view.teamLabelText("札幌第一高"))
+    }
 }

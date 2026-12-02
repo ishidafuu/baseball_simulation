@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/** 新しい見た目（試作）の表・球団の見た目・描く手順が Web 版と同じか（期待値は mobile/tools/expect-look.mjs が書き出す） */
+/** 新しい見た目の表・球団の見た目・描く手順が Web 版と同じか（期待値は mobile/tools/expect-look.mjs が書き出す） */
 class LookTest {
     private val expected = OnlineJson.parseToJsonElement(
         LookTest::class.java.getResource("/look-expected.json")!!.readText(),
@@ -224,6 +224,7 @@ class LookTest {
                         put("id", g.id); put("home", g.home); put("away", g.away); put("city", g.city)
                         put("homeRecord", g.homeRecord); put("awayRecord", g.awayRecord)
                         put("homeStarter", g.homeStarter); put("awayStarter", g.awayStarter)
+                        put("crowd", homeCrowd(view, g.home))
                     },
                 )
             }

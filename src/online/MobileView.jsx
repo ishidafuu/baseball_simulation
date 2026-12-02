@@ -1,6 +1,6 @@
+import FreeAgentPanel from './FreeAgentPanel.jsx';
 import { LeagueTopics, SeasonReview } from './Chronicle.jsx';
 import React, { useEffect, useRef, useState } from 'react';
-import { LookToggle } from './look/LookToggle.jsx';
 import {
   useDraftMemoryPeek,
 } from './Drafts.jsx';
@@ -33,8 +33,8 @@ import { RenameDialog } from './DesktopView.jsx';
 import { AwaySummaryBanner, FirstWeekBanner, InboxCard, MobileExhibitionReplies } from './SocialPages.jsx';
 import { useFirstWeek } from './useFirstWeek.js';
 import TeamDiagnosis from './TeamDiagnosis.jsx';
+import StaffReport from './StaffReport.jsx';
 import { TeamMark } from './look/Art.jsx';
-import { useLook } from './look/LookContext.jsx';
 import { LogoEditor } from './look/LogoEditor.jsx';
 import { NavGlyph, NavIcon } from './look/NavIcon.jsx';
 export default function MobileView(props) {
@@ -44,9 +44,8 @@ export default function MobileView(props) {
   const [menuOpen, setMenuOpen] = useState(false);
   // 球団名・名前を変える小窓（PCの左メニューの「名前を変える」と同じ部品）
   const [renaming, setRenaming] = useState(false);
-  // 球団ロゴを作る小窓（新しい見た目（試作）を入にしているときだけ入口を出す）
+  // 球団ロゴを作る小窓（新しい見た目を入にしているときだけ入口を出す）
   const [logoEditing, setLogoEditing] = useState(false);
-  const lookOn = useLook().on;
   // ⚠ 全画面の編成に保存していない編集が残っていれば開いたまま始める。
   //    スマホを回すとPC用の画面と入れ替わって作り直され、以前は編集が消えていた。
   //    ⚠ 打順だけの編集なら開かない（「打順」の2タップの表が引き取る。`TapLineup.jsx`）
@@ -154,7 +153,7 @@ export default function MobileView(props) {
           {!view.phase && <YearSummary view={view} />}
           {/* キャンプが終わった直後の結果（閉じるまで。PC版と同じ） */}
           {!view.phase && <CompletedCamp key={view.lastCamp?.year} view={view} onHome />}
-          {/* 新しい見た目（試作）段4: 番記者のメモと球団の出来事の場面（切のときは出さない） */}
+          {/* 新しい見た目段4: 番記者のメモと球団の出来事の場面（切のときは出さない） */}
           <ReporterMemo view={view} />
           <EventScene view={view} />
           <TeamBrief view={view} />
@@ -227,6 +226,7 @@ export default function MobileView(props) {
                   pages={['lineup', 'rotation']}
                 />
               )}
+              {shown.teamName === view.teamName && <StaffReport report={view.staffReport} />}
             </>
           )}
         </TeamRoster>
@@ -307,6 +307,8 @@ export default function MobileView(props) {
             <SeasonFlow view={view} compact />
             {/* 次に決める手続きを大きく（P2。PCと同じ部品。キャンプ結果はシーズン中は畳む） */}
             <NextProcedure view={view} />
+            {/* 自由契約の選手（公式戦の間だけ。PCと同じ部品。先方要望 #18） */}
+            <FreeAgentPanel {...props} mobile />
             <CompletedCamp key={view.lastCamp?.year} view={view} />
             <ProDraftResult view={view} />
             <TryoutResult view={view} />
@@ -337,7 +339,7 @@ export default function MobileView(props) {
           showTimes={showTimes}
           logout={logout}
           rename={() => setRenaming(true)}
-          logo={lookOn ? () => setLogoEditing(true) : null}
+          logo={() => setLogoEditing(true)}
         />
       )}
       {renaming && <RenameDialog {...props} close={() => setRenaming(false)} />}
@@ -390,8 +392,6 @@ function MobileMenu({ close, loading, local, reloadView, showTimes, logout, rena
             初期メンバーの選択で名前の欄を開かずに決定すると、スマホだけの人は名前を変えられなかった */}
         <button onClick={() => act(rename)}>名前を変える</button>
         {logo && <button onClick={() => act(logo)}>ロゴを作る</button>}
-        {/* 新しい見た目（試作）の入／切（この端末だけ。`look/LookContext.jsx`） */}
-        <LookToggle onDone={() => act()} />
         <a href="/">一人用</a>
         <button disabled={loading} onClick={() => act(logout)}>
           ログアウト

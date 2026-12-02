@@ -2,7 +2,6 @@
 //   npm run check:online:logo-ui
 //
 // 見ること:
-//   - 新しい見た目（試作）が切のとき: 「ロゴを作る」の入口が無く、絵の形（/look/logo-icons.json）を読まない
 //   - 入のとき: 順位表の12球団にロゴが出て、絵の形を読むのは1回だけ。左メニューに「ロゴを作る」
 //   - 小窓: 1 おまかせ＝候補12個（押すと見本が変わる・別の候補を出せる）、2 少し変える＝型を送る・頭文字を打つ、
 //     3 こだわる＝見本の部品を押して選ぶ・大きさと色を変える・足す・消す
@@ -21,7 +20,6 @@ import { seasonService, routeToService } from './lib/serviceRoute.mjs';
 
 const html = await distHtml();
 const base = 'http://localhost:3000';
-const LOOK_KEY = 'baseball-online-look-v1';
 const SHOTS = process.env.LOOK_SHOTS || '';
 const browser = await launchBrowser();
 const errors = [];
@@ -29,9 +27,8 @@ const errors = [];
 assert.ok(!html.includes('M253.7 20.4c-8.8 0.1-17.4 0.8-25.9 2.3'), '絵の形が配布HTMLに埋め込まれた');
 
 /** `iconsDown`: 絵の形の読み込みを失敗させる（読めなかったときの知らせの検査。戻り値の `iconLoads.down` を false にすると読める） */
-async function open(fixture, contextOptions, { look = false, iconsDown = false } = {}) {
+async function open(fixture, contextOptions, { iconsDown = false } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: SHOTS ? 2 : 1, ...contextOptions });
-  if (look) await context.addInitScript((key) => localStorage.setItem(key, 'new'), LOOK_KEY);
   const { commands } = await routeToService(context, fixture);
   await context.route(`${base}/online`, (route) => route.fulfill({ contentType: 'text/html', body: html }));
   await context.route(`${base}/fonts/*.woff2`, async (route) => {
@@ -65,20 +62,9 @@ await withDeadline(
   (async () => {
     const fixture = await seasonService({ days: 6 });
 
-    // --- 切: 入口が無く、絵の形も読まない ----------------------------------
-    {
-      const { p, context, iconLoads } = await open(fixture, { viewport: { width: 1440, height: 1000 } });
-      const nav = p.locator('.online-page-nav');
-      await nav.getByRole('button', { name: '名前を変える' }).waitFor();
-      assert.equal(await nav.getByRole('button', { name: 'ロゴを作る' }).count(), 0, '切なのにロゴを作る入口が出ている');
-      assert.equal(await p.locator('.online-look-art').count(), 0);
-      assert.equal(iconLoads.n, 0, '切なのに絵の形を読んだ');
-      await context.close();
-    }
-
     // --- PC（入） ---------------------------------------------------------
     {
-      const { p, context, commands, iconLoads } = await open(fixture, { viewport: { width: 1440, height: 1000 } }, { look: true });
+      const { p, context, commands, iconLoads } = await open(fixture, { viewport: { width: 1440, height: 1000 } });
       const nav = p.locator('.online-page-nav');
       await nav.getByRole('button', { name: 'ロゴを作る' }).waitFor();
       // 順位表の12球団にロゴ（部品の重ね＝`data-li` の付いた図形がある）
@@ -227,7 +213,7 @@ await withDeadline(
 
     // --- 絵の形を読めないとき: 知らせて、読み直せる ---------------------------
     {
-      const { p, context, iconLoads } = await open(fixture, { viewport: { width: 1440, height: 1000 } }, { look: true, iconsDown: true });
+      const { p, context, iconLoads } = await open(fixture, { viewport: { width: 1440, height: 1000 } }, { iconsDown: true });
       const nav = p.locator('.online-page-nav');
       await nav.getByRole('button', { name: 'ロゴを作る' }).click();
       const dialog = p.locator('.online-logo-dialog[open]');
@@ -248,7 +234,7 @@ await withDeadline(
 
     // --- スマホ（入） -----------------------------------------------------
     {
-      const { p, context } = await open(fixture, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, { look: true });
+      const { p, context } = await open(fixture, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       await p.locator('.online-mobile-overview .online-team-mark').waitFor();
       await p.getByRole('button', { name: 'メニュー', exact: true }).click();
       await p.locator('.online-mobile-menu-panel').getByRole('button', { name: 'ロゴを作る' }).click();

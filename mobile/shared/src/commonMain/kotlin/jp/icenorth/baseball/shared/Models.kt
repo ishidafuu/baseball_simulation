@@ -210,7 +210,7 @@ data class OwnHomerun(val name: String? = null, val team: String? = null, val nu
 data class StarterInfo(
     val id: Long? = null,
     val name: String? = null,
-    /** 年齢と調子（新しい見た目の試作で、今日の一戦の札に顔を描く）。古いサーバーには無い */
+    /** 年齢と調子（新しい見た目で、今日の一戦の札に顔を描く）。古いサーバーには無い */
     val age: Int? = null,
     val condition: Int? = null,
     val throws: String? = null,
@@ -340,6 +340,8 @@ data class Player(
     val tradeValue: Double? = null,
     /** 事情（抜けたときの穴）を抜いた値段。CPU球団の選手だけ。まとめてもらうときの見込みに使う（[gettingTradeValues]） */
     val tradeBase: Double? = null,
+    /** その年に自由契約で獲った選手（CPU のトレードの値段は1。先方要望 #18。サーバーの `freeSignedMark`） */
+    val freeSigned: Boolean = false,
 ) {
     /** 守備位置の適性。本職は100（Web 版 lineupEdit.js の positionFitness と同じ決まり） */
     fun fitness(pos: String): Int = if (position == pos) 100 else positionFitness[pos] ?: 0

@@ -80,7 +80,7 @@ export function withStarters(games, teams, statsOf = null, picks = null) {
     return {
       id: player.id,
       name: player.name,
-      // 年齢と調子（新しい見た目の試作で、今日の一戦の札に顔を描く。顔はほかの画面と同じ作り）
+      // 年齢と調子（新しい見た目で、今日の一戦の札に顔を描く。顔はほかの画面と同じ作り）
       // ⚠ 年齢は整数だけ（アプリは Int で読む。小数が来ると読み込みごと落ちる）。調子は 0〜4（選手の表と同じ決まり）
       age: Number.isInteger(player.age) ? player.age : null,
       condition: conditionValue(player),

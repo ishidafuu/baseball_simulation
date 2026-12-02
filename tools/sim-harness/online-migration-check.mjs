@@ -236,8 +236,28 @@ assert.equal(ancient.state, 'blocked');
 assert.ok(ancient.reason.includes('作り直'), ancient.reason);
 
 // 試合の計算方法が変わったら、形を直しても意味がない
+// 読めない名前の計算の版は止める
 const otherEngine = migrationState(league({ engineVersion: 'online-x' }));
 assert.equal(otherEngine.state, 'blocked');
+// ⚠ 計算の版が**古い番号**なら直せる（前は「作り直してください」で止まり、版を一度も上げられなかった）。
+//    移行は版の印を書き換えるだけ（形の段は当てない）
+{
+  const older = league({ engineVersion: 'online-0' });
+  assert.equal(migrationState(older).state, 'migratable', '古い計算の版を直せない');
+  const result = migrateLeague(older);
+  assert.equal(result.changed, true);
+  assert.equal(older.engineVersion, ONLINE_ENGINE_VERSION, '移行しても計算の版が変わらない');
+  assert.ok(isCurrent(older), '計算の版を直したのに読めない');
+  assert.ok(result.applied.some((a) => a.includes('計算の版')), JSON.stringify(result.applied));
+  // 形の版も古ければ、形の段と計算の版の両方を直す
+  const both = migrationState(league({ engineVersion: 'online-0', schema: ONLINE_SCHEMA - 1 }));
+  assert.equal(both.state, 'migratable');
+  assert.ok(both.engine && both.steps.length === 1);
+}
+// 新しいサーバーが書いた（番号が大きい）計算の版は触らない
+const newerEngine = migrationState(league({ engineVersion: 'online-999' }));
+assert.equal(newerEngine.state, 'blocked');
+assert.ok(newerEngine.reason.includes('新しい'), newerEngine.reason);
 
 // 版が数でないもの（壊れた保存）も止める
 for (const broken of [{}, { schema: 'two' }, { schema: null }])

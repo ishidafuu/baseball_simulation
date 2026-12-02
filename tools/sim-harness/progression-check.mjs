@@ -54,6 +54,7 @@ let bonusAfterY1 = null, bonusAfterY2 = null;
 
 const history = [];
 let crashed = null;
+const twoTeams = [];
 let sd = initial;
 for (let y = 1; y <= YEARS; y++) {
   sd.year = y;
@@ -63,6 +64,13 @@ for (let y = 1; y <= YEARS; y++) {
     if (y === 1) bonusAfterY1 = [...bonusTeams, bonusOutsider].map(bonusOf);
     if (y === 2) bonusAfterY2 = [...bonusTeams, bonusOutsider].map(bonusOf);
     sd = m.nextSeasonData;
+    // 同じ選手 id が2球団に居ないか（年度更新の後）
+    const owner = new Map();
+    for (const [name, t] of Object.entries(TEAMS_DATA))
+      for (const p of t?.players || []) {
+        if (owner.has(p.id) && owner.get(p.id) !== name) twoTeams.push(`Y${y} ${p.id} ${p.name} ${owner.get(p.id)}/${name}`);
+        owner.set(p.id, name);
+      }
   } catch (e) {
     crashed = { year: y, error: e?.message || String(e) };
     break;
@@ -144,6 +152,7 @@ for (const a of alumni) {
 r.assert('OB名鑑に能力なしの幽霊レコードが無い', ghosts.length === 0,
   `${alumni.length}件中 ${ghosts.length}件が playerId/draftYear/能力 のいずれかを欠く`);
 r.assert('OB名鑑に同一選手の二重登録が無い', dupes === 0, `重複 ${dupes}件`);
+r.assert('同じ選手 id が2球団に居ない（毎年の年度更新の後）', twoTeams.length === 0, twoTeams.length ? `${twoTeams.length}件 例: ${twoTeams.slice(0, 3).join(' / ')}` : '0件');
 // 4チームの都市対抗: 優勝2000・準優勝1000・ベスト4（初戦負け）500。出ていない球団は0
 r.assert('大会成績の予算ボーナスが年度更新で入る（優勝/準優勝/ベスト4/不出場）',
   JSON.stringify(bonusAfterY1) === JSON.stringify([2000, 1000, 500, 500, 0]), `1年目の後: ${JSON.stringify(bonusAfterY1)}`);

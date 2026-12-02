@@ -101,7 +101,7 @@ export default function MobilePitching({ view, busy, onSave, onClose }) {
 
   return createPortal(
     <div
-      className={`online online-desktop online-lineup-portal fixed inset-0 z-50 overflow-y-auto${look.on ? ' online-look' : ''}`}
+      className={`online online-desktop online-lineup-portal fixed inset-0 z-50 overflow-y-auto online-look`}
     >
       <div className="online-lineup-portal-bar">
         <strong>{teamLabel(view.teamName)}</strong>

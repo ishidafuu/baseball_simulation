@@ -91,6 +91,9 @@ async function fixture({
     } else if (action === 'invites') {
       // リーグ管理を開くと招待の一覧を読む（`Invites.jsx`）
       value = { invites: [] };
+    } else if (action === 'tickStatus') {
+      // リーグ管理を開くと自動進行の点検も読む（`TickHealth.jsx`、#104）。この検査では中身を見ない
+      value = { now: new Date().toISOString(), lastTickAt: null, unsupported: true, health: { level: 'warn', key: 'setup', title: '点検の準備がまだです', detail: '' } };
     } else if (action === 'logout') {
       logouts++;
       value = { ok: true };

@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.floor
 
 // ============================================================
-// 新しい見た目（試作）の絵: 球団マーク・選手の顔・調子の顔の**描く手順の一覧**。
+// 新しい見た目の絵: 球団マーク・選手の顔・調子の顔の**描く手順の一覧**。
 // Web 版 `src/online/look/art.js` の写し。答え合わせは `LookTest`（期待値は
 // mobile/tools/expect-look.mjs が書き出す）。どちらかの絵を変えたら両方を直し、期待値を書き出し直す。
 //

@@ -3,7 +3,7 @@ package jp.icenorth.baseball.shared
 import kotlin.math.floor
 
 // ============================================================
-// 新しい見た目（試作）段4: 番記者と球団の出来事。Web 版 `src/online/look/story.js` の写し。
+// 新しい見た目段4: 番記者と球団の出来事。Web 版 `src/online/look/story.js` の写し。
 // 答え合わせは `LookTest`（期待値は mobile/tools/expect-look.mjs が書き出す）。
 // 文を変えたら両方を直し、期待値を書き出し直す。
 // ⚠ 表示専用。ビューにある順位・レース・指導者・名簿から作る。

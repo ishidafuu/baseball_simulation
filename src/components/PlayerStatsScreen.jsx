@@ -6,6 +6,7 @@ import { checkNPBDraftEligibility } from '../season/yearProgressionSystem.js';
 import { qualifiedPA, qualifiedOuts as qualifiedOutsFor, plateAppearances } from '../season/seasonManager.js';
 import { withDepartedPlayers } from '../season/departedStats.js';
 import { SegmentBar, Segments } from './SoloSegments.jsx';
+import { eraOf } from '../utils/pitchingRates.js';
 
 // 表に出す人数。初めは20人、「続きを表示」で50人ずつ足す（S2。以前は上位20人で止まり、
 // 21位より下を見る手段が無かった）。「全員を表示」は重くならない人数（下の値）までだけ出す
@@ -179,7 +180,7 @@ const PlayerStatsScreen = ({ seasonData, allTeams, userTeamName }) => {
     })
     .map(p => {
       const stats = statsTab === 'season' ? p.seasonStats.pitching : getCombinedCareer(p, 'pitching');
-      const era = stats.inningsPitched > 0 ? (stats.earnedRuns * 27) / stats.inningsPitched : 0;
+      const era = eraOf(stats) ?? 0;
       const ip = formatInnings(stats.inningsPitched);
       const innings = stats.inningsPitched / 3;
       const whip = innings > 0 ? ((stats.walks || 0) + (stats.hits || 0)) / innings : 0;

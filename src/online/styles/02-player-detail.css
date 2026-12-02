@@ -1,0 +1,131 @@
+/* --- 選手の詳細（1画面） ------------------------------------------------ */
+/* ⚠ タブで分けない。札と経歴・成績・能力を一度に出す（以前は3タブ＋
+   その中の区分で、1人を見るのに何度も押していた）。 */
+.online-career {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.6;
+}
+.online-career b {
+  color: #e2e8f0;
+}
+.online-detail-section + .online-detail-section {
+  margin-top: 12px;
+}
+.online-detail-section > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.online-detail-section > h3 small {
+  font-weight: 400;
+  color: #9fb0c4;
+}
+/* 成績は横一列。⚠ 折り返してよい（項目数が打者と投手で違う） */
+.online-detail-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 6px;
+}
+.online-detail-stats > div {
+  min-width: 62px;
+}
+.online-detail-stats dt {
+  font-size: 11px;
+  color: #9fb0c4;
+}
+.online-detail-stats dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* 能力は**横に並べる**。縦に積むと送らないと見えない */
+.online-detail-grid {
+  display: grid;
+  /* ⚠ 150→170px: 能力にデータバーを足したぶん（名前・バー・数字が1行に入る幅） */
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.online-detail-block {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff0c;
+}
+.online-detail-block h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-detail-block dl {
+  margin: 0;
+}
+.online-detail-block dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.online-detail-block dt {
+  color: #9fb0c4;
+}
+.online-detail-block dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* 能力のデータバー（先方指摘 2026-11-16: 数字だけで見づらい）。色は数字と同じ段位の色。
+   ⚠ 数字の欄の幅をそろえて、バーの左端と右端を縦にそろえる */
+.online-detail-block dl > div:has(> .online-ability-bar) {
+  align-items: center;
+}
+.online-detail-block dl > div:has(> .online-ability-bar) > dt {
+  flex: 0 0 auto;
+  /* ⚠ 5.4em＝全角5文字が余裕で入る幅（4.8em だと5文字の行だけ欄が広がり、4文字の行とバーの位置が
+     ずれた。いしだ 2026-11-29。端末の字ではカナ1字が 1em より少し広いので 5em でもまだずれる）。
+     球種名は5文字以内に畳んである（`playerInfo.js` の `ARSENAL_SHORT_NAMES`） */
+  min-width: 5.4em;
+}
+.online-detail-block dl > div:has(> .online-ability-bar) > dd {
+  flex: 0 0 2.6em;
+  text-align: right;
+}
+.online-ability-bar {
+  flex: 1;
+  min-width: 24px;
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff14;
+  overflow: hidden;
+}
+.online-ability-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;
+}
+/* 能力の説明: 項目名を押すと下に出す（スマホのブラウザは触れても title が出ないため） */
+.online-detail-block dt.has-help:not(:where(.online-sp *)) {
+  cursor: pointer;
+  text-decoration: underline dotted rgba(159, 176, 196, 0.6);
+  text-underline-offset: 3px;
+}
+.online-detail-block dt.has-help[aria-expanded='true']:not(:where(.online-sp *)) {
+  color: #e2e8f0;
+}
+.online-ability-help {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+.online-ability-help b:not(:where(.online-sp *)) {
+  margin-right: 4px;
+  color: #f1f5f9;
+}
+

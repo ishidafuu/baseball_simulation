@@ -19,7 +19,7 @@
 // ⚠ **表の年齢は年度替わりの（加齢した後の）年齢**。年度送りは加齢してから伸ばすので、
 //    表の「19歳」はシーズン中に18歳の選手の数字。`fielder(age)` はシーズン中の年齢を age-1 に置く。
 //
-// 見るのは7つ。
+// 見るのは8つ（8. 体幹の自然な伸びも85で止まる）。
 //   1. **表示＝実際**。シーズン中に出した `expectedNaturalGrowth`（一人用は `naturalGrowthOf`）が、
 //      年度送りと同じ順（変動の半減 `updateGrowthModifiers` → 加齢 → `applyCorporatePlayerGrowth`）
 //      で実際に動いた平均と合う。区分（独立・社会人・クラブ・オンライン）と球団の格ごとに見る。
@@ -41,6 +41,7 @@ import {
   updateGrowthModifiers,
   applyCorporatePlayerGrowth,
   teamRankMult,
+  applyNaturalMindBody,
 } from '../../src/season/growthSystem.js';
 import { withSeededRandom, hashSeed } from '../../src/game/rng.js';
 import { estimatePeakAge } from '../../src/season/potential.js';
@@ -413,6 +414,19 @@ assert.equal(naturalGrowthText(-0.06), '-0.06', '自然成長のマイナスの�
 assert.equal(naturalGrowthText(0.001), '±0.00', '横ばいが ±0.00 で出ない');
 assert.equal(naturalGrowthColor(-0.3), 'text-blue-400', '衰えが青で出ない');
 assert.notEqual(naturalGrowthColor(0.9), naturalGrowthColor(-0.3), '伸びと衰えが同じ色になっている');
+
+// 8. 体幹の自然な伸びも85で止まる（キャンプのウエイトと同じ物差し `MUSCLE_DAMP`。監査18）
+{
+  const grow = (muscle, age, years) => {
+    const p = { age, growthPotential: 1.4, physical: { muscle } };
+    for (let y = 0; y < years; y++) { applyNaturalMindBody(p); p.age += 1; }
+    return p.physical.muscle;
+  };
+  const low = grow(40, 19, 10);
+  assert.ok(low > 45, `体幹40の若手が自然に伸びない（${low}）`);
+  for (let i = 0; i < 20; i++) assert.ok(grow(80, 19, 12) <= 85, '自然な伸びで体幹が85を越えた');
+  assert.equal(grow(86, 19, 5), 86, '85より上の体幹が自然に伸びた');
+}
 
 console.log(
   `■ 自然成長: OK（表示と実際の差は最大${worstGap.toFixed(2)}・${compared}組 / `

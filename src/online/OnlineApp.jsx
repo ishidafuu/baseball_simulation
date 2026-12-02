@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PROGRESSION_TIMES, CAMP_ROUNDS, TURN_MINUTES, RETRY_ON_REVISION as RETRY_TYPES } from './shared.js';
 import './online.css';
 import { api, AUTH_KEY } from './api.js';
@@ -20,8 +21,7 @@ import { ActionContext } from './ActionContext.jsx';
 import { useMobile } from './useMobile.js';
 import { setTeamLabels } from './gameText.js';
 import { setTeamLooks, teamLook } from './look/teamLook.js';
-import { LookContext, readLookSetting, saveLookSetting } from './look/LookContext.jsx';
-import { LookToggle } from './look/LookToggle.jsx';
+import { LookContext, forgetLookSetting } from './look/LookContext.jsx';
 import { Drafts } from './Drafts.jsx';
 import { staffModesDoneText } from './notices.js';
 import { awaySummary } from './awaySummary.js';
@@ -36,7 +36,7 @@ import {
   persistRefresh,
   clearAuth,
 } from './authState.js';
-// 新しい見た目（試作）で自球団の色を CSS へ渡す（`look/look.css` の `--team-c2`。帯と区切りの色）
+// 新しい見た目で自球団の色を CSS へ渡す（`look/look.css` の `--team-c2`。帯と区切りの色）
 const teamColorVars = (teamName) => {
   const look = teamLook(teamName);
   return look ? { '--team-c2': look.c2 } : undefined;
@@ -46,7 +46,7 @@ const viewForSession = (result, current) => {
   // ⚠ **描画より前に差し替えること**。球団名の表示は
   //    `gameText` のモジュール変数を引くので、ビューを受け取った時点で入れる
   setTeamLabels(result.teamLabels);
-  // 新しい見た目（試作）の球団の色と字も、同じ時点で入れる（`look/teamLook.js`）
+  // 新しい見た目の球団の色と字も、同じ時点で入れる（`look/teamLook.js`）
   setTeamLooks(result.teamLabels);
   return {
   ...result,
@@ -138,6 +138,11 @@ const COMMAND_MESSAGES = {
   starterPick: (payload) =>
     payload?.playerId == null ? '予告先発の指名を外しました' : '予告先発を指名しました',
   // 練習試合
+  // 自由契約の選手（先方要望 #18）。決まるのは次のターンの進行
+  freeAgentClaim: (payload) =>
+    payload?.withdraw
+      ? '自由契約の選手への申し込みを取り下げました'
+      : '自由契約の選手の獲得を申し込みました。次のターンの進行で決まります',
   challenge: '練習試合を申し込みました',
   challengeRespond: (payload) =>
     payload?.action === 'accept'
@@ -183,27 +188,24 @@ export default function OnlineApp() {
   const [busy, setBusy] = useState(false);
   // 表示幅でPC/スマホの部品が切り替わっても、選択中の画面は失わない。
   const [screen, setScreen] = useState('today');
-  // 新しい見た目。⚠ 端末ごとの入／切で、既定は入（`look/LookContext.jsx`）
-  const [lookOn, setLookOn] = useState(readLookSetting);
+  // 新しい見た目（オンラインはいつもこれ。いしだ 2026-11-29「新しい見た目で確定、古い見た目削除」）。
+  // ⚠ 入／切の切替は消した。前に覚えた入／切の鍵は使わないので、開いたときに消す（`look/LookContext.jsx`）
+  useEffect(forgetLookSetting, []);
   const look = useMemo(
     () => ({
-      on: lookOn,
+      on: true,
       ownTeam: view?.teamName || null,
-      setOn: (on) => {
-        saveLookSetting(on);
-        setLookOn(on);
-      },
       // 成績の札の物差し（その球団と同じ部の平均。選手の小窓など、ビューを受け取らない部品が引く）
-      baselineOf: (team) => (lookOn && view && team ? leagueBaseline(view, team) : null),
+      baselineOf: (team) => (view && team ? leagueBaseline(view, team) : null),
     }),
-    [lookOn, view],
+    [view],
   );
-  // 新しい見た目（試作）: ブラウザの枠の色・全画面で開く印（`look/chrome.js`）と、表の行が滑って
-  // 並べ替わる動き（`look/motion.js`）。⚠ どちらも入のときだけ
+  // 新しい見た目: ブラウザの枠の色・全画面で開く印（`look/chrome.js`）・表の行が滑って
+  // 並べ替わる動き（`look/motion.js`）・自前のふきだし（`look/tips.js`）
   const [lookRoot, setLookRoot] = useState(null);
-  useLookChrome(lookOn);
-  useRowMotion(lookOn, lookRoot);
-  useLookTips(lookOn, lookRoot);
+  useLookChrome(true);
+  useRowMotion(true, lookRoot);
+  useLookTips(true, lookRoot);
   const locked = useRef(false);
   const viewSequence = useRef(0);
   // 手元のビューの世代。読み直しで `since` に送り、変わっていなければ中身を受け取らない
@@ -248,6 +250,23 @@ export default function OnlineApp() {
   const refreshFlight = useRef(null);
   const timesDialog = useRef(null);
   const mobile = useMobile();
+  // 知らせ（「編成を保存しました」など）を置く所。PC でページの見出しに操作のボタンがあれば、その左（`.online-page-actions`）。
+  // ⚠ **描いた後に探す**（`useLayoutEffect`。画面に出る前に決まる）。以前は描く途中で DOM を探していて、
+  //    その瞬間に見出しが見えていないと右下に浮かせて出し、表の最後の行に重なった（次に描き直すまで。
+  //    検査 online-lineup-board-ui-check がときどき落ちていた。2026-12-01）
+  const [noteSlot, setNoteSlot] = useState({ message: '', el: null });
+  useLayoutEffect(() => {
+    if (!message) return;
+    const el =
+      !mobile && typeof document !== 'undefined'
+        ? // ⚠ 開いていないページも隠して残してあるので、見えているページのものを選ぶ
+          [...document.querySelectorAll('.online-desktop .online-page-actions')].find(
+            (node) => node.offsetParent !== null,
+          ) ?? null
+        : null;
+    setNoteSlot({ message, el });
+    // ページを移ったら置き直す（隠したページの見出しに残らないように）
+  }, [message, mobile, screen]);
   const authRef = useRef(auth);
   authRef.current = auth;
   const saveAuth = useCallback((value) => {
@@ -647,7 +666,6 @@ export default function OnlineApp() {
     !view.setupRequired;
   const accountLinks = (
     <>
-      <LookToggle />
       <a href="/">一人用</a>
       {auth && (
         <button onClick={logout} disabled={busy}>
@@ -660,8 +678,8 @@ export default function OnlineApp() {
     <LookContext.Provider value={look}>
     <div
       ref={setLookRoot}
-      className={`online ${mobile ? 'online-mobile' : 'online-desktop'} ${compactMobile ? 'online-compact-shell' : ''}${lookOn ? ' online-look' : ''}`}
-      style={lookOn ? teamColorVars(view?.teamName) : undefined}
+      className={`online ${mobile ? 'online-mobile' : 'online-desktop'} ${compactMobile ? 'online-compact-shell' : ''} online-look`}
+      style={teamColorVars(view?.teamName)}
     >
       {!compactMobile && !desktopShell && (
         <header className="online-header">
@@ -707,11 +725,12 @@ export default function OnlineApp() {
             )}
           </div>
         )}
-        {message && (
-          <p role="status" className="online-success">
-            {message}
-          </p>
-        )}
+        {/* ⚠ 置く所が決まってから出す（上の `noteSlot`。PC で見出しにボタンが無いページは今までどおり右下に浮かせる） */}
+        {message &&
+          noteSlot.message === message &&
+          (noteSlot.el
+            ? createPortal(<p role="status" className="online-success">{message}</p>, noteSlot.el)
+            : <p role="status" className="online-success">{message}</p>)}
         {!config ? (
           <p>接続を確認しています…</p>
         ) : !auth && inviteToken && !config.local ? (

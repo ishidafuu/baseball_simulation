@@ -16,6 +16,8 @@ import jp.icenorth.baseball.shared.ageGridRows
 import jp.icenorth.baseball.shared.ageOutlookLabel
 import jp.icenorth.baseball.shared.OnlineJson
 import jp.icenorth.baseball.shared.TeamDiagnosis
+import jp.icenorth.baseball.shared.StaffReport
+import jp.icenorth.baseball.shared.StaffTradeIdea
 import jp.icenorth.baseball.shared.diagnosisPageLabel
 import jp.icenorth.baseball.shared.diagnosisPlanFace
 import jp.icenorth.baseball.shared.ageOutlookOf
@@ -149,6 +151,8 @@ internal fun AgeOutlookPane(raw: JsonObject) {
 internal fun DiagnosisCard(d: TeamDiagnosis, onOpenPlan: (String) -> Unit, onOpenTrade: () -> Unit) {
     Section("チーム診断（${d.games}試合）") {
         Text(d.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // 運の分と部の中の戦力の順位（Web 版の online-diagnosis-outlook と同じ）
+        d.outlook.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         d.items.forEach { item ->
             Text(item.text, style = MaterialTheme.typography.bodyMedium)
             val label = diagnosisPageLabel(item.page)
@@ -156,6 +160,28 @@ internal fun DiagnosisCard(d: TeamDiagnosis, onOpenPlan: (String) -> Unit, onOpe
             if (label != null) TextButton(onClick = { if (face != null) onOpenPlan(face) else onOpenTrade() }) { Text("${label}へ") }
         }
         d.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+/** 編成会議（Web 版 StaffReport.jsx と同じ並び）。トレード案はトレードの画面へ選手を入れて移るだけ */
+@Composable
+internal fun StaffReportCard(r: StaffReport, onOpenTactics: () -> Unit, onOpenDeal: (StaffTradeIdea) -> Unit) {
+    Section("編成会議（${r.games}試合の時点）") {
+        Text(
+            "スタッフが${r.every}試合ごとに、裏で作戦を替えた試合を戦わせて比べ、CPU球団が今受けるトレードを探しています。本物の試合・成績には何も残りません。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text("もしもの作戦", style = MaterialTheme.typography.titleSmall)
+        if (r.whatIf.isEmpty()) Text("まだ試していません。", style = MaterialTheme.typography.bodyMedium)
+        r.whatIf.forEach { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
+        if (r.whatIf.isNotEmpty()) TextButton(onClick = onOpenTactics) { Text("方針・采配へ") }
+        Text("トレード調査", style = MaterialTheme.typography.titleSmall)
+        if (r.trades.isEmpty()) Text("いまCPU球団が受けて、こちらの戦力が上がる交換は見つかりませんでした。", style = MaterialTheme.typography.bodyMedium)
+        r.trades.forEach { t ->
+            Text(t.text, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { onOpenDeal(t) }) { Text("トレード画面で開く") }
+        }
     }
 }
 
@@ -358,7 +384,7 @@ private fun TeamStats(model: AppViewModel, view: LeagueView, raw: JsonObject, te
                     },
                     onPlayer = { model.openPlayer = it },
                     highlight = { (it.at("id").num()?.toLong() ?: -1L) in lineupIds },
-                    // 新しい見た目（試作）: 今季の成績に S〜F の札（リーグ平均比。通算は平均が違うので付けない）
+                    // 新しい見た目: 今季の成績に S〜F の札（リーグ平均比。通算は平均が違うので付けない）
                     grade = if (lookOn && !career) { c, v, p -> statGrade(c.id, v, p, baseline) } else null,
                     sub = { p ->
                         positionLabel(p.at("position").str()) + (p.at("age").int()?.let { " ${it}歳" } ?: "")

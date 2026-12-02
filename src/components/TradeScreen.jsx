@@ -8,6 +8,7 @@ import { INDEPENDENT_LEAGUES } from '../corporate/independentLeagueData.js';
 import { WORLD_DATA } from '../corporate/worldData.js';
 import { reservePlayerIds } from '../state/playerIds.js';
 import ConfirmBar from './ConfirmBar.jsx';
+import { formatEra } from '../utils/pitchingRates.js';
 
 // チームが所属する独立リーグIDを返す（無ければ null）。
 // マーカー(independentLeagueId/corporateData)が欠落していても、WORLD_DATAの
@@ -351,8 +352,7 @@ const TradeContent = ({ userTeamName, seasonData, onBack }) => {
     const bs = player.seasonStats?.batting;
     const parts = [];
     if (ps?.games) {
-      const ip = ps.inningsPitched || 0;
-      const era = ip > 0 ? ((ps.earnedRuns || 0) * 27 / ip).toFixed(2) : '-';
+      const era = formatEra(ps);
       parts.push(`投${ps.games}試 ${era}ERA`);
     }
     if (bs?.games) {

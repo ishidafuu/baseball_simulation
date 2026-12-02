@@ -58,10 +58,13 @@ const battingOf = (p) => {
   const obp = obpBase ? ((s.hits || 0) + (s.walks || 0) + hbp) / obpBase : null;
   const tb = (s.hits || 0) + (s.doubles || 0) + 2 * (s.triples || 0) + 3 * (s.homeruns || 0);
   const slg = ab ? tb / ab : null;
-  return { pa, avg, homeruns: s.homeruns || 0, rbis: s.rbis || 0, obp, ops: obp !== null && slg !== null ? obp + slg : null };
+  return { games: s.games || 0, pa, hits: s.hits || 0, avg, homeruns: s.homeruns || 0, rbis: s.rbis || 0, obp, ops: obp !== null && slg !== null ? obp + slg : null };
 };
+// 並びはオンラインのスタメン設定と同じ（先方 Issue #19「試合・打席・安打・打率・本塁打・打点・出塁率・OPS」）
 const STATS = [
+  { id: 'games', label: '試合', show: (b) => b.games },
   { id: 'pa', label: '打席', show: (b) => b.pa },
+  { id: 'hits', label: '安打', show: (b) => b.hits },
   { id: 'avg', label: '打率', show: (b) => rate(b.avg) },
   { id: 'homeruns', label: '本塁打', show: (b) => b.homeruns },
   { id: 'rbis', label: '打点', show: (b) => b.rbis },

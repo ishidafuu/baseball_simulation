@@ -123,7 +123,7 @@ fun GamesScreen(model: AppViewModel, section: String, onSection: (String) -> Uni
             }
             "news" -> { NewsBoard(view, raw); return@Column }
         }
-        // 新しい見た目（試作）では頭に「今日の一戦」の札（切なら何も出さない）
+        // 新しい見た目では頭に「今日の一戦」の札（切なら何も出さない）
         TodayGameCard(view, onOpenLineup)
         ChoiceRow(listOf("own" to "自球団", "league" to "リーグ全体"), scope) { scope = it; pages = 1 }
         if (years.size > 1) ChoiceRow(years.map { "$it" to "${it}年目" }, "$year") { year = it.toInt(); pages = 1 }
@@ -199,7 +199,7 @@ private fun GameDetail(model: AppViewModel, view: LeagueView, id: String, year: 
     var game by remember(id) { mutableStateOf<JsonObject?>(null) }
     var failure by remember(id) { mutableStateOf<String?>(null) }
     var attempt by remember(id) { mutableStateOf(0) }
-    // 個人成績か打席速報か（打席速報は新しい見た目の試作で、版20からの試合だけ）
+    // 個人成績か打席速報か（打席速報は新しい見た目で、版20からの試合だけ）
     var pane by rememberSaveable(id) { mutableStateOf("box") }
     LaunchedEffect(id, attempt) {
         try {
@@ -221,7 +221,7 @@ private fun GameDetail(model: AppViewModel, view: LeagueView, id: String, year: 
                 val away = g.at("away").str().orEmpty()
                 Section {
                     Muted("${dateText(g)} · ${view.teamLabel(home)}の主催")
-                    // 新しい見た目（試作）では両球団のマークを名前の上に
+                    // 新しい見た目では両球団のマークを名前の上に
                     if (LocalLook.current.on) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             TeamMark(away, size = 44.dp)

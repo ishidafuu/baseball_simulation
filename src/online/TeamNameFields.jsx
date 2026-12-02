@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { findShortClash, shortClashMessage, shortNameOf } from './shared.js';
 import { KNOWN_CITIES, REGION_OPTIONS, prefsOfTeam, regionOfCity, regionName } from './hometown.js';
 
@@ -74,6 +74,9 @@ export function useTeamNameDraft(view) {
 /** 地方・地域名・チーム名の欄と、出来上がりの1行。`names` は `useTeamNameDraft` の戻り値 */
 export function TeamNameFields({ names, busy, onEdit = null }) {
   const { city, nickname, region, teamName, shortClash, nextShort } = names;
+  // ⚠ 候補の id は欄ごとに作る。固定の id だと、セット選び（`TeamIdentity`）と「名前を変える」の小窓が
+  //    同時に出たとき同じ id が2つになり、小窓の地域名が先の方の候補（絞っていない方）を使った（監査 2026-11-29）
+  const cityOptions = useId();
   const setCity = (v) => {
     onEdit?.();
     names.setCity(v);
@@ -107,7 +110,7 @@ export function TeamNameFields({ names, busy, onEdit = null }) {
         {/* ⚠ 候補は**選んだ地方の地名**に絞る（地方を選んでいなければ全部）。
           自由に書いてもよく、そのときも地方を選んでいれば地元は付く */}
         <input
-          list="online-city-options"
+          list={cityOptions}
           value={city}
           maxLength={8}
           disabled={busy}
@@ -120,7 +123,7 @@ export function TeamNameFields({ names, busy, onEdit = null }) {
             }
           }}
         />
-        <datalist id="online-city-options">
+        <datalist id={cityOptions}>
           {(region ? KNOWN_CITIES.filter((name) => regionOfCity(name) === region) : KNOWN_CITIES).map((name) => (
             <option key={name} value={name} />
           ))}

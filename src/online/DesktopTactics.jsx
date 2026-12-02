@@ -30,6 +30,8 @@ import { StaffActual as Actual, TacticsDelegateNote } from './StaffPage.jsx';
 // ============================================================
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+// ⚠ まとまりは id で引く（並び順で引くと、表の並びを変えたとき左右の配置が黙って入れ替わる）
+const groupById = (id) => TACTIC_GROUPS.find((g) => g.id === id);
 
 export default function DesktopTactics({ view, busy, run, command }) {
   const [draft, setDraft] = useDraftState('lineup.plan', () =>
@@ -174,11 +176,11 @@ export default function DesktopTactics({ view, busy, run, command }) {
               ))}
             </div>
           </section>
-          {tacticGroup(TACTIC_GROUPS[2])}
+          {tacticGroup(groupById('pitching'))}
         </div>
         <div className="online-tactics-column">
-          {tacticGroup(TACTIC_GROUPS[0])}
-          {tacticGroup(TACTIC_GROUPS[1])}
+          {tacticGroup(groupById('bunt'))}
+          {tacticGroup(groupById('bench'))}
         </div>
       </div>
       <section className="online-card">

@@ -1,0 +1,815 @@
+/* 試合カード：日付・自球団の勝敗・成績ボタンを1行、責任投手は区切り付きの1行。 */
+.online-score header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+/* ⚠ 長い球団名は2行に**均して**折る。PC の試合結果で「鹿児島ファルコン／ズ」
+   と1文字だけ次の行に落ちていた */
+.online-score div span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* ⚠ PCの正式名は**都市と愛称の間で**折る（`teamNameParts`）。均すだけだと
+   「姫路シー／ホース」「那覇ハリ／ケーンズ」と愛称の途中で割れていた（再監査 F18）。
+   都市・愛称をそれぞれ1つの塊にし、折れるのは塊の間だけにする。愛称だけで欄より
+   長いときは、塊の中で均して折る（1文字だけ落とさない） */
+.online-score div .online-team-part {
+  display: inline-block;
+  max-width: 100%;
+}
+.online-score .online-score-decisions {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.online .online-record-button {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 2px 12px;
+  font-size: 12px;
+}
+.online-outcome {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+}
+.online-outcome.is-win {
+  background: #0e7490;
+  color: #ecfeff;
+}
+.online-outcome.is-loss {
+  background: #9f1239;
+  color: #fff1f2;
+}
+.online-outcome.is-draw {
+  background: #475569;
+  color: #f1f5f9;
+}
+.online-outcome.is-none {
+  visibility: hidden;
+}
+/* 過去の試合：日付・勝敗・対戦を1行にして、6試合が縦スクロールなしで収まるようにする。 */
+.online-game-history-list article {
+  display: grid;
+  grid-template-columns: 38px 22px minmax(0, 1fr) auto;
+}
+.online-game-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.online-game-line b,
+.online-game-summary strong {
+  font-variant-numeric: tabular-nums;
+}
+.online-game-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.online-game-summary small {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+.online-game-summary strong {
+  font-size: 18px;
+}
+/* 試合の詳細のスコアボード（球場の電光板。濃い緑の盤に黄色の数字） */
+.online-scoreboard {
+  margin: 0 0 12px;
+  padding: 10px 12px 8px;
+  border-radius: 8px;
+  background: #0f2a1d;
+  border: 2px solid #3c5a46;
+  box-shadow: inset 0 0 0 1px #08160f;
+  overflow-x: auto;
+}
+/* ⚠ PCの横幅（いしだ 2026-11-19「スコアボードも、2/3程度に横幅を縮めてほしい」）は、
+   いまは小窓そのものを狭めて持つ（`.online-desktop .online-game-dialog .online-scoreboard`）。
+   スコアボードは試合成績の小窓（`.online` の直下に出す）にしか出ないので、
+   以前の `:not(.is-compact) { max-width: 67% }` はその指定に負けて効いていなかった
+   （2026-11-20 監査で外した） */
+.online-scoreboard table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+.online-scoreboard th,
+.online-scoreboard td {
+  min-width: 22px;
+  padding: 3px 4px;
+  text-align: center;
+  border: 0;
+}
+.online-scoreboard thead th {
+  color: #9fb8a6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.online-scoreboard tbody td {
+  color: #f4f1de;
+  font-size: 17px;
+  font-weight: 700;
+  background: #06130c;
+  border: 2px solid #0f2a1d;
+}
+/* 回の数字は押せる（その回の攻撃を開く）。⚠ 見た目は数字のまま（下線も色も変えない）。
+   押せることは、押したときに開く欄と、指す形（`cursor`）で分かる */
+.online-scoreboard tbody td button {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  text-align: center;
+}
+.online-scoreboard tbody td button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.online-scoreboard tbody td[data-open] {
+  background: #1d3f2b;
+  border-color: #ffd84d;
+}
+/* --- その回の攻撃（打席の順。`InningPlays`）------------------------------- */
+.online-inning-plays {
+  margin: 8px 0 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #06130c;
+  border: 1px solid #3c5a46;
+}
+.online-inning-plays h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #ffd84d;
+}
+.online-inning-plays ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.online-inning-plays li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid #ffffff14;
+  color: #f4f1de;
+}
+.online-inning-plays li:last-child {
+  border-bottom: 0;
+}
+/* その回の何人目か */
+.online-inning-plays li b {
+  flex: 0 0 auto;
+  min-width: 1.4em;
+  color: #9fb8a6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.online-inning-play-name {
+  flex: 0 0 auto;
+  min-width: 7em;
+}
+.online-inning-play-text {
+  flex: 1 1 auto;
+  color: #cbd5e1;
+}
+.online-inning-plays li em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-weight: 700;
+  color: #ff8787;
+}
+/* ⚠ **打席の色**（いしだ 2026-11-20「安打なら黄色、打点も付いたら赤色など、視覚的に
+   わかりやすくして」）。点が入った打席がいちばん強い（赤）→ 安打（黄）→ そのほか →
+   アウト（落とす）。コントラスト（地 #06130c の上。WCAG の式）: 黄13.7・赤8.2・
+   落とした色8.9・そのほか（#cbd5e1）12.8 */
+.online-inning-plays li[data-tone='hit'] .online-inning-play-text {
+  color: #ffd84d;
+}
+.online-inning-plays li[data-tone='score'] .online-inning-play-text,
+.online-inning-plays li[data-tone='score'] .online-inning-play-name {
+  color: #ff8787;
+  font-weight: 700;
+}
+.online-inning-plays li[data-tone='out'] .online-inning-play-text {
+  color: #9fb8a6;
+}
+.online-inning-plays li small {
+  flex: 0 0 auto;
+  color: #9fb8a6;
+  font-size: 12px;
+}
+.online-scoreboard tbody td[data-scored] {
+  color: #ffd84d;
+}
+.online-scoreboard .online-scoreboard-team {
+  min-width: 64px;
+  max-width: 120px;
+  padding-right: 8px;
+  overflow: hidden;
+  color: #f4f1de;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: 14px;
+}
+.online-scoreboard tr[data-own] .online-scoreboard-team {
+  color: var(--accent);
+}
+.online-scoreboard .online-scoreboard-total {
+  min-width: 28px;
+}
+.online-scoreboard thead .online-scoreboard-total {
+  color: #ffd84d;
+}
+.online-scoreboard tbody .online-scoreboard-total {
+  color: #ffd84d;
+  background: #0a1f14;
+}
+.online-scoreboard figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  color: #e2e8f0;
+  font-size: 13px;
+}
+.online-scoreboard.is-compact {
+  margin-bottom: 8px;
+  padding: 6px 8px 4px;
+}
+.online-scoreboard.is-compact th,
+.online-scoreboard.is-compact td {
+  min-width: 16px;
+  padding: 1px 2px;
+}
+.online-scoreboard.is-compact tbody td {
+  font-size: 14px;
+}
+/* 延長戦（10回から）: 列が増えるぶん枠を詰めて、320px でも横に送らずに見せる
+   （以前は11回の試合で盤が横にはみ出していた。2026-11-24 監査） */
+.online-scoreboard.is-compact[data-extra] th,
+.online-scoreboard.is-compact[data-extra] td {
+  min-width: 0;
+  padding: 1px 0;
+}
+.online-scoreboard.is-compact[data-extra] thead th {
+  font-size: 10px;
+}
+.online-scoreboard.is-compact[data-extra] tbody td {
+  font-size: 12px;
+  border-width: 1px;
+}
+.online-scoreboard.is-compact .online-scoreboard-team {
+  min-width: 40px;
+  font-size: 12px;
+}
+.online-scoreboard.is-compact figcaption {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.online-scoreboard-date {
+  display: block;
+  color: #9fb8a6;
+  font-size: 11px;
+}
+.online-scoreboard figcaption b {
+  color: #ffd84d;
+}
+/* ⚠ **勝ちは赤・負けは青**（いしだ 2026-11-20「投手も、勝ちを赤、負けを青としましょう」）。
+   S（セーブ）・H（ホールド）は今までの黄色のまま。実測（盤 #0f2a1d の上）: 赤5.5・青6.0 */
+.online-scoreboard figcaption span[data-mark='勝'],
+.online-scoreboard figcaption span[data-mark='勝'] b {
+  color: #ff8787;
+}
+.online-scoreboard figcaption span[data-mark='敗'],
+.online-scoreboard figcaption span[data-mark='敗'] b {
+  color: #60a5fa;
+}
+.online-game-dialog {
+  min-height: min(420px, 70dvh);
+}
+/* 救援の「同じ役割の中の順番」（▲▼。`PitchingBoard.jsx`）。
+   ⚠ 役割の札の隣に小さく置く（行を高くしない） */
+.online-pitch-order {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.online .online-pitch-order button {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1;
+}
+.online-record-table th button {
+  background: transparent;
+  color: #cbd5e1;
+  font-weight: 650;
+}
+.online-record-table th button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.online-player-dialog header {
+  margin-bottom: 8px;
+}
+.online-player-dialog .online-stat-note {
+  margin: 2px 0 8px;
+}
+.online-game-dialog .online-stat-tools .online-segments button {
+  min-width: 56px;
+  padding: 6px 10px;
+}
+.online .online-history-button {
+  margin-top: 12px;
+}
+.online-player-dialog .online-segments {
+  margin-bottom: 10px;
+}
+.online-player-dialog .online-stat-labels {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0 10px;
+}
+/* スマホのリーグ便りは1行1人にして、1ページ8人をスクロールなしで見せる。 */
+.online-news-list.is-compact article {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.online-news-list.is-compact article b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-news-list.is-compact article span {
+  flex-shrink: 0;
+}
+
+/* 球団を切り替えて同じ一覧を使い、スマホで縦に積み増さない。 */
+.online-team-roster { min-width: 0; }
+.online-team-selector { display: flex; gap: 8px; align-items: center; padding: 4px 0 8px; }
+.online-team-selector select { min-width: 0; max-width: 100%; }
+.online-team-selector small { white-space: nowrap; }
+.online-mobile.online-compact-shell .online-team-roster { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.online-mobile .online-team-selector { padding: 4px 12px; }
+.online-mobile .online-team-selector select { flex: 1; width: 0; }
+.online-mobile .online-team-roster > .online-compact-roster { flex: 1; min-height: 0; }
+
+.online-mobile .online-roster-toolbar > div:first-child select { width: 126px; max-width: 100%; font-size: 12px; padding: 3px; min-height: 28px; }
+/* ⚠ 球団の切り替えがあるときは、選択欄と「今季 · 24人」を縦に積む。
+   左の欄は幅60pxに固定されていたので、選択欄が入るとはみ出して
+   右の「基本」の選択欄の下に人数が潜り込んでいた */
+.online-mobile .online-roster-toolbar > div:first-child:has(select) { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+
+/* 通常ゲームと同じ球場SVG・左右のメンバー表・電光掲示板で観戦する。 */
+.online-replay-launch { display: flex; gap: 8px; margin-bottom: 8px; }
+.online-replay-dialog { width: min(1740px, 97vw); max-width: 97vw; height: 95dvh; max-height: 95dvh; }
+.online-replay-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.online-replay-controls input { flex: 1; min-width: 100px; }
+.online-replay-board { margin: 8px 0; padding: 8px; background: #020203; color: #fb923c; border: 2px solid #374151; border-radius: 8px; font-family: monospace; }
+.online-replay-board table { width: 100%; text-align: center; }
+.online-replay-board th, .online-replay-board td { padding: 3px; color: #fb923c; }
+.online-replay-board > strong { font-size: 18px; color: #fdba74; }
+.online-replay-board p { margin: 4px 0 0; }
+.online-replay-layout { display: grid; grid-template-columns: 3fr 5fr 3fr; gap: 10px; align-items: start; }
+.online-replay-team { padding: 8px; background: var(--surface-2); min-width: 0; border-radius: 8px; }
+.online-replay-team h3 { font-size: 15px; margin: 0 0 8px; }
+.online-replay-team ol { margin: 0; padding: 0; list-style: none; }
+.online-replay-team li { display: grid; grid-template-columns: 20px 24px 1fr 24px 24px; align-items: center; gap: 3px; min-height: 34px; border-bottom: 1px solid #ffffff18; }
+.online-replay-team li button { border: 0; padding: 3px 0; background: transparent; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-replay-active { background: var(--accent-soft); }
+.online-replay-team details { margin-top: 10px; }
+.online-replay-team details > button { display: block; padding: 4px; }
+.online-replay-center { min-width: 0; }
+.online-replay-center svg { max-height: 330px; }
+.online-replay-batter { background: var(--surface-2); padding: 8px; border-radius: 8px; }
+.online-replay-batter small { margin-left: 10px; }
+.online-replay-batter dl { display: flex; gap: 16px; margin: 6px 0 0; }
+.online-replay-batter dd { margin: 0; font-variant-numeric: tabular-nums; }
+.online-replay-log { max-height: 120px; overflow: auto; padding: 6px; background: var(--surface-2); margin: 8px 0; }
+.online-replay-log p { margin: 2px 0; font-size: 12px; }
+@media (max-width: 767px) { .online-replay-launch { display: none; } }
+
+
+.online-replay-center { position: relative; }
+.online-replay-pitch-zone { position: absolute; right: 0; top: 0; z-index: 1; }
+.online-replay-applied { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.online-replay-applied dd { margin: 0; }
+.online-desktop .online-compact-roster[data-wide='true'] .online-roster-values { width: 75%; flex-basis: 75%; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.online-desktop .online-compact-roster[data-wide='true'] .online-roster-person { max-width: 25%; }
+.online-desktop .online-compact-roster[data-wide='true'] .online-roster-columns > button { width: 25%; }
+.online-desktop .online-compact-roster[data-wide='true'] .online-roster-columns button { font-size: 11px; padding-left: 2px; padding-right: 2px; }
+/* ⚠ 列の多い区分（主要成績など）でも「選手名」の見出しは左寄せ。幅25%を取ると
+   ボタンの文字が中央に寄り、下の選手名とずれていた。上の行より後に置くこと（左の余白を0に戻す） */
+.online-desktop .online-compact-roster[data-wide='true'] .online-roster-columns > button:not(:where(.online-sp *)) { text-align: left; padding-left: 0; }
+
+.online-replay-dialog > header { position: sticky; top: 0; z-index: 6; background: var(--surface-2); }
+.online-replay-dialog > .online-replay-launch { position: sticky; top: 56px; z-index: 5; background: var(--surface-2); }
+.online-replay-dialog .online-replay-controls { position: sticky; top: 108px; z-index: 4; background: var(--surface-2); padding: 4px 0; }
+/* ⚠ **中身に合わせた幅にする**（いしだ 2026-11-20「両枠に隙間が大きいです。もっと
+   試合成績の横幅を狭くしてください」）。個人成績の表を詰めたので、1240pxだと左右が
+   余って見えた。観戦リプレイ（`.online-replay-dialog`）は別で、今までどおり広い */
+@media (min-width: 768px) { .online-game-dialog:not(.online-replay-dialog) { width: min(900px, 96vw); max-width: 96vw; } }
+.online-replay-controls select { width: auto; flex: 0 0 110px; }
+.online-replay-controls input[type='range'] { width: auto; flex: 1; min-width: 140px; }
+.online-replay-controls button { min-height: 34px; font-size: 12px; padding: 4px 8px; }
+/* スマホの采配は項目ごとのパネル。共通の下書きを使い、画面移動では送信しない。 */
+.online-mobile-panel { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 12px; border: 0; color: #f1f5f9; background: var(--surface-2); }
+.online-mobile-panel[open] { display: flex; flex-direction: column; gap: 8px; }
+.online-mobile-panel::backdrop { background: #0009; }
+.online-mobile-panel > header { flex: 0 0 auto; }
+.online-mobile-panel > header h2 { font-size: 18px; margin: 0; }
+.online-mobile-panel-content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.online-mobile-panel-content > select { flex-shrink: 0; }
+.online-mobile-tactic-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+.online-mobile-tactic-fields:empty { display: none; }
+.online-mobile-tactic-fields label { display: grid; gap: 3px; font-size: 13px; margin: 0; }
+.online-mobile-panel select { font-size: 16px; }
+.online-mobile-tactic-note { font-size: 12px; margin: 0; color: #cbd5e1; }
+.online-mobile-role-list { flex: 1; min-height: 0; }
+.online-mobile-role-list article { min-height: 58px; padding: 6px 0; border-bottom: 1px solid #ffffff24; }
+.online-mobile-role-list article > div { display: flex; align-items: center; gap: 8px; }
+.online-mobile-role-list small { font-size: 12px; }
+.online-mobile-panel > footer { flex-shrink: 0; padding-bottom: env(safe-area-inset-bottom); }
+.online-mobile-panel > footer > small { display: block; font-size: 12px; margin-bottom: 6px; }
+.online-mobile-panel > footer > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* モバイルの試合経過は、回/表示粒度とページ送りで全投球を確認できる。 */
+.online-mobile-replay { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; }
+.online-mobile-replay-tools { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.online-mobile-replay-tools select { width: 85px; padding: 4px; flex-shrink: 0; }
+.online-mobile-replay-tools button { flex: 1; padding: 4px; font-size: 12px; white-space: nowrap; }
+.online-mobile-play-state { padding: 8px; border-radius: 5px; background: #020203; color: #fb923c; flex-shrink: 0; }
+.online-mobile-play-state > strong { display: block; text-align: center; font-size: 16px; }
+.online-mobile-play-state p { margin: 3px 0; font-size: 11px; }
+.online-mobile-play-state p span { display: block; overflow-wrap: anywhere; }
+.online-mobile-runners { display: flex; gap: 6px; font-size: 11px; }
+.online-mobile-runners span { flex: 1; text-align: center; color: #b1bdcd; }
+.online-mobile-runners .is-occupied { color: #facc15; }
+.online-mobile-play-list { flex: 1; min-height: 44px; overflow: hidden; }
+.online-mobile-play-list button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; width: 100%; height: 44px; border-radius: 0; border: 0; border-bottom: 1px solid #ffffff24; padding: 4px; align-items: center; gap: 4px; text-align: left; font-size: 12px; }
+.online-mobile-play-list button > span, .online-mobile-play-list button > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-mobile-play-list button[aria-current='true'] { background: var(--accent-soft); outline: 1px solid var(--accent); outline-offset: -1px; }
+.online-mobile-replay > small { font-size: 11px; flex-shrink: 0; }
+.online-mobile-replay .online-pager { flex-shrink: 0; margin: 0; padding: 0; min-height: 44px; }
+.online-mobile-replay-footer { display: flex; gap: 8px; flex-shrink: 0; }
+.online-mobile-replay-footer .online-pager { flex: 1; }
+.online-replay-launch button[aria-pressed='true'], .online-mobile-replay-tools button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: #67e8f9; }
+@media (max-width: 767px) {
+  .online-game-dialog .online-replay-launch { display: flex; margin: 0 0 4px; gap: 4px; }
+  .online-game-dialog .online-replay-launch button { flex: 1; padding: 4px 8px; min-height: 36px; font-size: 12px; }
+  .online-game-dialog.online-mobile-replay-dialog { height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); overflow: hidden; }
+  .online-mobile-replay-dialog[open] { display: flex; flex-direction: column; }
+  .online-mobile-replay-dialog > header, .online-mobile-replay-dialog > .online-replay-launch { flex-shrink: 0; }
+}
+
+/* 起用の札（スタメン・先発・リリーフ）。
+   ⚠ 一覧から「誰がスタメンで誰がリリーフか」が分からない、という指摘への対応。 */
+.online-role-mark {
+  flex: 0 0 auto;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #ffffff1f;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.online-role-mark.is-starter {
+  background: var(--accent-soft);
+  color: #67e8f9;
+}
+.online-role-mark.is-bench {
+  background: transparent;
+  color: #94a3b8;
+}
+
+/* スマホから移植した編成画面へ入る導線。 */
+.online-full-width {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+/* 左メニューのまとまり。見る（情報）・決める（編成）・動かす（手続き）。
+   ⚠ 以前は項目が平らに並ぶだけで、どこに何があるか辿れなかった。 */
+.online-desktop .online-nav-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+.online-desktop .online-nav-group > p {
+  margin: 0 0 4px;
+  padding: 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #9fb0c4;
+}
+.online-desktop .online-nav-group button {
+  font-size: 13px;
+  padding-left: 18px;
+}
+.online-desktop .online-nav-home {
+  margin-bottom: 14px;
+  font-weight: 700;
+}
+
+/* ホームの眺め。並べ方は**一人用の日程画面に合わせる**。
+   左（広い）にカレンダー・その日の対戦・個人成績、右（狭い）に順位表・便り・日程。
+   ⚠ 左右の比は、左にカレンダー（7列）が入るので一人用と同じ約6:4にする。
+      以前の 1.15:1 だと7列が潰れて、1マスに2試合書くと折り返した。 */
+.online-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.online-board-main,
+.online-board-side {
+  min-width: 0;
+}
+/* ⚠ **列の最後のカードの下余白は、ページの高さに足されるだけ**（下には何も無い）。
+   ホームは1画面（1000px）に収める決まりで、右の列が一番きつい（実測 982px）。
+   16pxを戻すだけで1行ぶんの余裕ができる */
+.online-desktop .online-board-side > .online-card:last-child {
+  --online-card-gap: 0;
+}
+/* ⚠ 1100px を下回ったら**縦に積む**。7列のカレンダーと順位表を
+   横に並べたままにすると、どちらも読めない幅になる */
+@media (max-width: 1100px) {
+  .online-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- 今後の6試合 ------------------------------------------------------ */
+/* --- ホームの「直近5試合 / 今後の5試合」 -------------------------------
+   ⚠ **横に2列**。縦に積むと、順位表を見るまでに1画面ぶんスクロールする。
+   ⚠ 1試合1行に収める。カードにすると5試合で縦400pxを超える */
+.online-home-games:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 10px;
+  align-items: start;
+}
+/* 今後のカードの注記（見出しの行に置く）。⚠ 下に1行置くと今後のカードだけ
+   高くなり、直近と大きさが揃わない */
+.online-slots-note {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #9fb0c4;
+}
+.online-slots ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* ⚠ **5つの行はすべて同じ高さにする**（いしだ要望: まとまりを良くする）。
+   試合の行は3行（ターン／決着投手・本塁打／先発）、休養日は1行なので、
+   そのままだと 78px と 27px でばらついていた。`min-height` で揃え、
+   中身は縦の真ん中に置く。
+   ⚠ 行間（`gap` の縦）は 2px に詰める。6px のままだと試合の行が 78px に
+      なり、5行×2枚でホームが 1000px に迫る（実測で998px）。横の 6px は
+      1行目の「第9ターン／ビジター／敗／3–5／静岡」のすき間なので残す。
+   ⚠ 高さ 64px と行の高さ 1.4 は**実測**。勝敗の印と本塁打の枠がそれぞれ
+      18px で、文字の行（17px）より1pxずつ高いので 63〜64px になる。
+      既定の行の高さ（1.6）のままだと1行70pxになり、ホームが955pxまで
+      伸びて1画面（1000px）の余裕が45pxしか残らなかった。
+      字の大きさを変えたらここも測り直すこと。 */
+.online-slot {
+  display: flex;
+  align-items: baseline;
+  align-content: center;
+  gap: 2px 6px;
+  min-height: 64px;
+  padding: 3px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  border-top: 1px solid #ffffff12;
+}
+.online-slot:first-child {
+  border-top: 0;
+}
+/* ⚠ 休養日の行も**同じ文字の大きさ**にする（いしだ要望）。小さくすると
+   5つの行の大きさがばらつき、まとまりが無かった。色だけで落とす */
+.online-slot.is-rest {
+  color: #94a3b8;
+}
+/* ⚠ 勝敗の印は**1行目の字の高さに合わせる**。既定の 22px のままだと直近の
+   行だけ 66px になり、今後の行（62px）と揃わない。試合結果の一覧では
+   22px のまま使うので、ここだけ上書きする */
+.online-slot .online-outcome {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+.online-slot-turn {
+  flex: none;
+  min-width: 68px;
+  color: #9fb0c4;
+  font-variant-numeric: tabular-nums;
+}
+.online-slot-side {
+  flex: none;
+  min-width: 44px;
+  font-size: 10px;
+  color: #9fb0c4;
+}
+.online-slot-score {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.online-slot-foe {
+  flex: none;
+  color: #e2e8f0;
+}
+/* 直近の試合のスコア（押すと試合の個人成績）。選手名と同じ「下線＝押せる」。
+   ⚠ 共通のボタンの高さ（44px）・枠・地色を外す。行の高さを変えない */
+.online .online-slot-record {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 0;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+/* 先発は**2行目**いっぱいに置く。⚠ 1行目に詰めると勝敗と防御率が切れる */
+.online-slot.is-next,
+.online-slot {
+  flex-wrap: wrap;
+}
+/* ⚠ 自軍と相手を**縦に1人ずつ**（いしだ要望: 見やすく）。横に並べると
+   どちらが自軍か読み取るのに考えることになり、右端の防御率も切れていた */
+.online-slot-starters {
+  display: grid;
+  gap: 1px;
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-slot-starter {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* 「自」「敵」の印。⚠ 幅を揃えて、名前の頭が縦に並ぶようにする */
+.online-slot-starter i {
+  flex: none;
+  width: 14px;
+  font-style: normal;
+  font-size: 9px;
+  text-align: center;
+  border-radius: 3px;
+  background: #ffffff14;
+  color: #9fb0c4;
+}
+.online-slot-starter.is-own i {
+  background: var(--accent-soft, #ffffff22);
+  color: var(--accent, #67e8f9);
+}
+/* 本塁打（直近の試合の3行目）。⚠ 今後の行（先発2人）と高さをそろえるために置く */
+.online-slot-homeruns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-slot-homeruns > b {
+  flex: none;
+  width: 14px;
+  font-size: 9px;
+  text-align: center;
+  border-radius: 3px;
+  background: #7c2d1233;
+  color: #fdba74;
+}
+.online-slot-homerun {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* ⚠ 自球団の本塁打は色を変える。相手の本塁打と並ぶので、どちらか分からないと
+   「打たれた」のか「打った」のかが読めない */
+.online-slot-homerun.is-own {
+  color: #e2e8f0;
+}
+.online-slot-homerun i {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: 10px;
+  color: #fdba74;
+}
+/* 勝敗・セーブの投手（直近の試合の2行目） */
+/* ⚠ **名前は個人成績ランキングと同じ 12px**（いしだ要望）。10px だと同じ
+   ホームの中で左のランキングだけ大きく見え、まとまりが無かった。
+   ⚠ 印（勝・敗・Ｓ）と数字（防御率・勝敗）は**小さいまま残す**。
+      ランキングの球団名（9.6px）と同じ役どころで、ここを大きくすると
+      1280px で右端が切れる */
+.online-slot-decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-slot-decision {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.online-slot-decision b {
+  flex: none;
+  width: 14px;
+  font-size: 9px;
+  text-align: center;
+  border-radius: 3px;
+  background: #ffffff14;
+}
+.online-slot-decision.is-win b {
+  background: #16653433;
+  color: #86efac;
+}
+.online-slot-decision.is-loss b {
+  background: #7f1d1d33;
+  color: #fca5a5;
+}
+.online-slot-decision.is-save b {
+  background: #1e3a8a33;
+  color: #93c5fd;
+}
+.online-slot-starters .online-starter-name,
+.online-slot-starters .online-starter-line {
+  display: inline;
+}
+/* ⚠ 先発の名前は 10.5px にする。`small` の既定（親の 10px よりさらに小さい）
+   のままだと約8px で読めなかった。⚠ 11px にすると PC 1280px で2人目の
+   防御率が切れる（実測で 375px 要るところ 295px）。左の字下げ（68px）を
+   やめ、すき間を 3px に詰めて、1280〜1440px で切れないことを確かめた */
+.online-slot-starters .online-starter-name,
+.online-slot-starters > small:not([class]) {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-slot-starters .online-starter-line {
+  margin-left: 3px;
+}
+.online-starter-name b {
+  margin-left: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #ffffff1f;
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.online-starter-line {
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: #9fb0c4;
+}
+.online-starter-line span {
+  margin-left: 3px;
+}
+

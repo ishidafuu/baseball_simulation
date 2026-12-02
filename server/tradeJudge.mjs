@@ -131,7 +131,10 @@ function strengthDistribution(players) {
  *   - `valueOf(player)` … 球団名なしは事情を抜いた値段（CPUが**受け取る**選手は
  *     こちら。足りない持ち場へ弱い選手を押し込めないように）
  */
-export function createTradeJudge(teams) {
+export function createTradeJudge(teams, { year = null } = {}) {
+  // ⚠ その年に自由契約で獲った選手は、CPU が付ける値段を最小の1にする（先方要望 #18。悪用の対策）。
+  //    出す側・受け取る側・まとめて出すときのどれで数えても1。年が替われば元に戻る
+  const freeSigned = (player) => year != null && player?.freeSignedYear === year;
   const all = Object.values(teams || {}).flat();
   const dist = strengthDistribution(all);
   const baseline = comparisonFromPlayers(all);
@@ -159,6 +162,7 @@ export function createTradeJudge(teams) {
   };
   const valueOf = (player, teamName = null) => {
     if (!player) return 0;
+    if (freeSigned(player)) return 1;
     const ability = abilityDeviation(player);
     const now = nowDeviation(player);
     const dev =
@@ -177,7 +181,7 @@ export function createTradeJudge(teams) {
     if (!teamName || !teams[teamName])
       return players.map((p) => valueOf(p));
     const factors = needFactors(teams[teamName], players, incoming);
-    return players.map((p) => Math.max(1, valueOf(p) * (factors.get(p.id) ?? 1)));
+    return players.map((p) => (freeSigned(p) ? 1 : Math.max(1, valueOf(p) * (factors.get(p.id) ?? 1))));
   };
   return { valueOf, setValuesOf, needOf, baseline };
 }
@@ -193,5 +197,6 @@ export function tradeJudgeForLeague(league) {
     Object.fromEntries(
       names.filter((n) => TEAMS_DATA[n]).map((n) => [n, TEAMS_DATA[n].players]),
     ),
+    { year: league.season?.year ?? null },
   );
 }

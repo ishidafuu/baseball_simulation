@@ -208,9 +208,11 @@ function useLeagueWeak(league) {
         Object.fromEntries(
           Object.entries(league.teams).map(([name, data]) => [name, data.roster || []]),
         ),
-        league.total,
+        // ⚠ 読めなかった球団は待たない（待つと順位と欲しい持ち場が「読んでいます」のまま止まる）。
+        //    読めた球団の中で比べる（2026-11-29 監査）
+        league.total - (league.failed || 0),
       ),
-    [league.teams, league.total],
+    [league.teams, league.total, league.failed],
   );
 }
 
@@ -254,7 +256,7 @@ const ODDS_HELP =
   'さらに、その選手が相手の球団で**持ち場の一番になれる**なら値段が上がります（控え止まりなら上がりません）。' +
   'トレードは活躍の場を与える場でもあるので、余っている選手が相手でレギュラーになれる形がいちばん通りやすくなります。' +
   'そこに監督の見る目（若手を高く見る・主力を高く見る など）が1人ずつかかるので、' +
-  '境目の近くは「相手の監督しだい」です。足りないときは、同じ持ち場（投手・捕手・内野・外野）の安い選手に替えた逆提案が来るか、断られます。' +
+  '境目の近くは「相手の監督しだい」です。足りないときは、あと少し（1割以内）なら、もらう選手はそのままで控えを1人足してほしいという逆提案が来ます。それより足りなければ、同じ持ち場（投手・捕手・内野・外野）の安い選手に替えた逆提案が来るか、断られます。' +
   'また、値段が釣り合っていても、交換のあとのスタメン・ローテ・中継ぎの力がそちらばかり上がる交換は断ります（弱い2人で強い1人を取る形など）。';
 
 /**
@@ -285,6 +287,8 @@ function ThoughtsPanel({ partner, theirRoster, league }) {
   );
   const expected = Math.max(0, (league?.total || 0) - 1);
   const loaded = Object.keys(others).length;
+  // 読めなかった球団は待たない（`useLeagueWeak` と同じ）
+  const pending = loaded + (league?.failed || 0) < expected;
   if (!thoughts) return null;
   // ⚠ **1球団も読めていないうちは順位を出さない**（比べる相手が居ないと
   //    どの持ち場も1位になり、「弱い持ち場は無い」と嘘が出る）
@@ -325,7 +329,7 @@ function ThoughtsPanel({ partner, theirRoster, league }) {
       </dl>
       <p className="online-muted">
         順位は{thoughts.teams}球団の中で、持ち場ごとの一番手の力を比べたものです。
-        {loaded < expected && ` 名簿を読んでいます（${loaded}/${expected}）。`}
+        {pending && ` 名簿を読んでいます（${loaded}/${expected}）。`}
       </p>
     </section>
   );
@@ -864,22 +868,16 @@ function MeritPanel({ theirRoster, give, getIds, others, outlook = null, partner
   );
 }
 
-/** 部ごとの球団の並び（順位の順）。`teamLeagues` が無い古いビューは1つにまとめる */
+/** 部ごとの球団の並び（順位の順） */
 function leagueGroups(view) {
   const names = view.teamNames || [];
   const standing = new Map((view.standings || []).map((s) => [s.team, s]));
   const rows = names.map((team) => standing.get(team) || { team, wins: 0, losses: 0, draws: 0 });
-  if (!view.teamLeagues)
-    return [{
-      id: 'all',
-      name: '球団',
-      rows: [...rows].sort(compareLeagueStanding).map((r, i) => ({ ...r, place: standing.has(r.team) ? i + 1 : null })),
-    }];
   return PYRAMID_LEAGUES.map((league) => ({
     id: league.id,
     name: league.name,
     rows: rows
-      .filter((r) => view.teamLeagues[r.team] === league.id)
+      .filter((r) => view.teamLeagues?.[r.team] === league.id)
       .sort(compareLeagueStanding)
       .map((r, i) => ({ ...r, place: standing.has(r.team) ? i + 1 : null })),
   })).filter((g) => g.rows.length);
@@ -1127,7 +1125,9 @@ function TradeComposer({
   );
   // ⚠ 弱い持ち場の順位は**全球団が読めてから**出す。読めた球団だけで比べると、開いた直後に
   //    「弱い遊撃（3位/3）」が出て、読み終わると消える
-  const othersReady = Object.keys(others).length >= Math.max(0, (league?.total ?? 0) - 1);
+  //    読めなかった球団は待たない（`useLeagueWeak` と同じ）
+  const othersReady =
+    Object.keys(others).length + (league?.failed || 0) >= Math.max(0, (league?.total ?? 0) - 1);
   const rule = cpu ? cpuTradeRule(theirs.info) : null;
   const outlook = cpu
     ? cpuOutlook({
@@ -1689,7 +1689,10 @@ const CANDIDATE_LEAD = (
 );
 const CANDIDATE_LEAD_COLUMNS = 4;
 
-/** 立場（とCPU球団の出し渋り）。⚠ 出し渋りはCPUが値段に掛けている倍率そのもの（`dropOfPlayer`） */
+/**
+ * 立場（とCPU球団の出し渋り）。⚠ 出し渋りは**この選手だけが抜けて何も入らないとき**の倍率（`dropOfPlayer`）。
+ * CPU は交換の後の名簿で穴を測る（要望 #12 案A）ので、実際の上乗せは出す選手しだいで小さくなる（上限の目安）
+ */
 function RoleCell({ candidate }) {
   const { role, drop } = candidate;
   return (
@@ -1701,7 +1704,7 @@ function RoleCell({ candidate }) {
           title={
             drop.spare
               ? '抜けても球団の持ち場の力がほとんど落ちないので、CPUは値段に上乗せを乗せません'
-              : `抜けると穴が空くので、CPUはこの選手の値段に${factorText(drop.factor)}を乗せます`
+              : `抜けると穴が空くので、CPUはこの選手の値段に最大${factorText(drop.factor)}を乗せます（同じ持ち場の選手を出すなど、穴を埋める交換なら小さくなります）`
           }
         >
           {drop.spare ? '出しやすい' : `出し渋る ${factorText(drop.factor)}`}
@@ -1767,7 +1770,7 @@ function ReinforcePanel({ view, league, humans, busy, onStart }) {
   const [roleKey, setRoleKey] = useState('');
   const [ageKey, setAgeKey] = useState('');
   const [ownerKey, setOwnerKey] = useState('');
-  const mine = view.roster || [];
+  const mine = useMemo(() => view.roster || [], [view.roster]);
   const usage = useMemo(() => teamUsage(view.lineup), [view.lineup]);
   const others = useMemo(
     () =>
@@ -1780,6 +1783,8 @@ function ReinforcePanel({ view, league, humans, busy, onStart }) {
   );
   const loaded = Object.keys(others).length;
   const expected = Math.max(0, league.total - 1);
+  // ⚠ 読めなかった球団は待たない。待つと順位が「読んでいます（10/11）」のまま止まった（2026-11-29 監査）
+  const pending = loaded + (league.failed || 0) < expected;
   const loading = `読んでいます（${loaded}/${expected}）`;
   const points = useMemo(
     () => reinforcePoints(mine, usage, others),
@@ -1823,14 +1828,14 @@ function ReinforcePanel({ view, league, humans, busy, onStart }) {
       <p className="online-muted">
         欲しい持ち場を押すと、そこを担える他球団の選手が出ます（力は能力と適性から出した目安です）。
         ボタンの小さい字は、自球団の一番手のリーグ順位です（赤いのが下半分）。
-        {loaded < expected &&
-          ` 各球団の名簿を読んでいます（${loaded}/${expected}）。順位は読めた球団の中での順位です。`}
-        {league.failed > 0 && ` 読めなかった球団が${league.failed}つあります。`}
+        {pending && ` 各球団の名簿を読んでいます（${loaded}/${expected}）。`}
+        {league.failed > 0 &&
+          ` 読めなかった球団が${league.failed}つあります。順位は読めた球団の中での順位です。`}
       </p>
       <div className="online-trade-slots" role="group" aria-label="欲しい持ち場">
         {TRADE_SLOTS.map((s) => {
           const point = pointOf.get(s.key);
-          const low = point && point.rank > point.teams / 2;
+          const low = !pending && point && point.rank > point.teams / 2;
           return (
             <button
               key={s.key}
@@ -1847,7 +1852,7 @@ function ReinforcePanel({ view, league, humans, busy, onStart }) {
             >
               <b>{s.label}</b>
               <small className="online-trade-rank">
-                {loaded < expected ? (
+                {pending ? (
                   loading
                 ) : (
                   <>

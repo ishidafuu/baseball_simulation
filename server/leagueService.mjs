@@ -686,8 +686,8 @@ export class LeagueService {
           // ⚠ 参加のときしか名前を付けられず、管理者には機会すら無かった
           applyProfile(l, {
             userId,
-            // ⚠ 新しい画面は地域名とチーム名を分けて送る（いしだ 2026-11-20）。
-            //    古い画面・アプリは `teamName` だけ送ってくるので、どちらも受ける
+            // ⚠ 画面とアプリは地域名とチーム名を分けて送る（いしだ 2026-11-20・要望 #13）。
+            //    更新していない古いアプリは `teamName` だけ送ってくるので、どちらも受ける
             teamName: command.payload?.teamName,
             cityName: command.payload?.cityName,
             nickname: command.payload?.nickname,
@@ -721,6 +721,10 @@ export class LeagueService {
           await this.inWorld(l, (e) => e.setTeamFace(l, userId, command.payload || {}));
         } else if (command.type === 'tradeRespond') {
           await this.inWorld(l, (e) => e.respondTrade(l, userId, command.payload || {}, now));
+        } else if (command.type === 'freeAgentClaim') {
+          // 自由契約の選手の申し込み・取り下げ（先方要望 #18）。世界は読まない（芯の一覧で確かめ、
+          //    決めるのは次の定期進行。`freeAgents.mjs`）
+          await this.engine((e) => e.claimFreeAgent(l, userId, command.payload || {}, now));
         } else if (command.type === 'starterPick') {
           // 予告先発（改善案 B1）。世界は読まない（保存した世界の名簿で確かめる）
           setStarterPick(l, userId, command.payload || {});
@@ -903,7 +907,7 @@ export class LeagueService {
         //    練習試合は写しで行い、世界を保存し直さない）
         ...(command.type === 'lineup' ||
         (command.type === 'staffModes' && !settledByModes) ||
-        ['starterPick', 'challenge', 'challengeRespond'].includes(command.type)
+        ['starterPick', 'challenge', 'challengeRespond', 'freeAgentClaim'].includes(command.type)
           ? { archiveUnchanged: true }
           : {}),
       };

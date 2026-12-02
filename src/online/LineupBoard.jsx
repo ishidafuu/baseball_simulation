@@ -6,7 +6,7 @@ import FieldDiagram from './FieldDiagram.jsx';
 import { useBoardHistory } from './useBoardHistory.js';
 import { useLineupPicking } from './useLineupPicking.js';
 import { ConditionMark, PlayerStatsButton } from './PlayerPerformance.jsx';
-import { overviewGroup, formatStat } from './statsView.js';
+import { statColumnsById, formatStat } from './statsView.js';
 import { teamShort } from './gameText.js';
 import { AbilityValue } from '../components/AbilityValue.jsx';
 import { getFatigueTone } from '../utils/constants.js';
@@ -54,12 +54,10 @@ import { PlayerFace, TeamMark } from './look/Art.jsx';
 //    （`rebaseLineupSave` の受け持ち項目を分けてある。`lineupBridge.js` の `LINEUP_BOARD_KEYS`）。
 // ============================================================
 
-const STAT_IDS = ['pa', 'avg', 'homeruns', 'rbis', 'obp', 'ops'];
-const STAT_COLUMNS = (() => {
-  const columns = overviewGroup('batting').columns;
-  return STAT_IDS.map((id) => columns.find((c) => c.id === id)).filter(Boolean);
-})();
-const SHORT_LABEL = { homeruns: '本塁打', rbis: '打点', obp: '出塁率' };
+// 列の並び（先方 Issue #19「試合・打席・安打・打率・本塁打・打点・出塁率・OPS」。一人用・スマホも同じ並び）
+const STAT_IDS = ['games', 'pa', 'hits', 'avg', 'homeruns', 'rbis', 'obp', 'ops'];
+const STAT_COLUMNS = statColumnsById('batting', STAT_IDS);
+const SHORT_LABEL = { games: '試合', homeruns: '本塁打', rbis: '打点', obp: '出塁率' };
 
 const ABILITIES = [
   { key: 'meet', label: 'ミ', title: 'ミート', get: (p) => p.batting?.meet },

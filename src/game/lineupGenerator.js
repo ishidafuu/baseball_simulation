@@ -529,7 +529,11 @@ export const generatePitchingRotation = (teamName, given = null) => {
   // 「stamina > 0」で拾うと全野手が投手集合に混入し、余った野手が敗戦処理ロールに
   // 割り当てられてしまう（大学モードのロスター再登録で顕在化していた不具合）。
   // コンバートで野手にした選手（`registeredAsFielder`）もそこで外れる
-  const pitchers = team.players.filter(isPitcherPlayer);
+  // ⚠ **ベンチ外（`isActive === false`。大学の練習生）は使わない**（監査 2026-11-30）。大学モードを始めて
+  //    ベンチ登録を自動で選んだ直後から、編成に「ベンチ外の投手が先発ローテに残っています」が出ていた
+  //    （試合では投げないのでローテの枠が空く）。打順（`generateAILineup`）と同じ扱い。登録が1人も居なければ従来どおり全員
+  const registered = team.players.filter((p) => isPitcherPlayer(p) && p.isActive !== false);
+  const pitchers = registered.length ? registered : team.players.filter(isPitcherPlayer);
 
   const starterScore = (p) =>
     (p.pitching?.stamina || 0) * 0.45 +

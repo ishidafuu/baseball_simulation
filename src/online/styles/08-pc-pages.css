@@ -1,0 +1,916 @@
+/* --- 個人成績ランキング ------------------------------------------------ */
+.online-leader-section + .online-leader-section {
+  margin-top: 12px;
+}
+.online-leader-section > h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.online-leader-box {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ffffff0c;
+}
+.online-leader-box h4 {
+  margin: 0 0 3px;
+  font-size: 12px;
+}
+.online-owner {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #cbd5e1;
+}
+/* ⚠ 部門ごとに**3項目を横に並べる**（一人用と同じ）。1列に8項目を積むと
+   打撃と投球の切れ目が読めない */
+.online-leaders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 8px;
+}
+.online-leaders ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.online-leaders li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 2px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.online-leader-rank {
+  flex: 0 0 16px;
+  text-align: center;
+  color: #9fb0c4;
+}
+/* 上位3人だけ色を付ける（一人用と同じ金・銀・銅） */
+.online-leader-rank[data-rank='1'] {
+  color: #1f2937;
+  background: #fbbf24;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.online-leader-rank[data-rank='2'] {
+  color: #1f2937;
+  background: #cbd5e1;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.online-leader-rank[data-rank='3'] {
+  color: #1f2937;
+  background: #d8a07a;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.online-leader-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-leader-team {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+/* 通算ランキングの、もう現役でない人（退団・引退）。行ごと灰色に */
+.online-leaders li.online-leader-former,
+.online-leaders li.online-leader-former .online-leader-team {
+  color: #7d8a9a;
+}
+/* 退団・引退した選手の通算（通算成績の「球団ごと」の下） */
+.online-former-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.online-former-table caption {
+  text-align: left;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 4px 0;
+}
+.online-former-table th,
+.online-former-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #ffffff14;
+  text-align: right;
+  white-space: nowrap;
+}
+.online-former-table th[scope='row'],
+.online-former-table thead th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+.online-former-table thead th {
+  color: #9fb0c4;
+  font-weight: 400;
+}
+.online-leader-value {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1100px) {
+  .online-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .online-leaders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* スマホの投手起用（`MobilePitching.jsx`）。PCの表（`PitchingBoard.jsx`）を全画面で出す。
+   ⚠ PCのページの外枠（本文の余白・見出しの帯）はPCの幅が前提なので、ここで狭い幅に合わせる。
+   上の帯は浮かせない（下の見出し `.online-page-head.is-sticky` が top:0 に浮くので重なる） */
+.online-lineup-portal {
+  padding: 0 12px 16px;
+  color: var(--ink);
+}
+.online-lineup-portal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 -12px 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #0000001a;
+}
+.online-lineup-portal-bar button:not(:where(.online-sp *)) {
+  margin-left: auto;
+}
+.online-lineup-portal .online-page-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.online-lineup-portal .online-page-head.is-sticky {
+  margin: 0 -12px 12px;
+  padding: 10px 12px;
+}
+.online-lineup-portal .online-page-head h1 {
+  font-size: 20px;
+}
+.online-lineup-portal .online-page-actions {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+}
+/* 役割の一覧は幅420px。スマホの幅では画面に収める */
+.online-role-menu {
+  max-width: calc(100vw - 16px);
+}
+
+/* 移植した編成画面は全画面で出すが、**左メニューは覆わない**。
+   ⚠ 覆うと、スタメン設定から投手起用へ移れなくなる（実機で踏んだ）。 */
+@media (min-width: 768px) {
+  .online-lineup-portal {
+    left: 224px;
+  }
+}
+
+/* 保存や失敗の文言は、全画面の編成より前に出す。
+   ⚠ 裏に隠れると、保存に失敗したことに気づけない。
+   ⚠ `.online-success` は**浮かせたまま**（`position: fixed`。このファイルの先頭）。
+      ここで `relative` にしていて、スマホでは本文の流れに入って押し下げ、
+      `top`/`right` のずらしで左が12px切れていた。重なりの順だけ上げる
+   ⚠ PCでは `.online-success` を右下に浮かせ直している（「PC版の共通の見た目」の節） */
+.online-success,
+.online-alert {
+  z-index: 60;
+}
+.online-alert {
+  position: relative;
+}
+
+/* 初期メンバーの選択。20セットを並べ、選んだセットの24人を下に出す。 */
+.online-pack-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.online-pack-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  position: relative;
+}
+/* ⚠ ボタンの中なので `.online button` の `white-space: nowrap` を受け継ぐ。
+   「A3 B8 C13 · 平均20.9歳 · 二刀流3」が1行に入らず、カードの右へはみ出して
+   隣のカードに重なっていた。区切りの空白で折り返す（語の途中では割らない） */
+.online-pack-card small {
+  font-size: 11px;
+  color: #cbd5e1;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.online-pack-card[aria-current='true'] {
+  border-color: var(--accent);
+}
+.online-pack-card[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.online-pack-chosen {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 10px;
+  color: #67e8f9;
+}
+.online-pack-detail {
+  border-top: 1px solid #536b85;
+  padding-top: 12px;
+}
+/* セットの型（「投手厚め・少数精鋭」）。選ぶときの一番の手がかりなので目立たせる */
+.online-pack-feature {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+.online-pack-detail h3 small:not(:where(.online-sp *)) {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+/* ============================================================
+   PC版の共通の見た目（一人用の語彙に合わせる）
+   ------------------------------------------------------------
+   ⚠ **ページごとに部品の大きさ・色を変えないこと**。以前は表が4通り、
+      切り替えがコンボボックスとボタンの混在、ボタンの高さ44px（スマホの指の大きさ）、
+      本文の幅がページごとに 740px／全幅／2段 で、開くたびに見た目が変わっていた。
+   語彙は一人用（`index.css` の `.btn-*` / `.seg`、`GameUIComponents` の
+   `ScreenHeader` / `TabBar`）と同じ:
+     ボタン      高さ32px・`btn-secondary` の色。主動作だけ `online-primary`（=btn-primary）
+     切り替え    `.online-segments` = TabBar（沈んだ面の上に、選んだものだけアクセントの枠）
+     ページ見出し h1 20px・地色の上の濃い文字。右に操作（保存はいつもここ）
+     カード      角12px・余白16px
+     表          1行36〜44px・1行に収める
+   ⚠ スマホ（`.online-mobile`）には当てない。スマホは別の作り直しが進んでいる。
+   ============================================================ */
+.online-desktop {
+  --online-control-h: 32px;
+  --online-control-font: 13px;
+  --online-btn-pad: 5px 12px;
+  --online-btn-bg: var(--surface-2);
+  --online-btn-border: rgba(148, 163, 184, 0.28);
+  --online-btn-ink: #e5e7eb;
+  --online-btn-hover: #374151;
+  --online-input-pad: 5px 8px;
+  --online-h1: 20px;
+  --online-h2: 16px;
+  --online-card-pad: 16px;
+  --online-card-gap: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* 使えないボタンは一人用と同じく「沈んだ灰色」（半透明だと地色が透けて読めない） */
+.online-desktop button:disabled:not(:where(.online-sp *)) {
+  background: #374151;
+  color: #9ca3af;
+  border-color: transparent;
+  opacity: 1;
+}
+.online-desktop button.online-primary:disabled:not(:where(.online-sp *)) {
+  background: #374151;
+  color: #9ca3af;
+}
+.online-desktop main:not(:where(.online-sp *)) {
+  padding: 20px 24px 48px;
+}
+.online-desktop .online-card h2,
+.online-desktop .online-player-dialog h2 {
+  margin-bottom: 10px;
+}
+.online-desktop .online-card h3,
+.online-desktop .online-player-dialog h3 {
+  font-size: 14px;
+  margin: 14px 0 8px;
+}
+.online-desktop .online-actions {
+  gap: 8px;
+  margin-top: 12px;
+}
+.online-desktop label:not(:where(.online-sp *)) {
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+/* --- ページ見出し（`Page.jsx`） ---------------------------------------- */
+.online-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 16px;
+}
+.online-page-head h1 {
+  margin: 0;
+  color: var(--ink);
+}
+.online-page-head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-sub);
+}
+.online-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+/* 編集のページは見出し（＝保存ボタン）を画面の上に留める。長い一覧の下まで
+   送っても保存できるように */
+.online-page-head.is-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: -20px -24px 16px;
+  padding: 16px 24px 12px;
+  background: var(--surface-0);
+  border-bottom: 1px solid #0000001a;
+}
+.online-error-text {
+  color: #7f1d1d;
+  font-weight: 700;
+}
+.online-team-selector select {
+  width: auto;
+  min-width: 220px;
+}
+
+/* --- 切り替え（= TabBar） ---------------------------------------------- */
+.online-desktop .online-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(17, 24, 39, 0.55);
+  border: 1px solid rgba(55, 65, 81, 0.5);
+}
+.online-desktop .online-segments button,
+.online-desktop .online-roster-toolbar .online-segments button {
+  min-height: 28px;
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d1d5db;
+  font-weight: 600;
+}
+.online-desktop .online-segments button:hover:enabled {
+  background: #374151;
+  color: #fff;
+}
+.online-desktop .online-segments button[aria-pressed='true'],
+.online-desktop .online-roster-toolbar .online-segments button[aria-pressed='true'] {
+  background: #0e3f4c;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-strong);
+  border: 0;
+  font-weight: 700;
+}
+
+/* 一人用の画面の切り替え（`src/components/SoloSegments.jsx`。X2）。地色（明るい紙）の上にも
+   置くので入れ物の地を不透明にする（半透明だと紙が透けて字が沈む）。#d1d5db / #1f2937 で 10:1 */
+.online.online-embed.solo-segment-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.online-desktop .online-segments.solo-segments {
+  margin: 0;
+  background: #1f2937;
+  border-color: #374151;
+}
+.online-desktop .online-segments.solo-segments button {
+  font-size: 12px;
+}
+
+/* --- 左メニュー ------------------------------------------------------ */
+.online-desktop .online-page-nav {
+  overflow-y: auto;
+  gap: 2px;
+}
+.online-desktop .online-page-nav button {
+  min-height: 32px;
+  padding: 5px 10px 5px 15px;
+  background: transparent;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+.online-desktop .online-page-nav button:hover:enabled {
+  background: #ffffff12;
+}
+.online-desktop .online-nav-context strong {
+  font-size: 15px;
+}
+.online-desktop .online-nav-context > small {
+  display: block;
+  margin-top: 2px;
+}
+.online-desktop .online-page-nav .online-nav-link {
+  min-height: 0;
+  padding: 0;
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.online-nav-clock {
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #00000024;
+}
+.online-nav-clock p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 4px;
+}
+/* ⚠ いまの段階（「オフ · トライアウト」）も**区切りで折る**。字の途中で折って
+   「オフ · トライア／ウト」と割れていた（再監査 F18。右の「決定待ち」の札で幅が減る） */
+.online-nav-clock b {
+  font-size: 14px;
+  color: #fff;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* ⚠ 2行とも**区切り（空白・「・」「／」）で折る**。字の途中で折ると、
+   手続きのある日は毎回「手続きの決定待／ち」と1文字だけ次の行に落ちた */
+.online-nav-clock small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.online-status {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #06232b;
+  background: var(--accent);
+}
+.online-nav-clock-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.online-desktop .online-page-nav .online-nav-clock-actions button {
+  flex: 1;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: var(--surface-2);
+  text-align: center;
+  font-size: 12px;
+}
+.online-desktop .online-page-nav button .online-dot {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+/* ⚠ **背の低い画面では左メニューを詰める**。1280×800 の画面だと中身が 863px あり、
+   一番下の「リーグ管理」が画面の外に出ていた（メニューをスクロールしないと見えず、
+   スクロールできることにも気づけない）。行の高さと区切りの余白だけを詰め、文字は変えない。
+   ⚠ 2026-11-14 に「取引の記録」「予告先発」「練習試合」を足したので、行をもう 2px 詰めた（28→26px） */
+@media (max-height: 900px) {
+  .online-desktop .online-page-nav {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+  .online-desktop .online-page-nav button {
+    min-height: 26px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .online-desktop .online-nav-group,
+  .online-desktop .online-nav-home {
+    margin-bottom: 8px;
+  }
+  .online-desktop .online-nav-context {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+  .online-nav-clock {
+    margin-top: 10px;
+  }
+}
+/* 保存していない編集がある印（スタメン設定・投手起用・守備分析） */
+.online-dot.is-unsaved {
+  background: #fbbf24;
+}
+/* 自分が何かする件数（手続き・返事が必要なトレード）。LINEの通知のように数で出す */
+.online-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+}
+/* 自分が決める手続きの帯（どのページでも本文の一番上。決めるまで消えない） */
+.online-procedure-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #f59e0b;
+  border-left-width: 6px;
+  border-radius: 8px;
+  /* 色は透かさず、カードの青の上に重ねる（下地が明るい灰色なので、透かすと薄い字が読めない。要望 #5） */
+  background: linear-gradient(rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.14)), var(--surface-2);
+  color: #fde68a;
+}
+.online-procedure-banner > div:not(:where(.online-sp *)) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.online-procedure-banner strong:not(:where(.online-sp *)) {
+  font-size: 15px;
+  color: #fff7ed;
+}
+.online-procedure-banner span:not(:where(.online-sp *)) {
+  font-size: 12px;
+}
+/* 検証用の注記は本文ではなく見出しの帯に置く（どのページでも同じ場所） */
+.online-desktop .online-header .online-dev {
+  margin: 0;
+  color: #cbd5e1;
+}
+/* 保存しました: 右下に浮かせる（本文を押し下げない） */
+.online-desktop .online-success {
+  position: fixed;
+  top: auto;
+  bottom: 20px;
+  right: 20px;
+  margin: 0;
+}
+/* ページの見出しに操作のボタンがあるときは、ボタンの左に置く（`OnlineApp.jsx` がそこへ出す）。
+   ⚠ 本文の表に重ねない・ボタンを押し動かさない（幅を取らずに浮かせる） */
+.online-page-actions {
+  position: relative;
+}
+.online-desktop .online-page-actions > .online-success {
+  position: absolute;
+  top: 50%;
+  bottom: auto;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  /* ⚠ 見出しの説明文（`.online-page-head p`）の灰色・小さい字を受けない */
+  margin: 0;
+  font-size: 13px;
+  color: #c7f2dc;
+}
+
+/* --- 名前を変える ------------------------------------------------------ */
+.online-rename-dialog {
+  width: min(440px, calc(100% - 24px));
+}
+.online-rename-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* --- 選手成績の表 -------------------------------------------------------- */
+/* 能力は**数字をランク色で**（一人用の AbilityValue と同じ）。スマホは幅が無いので文字 */
+.online-ability-num {
+  display: none;
+}
+.online-desktop .online-ability-num,
+.online-desktop .online-player-dialog .online-ability-num {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+}
+.online-desktop .online-ability-rank {
+  display: none;
+}
+.online-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.online-desktop .online-group-tabs .online-segments {
+  margin: 0;
+}
+.online-desktop .online-roster-toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.online-desktop .online-roster-toolbar > div:first-child {
+  flex: 0 0 auto;
+}
+.online-desktop .online-roster-toolbar > .online-segments {
+  margin: 0;
+}
+.online-roster-order {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-desktop .online-roster-order button {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+/* 列の見出しは表を下へ送っても上に残す */
+.online-desktop .online-roster-columns {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 36px;
+  background: var(--surface-2);
+}
+.online-desktop .online-roster-columns button {
+  height: 36px;
+}
+.online-desktop .online-compact-roster .online-roster-rows article,
+.online-desktop .online-roster-row {
+  height: 40px;
+  min-height: 40px;
+}
+.online-desktop .online-compact-roster .online-roster-rows article:hover {
+  background: #ffffff0d;
+}
+/* ⚠ 表の中の選手名（下線のボタン）でボタンの高さ32pxを取らない。取ると
+   その表だけ行が55pxになる（初期メンバー選択の24人の表がそうだった）。
+   ほかの表（順位表・試合成績）と同じ43〜44pxの行にそろえる */
+.online-desktop td .online-player-name,
+.online-desktop th .online-player-name {
+  min-height: 0;
+}
+/* キャンプの割り当て表。⚠ 行の中のコンボボックスで行を高くしない
+   （既定の高さのままだと、この表だけ行が56pxになった）
+   ⚠ **ここだけ順位表より1行ぶん詰める**（45px→41px）。キャンプはホームに
+      出して1画面に収めるのが決まりで、人数は名簿しだいで増える（投手が
+      13人になるリーグがある）。1行4pxで12人ぶん48px浮く。
+      これは**選んで操作する表**で、順位表・試合成績のような読む表ではない。 */
+.online-desktop .online-camp-group td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+/* ⚠ **横も詰める**。表の幅は名簿しだいで動く（持ち変化球が5つある投手が
+   居る行は 176px、3つなら 134px）。リーグの世界は作るたびに変わるので、
+   いちばん広い名簿でも 1440px に収まる余裕を持たせる。列が19あるので、
+   左右2pxずつで76px浮く（実測で 1210px → 1134px、枠は1174px）。
+   ⚠ 土台（`.online td:not(:where(.online-sp *))` = 0,1,1）に勝つ強さで書く。 */
+.online-desktop .online-camp-group td:not(:where(.online-sp *)),
+.online-desktop .online-camp-group th:not(:where(.online-sp *)) {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.online-desktop .online-camp-group select {
+  width: auto;
+  min-height: 0;
+  height: 32px;
+  padding: 2px 8px;
+}
+
+/* --- 試合結果 ------------------------------------------------------------ */
+.online-score-list {
+  display: contents;
+}
+.online-desktop .online-results .online-card-heading .online-segments {
+  margin: 0;
+}
+.online-desktop .online-score-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.online-desktop .online-score-list > .online-score {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #ffffff0c;
+}
+.online-desktop .online-score-list > .online-empty {
+  grid-column: 1 / -1;
+}
+/* ⚠ 球団名の欄に**いちばん長い愛称（7字）が1行で入る幅**を取る。1280px ではカードが
+   280px、名前の欄が 91px で、14px の字では「ストライカーズ」（98px）が「ストラ／イカーズ」と
+   割れた（再監査 F18）。間を 10px→6px、名前を 13px にして 95px に 91px を入れる */
+.online-desktop .online-score-list > .online-score > div {
+  gap: 6px;
+}
+.online-desktop .online-score-list > .online-score > div > span {
+  font-size: 13px;
+}
+
+/* 左右が同じ重さのページ（方針・采配、リーグ管理）は半分ずつ。
+   ⚠ 1100px を下回ったら縦に積むのはホームと同じ（`.online-board`） */
+@media (min-width: 1101px) {
+  .online-board.is-even {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* --- 方針・采配（`DesktopTactics`） -------------------------------------- */
+.online-choices {
+  display: grid;
+  gap: 12px;
+}
+.online-choice {
+  display: grid;
+  gap: 4px;
+}
+.online-choice-label {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-desktop .online-choice .online-segments {
+  margin: 0;
+  justify-self: start;
+}
+
+/* --- 手続き -------------------------------------------------------------- */
+.online-phase-rules p {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.online-phase-rules .online-ready {
+  margin: 0;
+  gap: 6px;
+}
+.online-ready li[data-ready] {
+  color: #06232b;
+  background: var(--accent);
+}
+.online-desktop .online-decision > :last-child {
+  margin-bottom: 0;
+}
+.online-desktop .online-decision .online-check {
+  flex: 1;
+  margin: 0;
+}
+
+/* 契約更改: 1人1行の表（`ContractPlanner.jsx`）。先方指摘「2列13行を1列26行に」。
+   ⚠ 列が20を超えるので、狭い画面では**表だけ**横に送る（名前の列は左に残す） */
+.online-contract-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.online-contract-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.online-contract-table th,
+.online-contract-table td {
+  padding: 3px 5px;
+  border-bottom: 1px solid #3c526b;
+  text-align: left;
+}
+.online-contract-table .online-contract-num {
+  text-align: right;
+}
+.online-contract-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  z-index: 1;
+}
+/* 見出しは押すと並べ替え。⚠ 共通の `.online button`（44px）を外して詰める */
+.online .online-contract-table thead button {
+  min-height: 0;
+  padding: 2px 2px;
+  border: 0;
+  background: none;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+.online .online-contract-table thead button[aria-pressed='true'] {
+  color: #fde68a;
+  font-weight: 700;
+}
+.online-contract-table .online-contract-name {
+  position: sticky;
+  left: 0;
+  background: var(--surface-2);
+  font-weight: 400;
+  white-space: normal;
+  min-width: 9em;
+}
+.online-contract-table .online-contract-name .online-contract-reason {
+  display: block;
+  width: fit-content;
+}
+.online-contract-table tr[data-released] td,
+.online-contract-table tr[data-released] th {
+  background: rgba(185, 28, 28, 0.18);
+}
+.online-contract-action {
+  text-align: right;
+}
+.online .online-contract-release {
+  min-height: 34px;
+  padding: 2px 12px;
+}
+.online .online-contract-release.is-on {
+  background: #b91c1c;
+  border-color: #fca5a5;
+  color: #fff;
+  font-weight: 700;
+}
+.online-desktop .online-tryout-list button {
+  min-height: 28px;
+}
+.online-phase-rules [role='alert'] {
+  margin-top: 10px;
+}
+
+/* --- ドラッグで並べ替える一覧（トライアウトの希望順） ----------------------- */
+.online-drag-handle {
+  color: #9fb0c4;
+  cursor: grab;
+  user-select: none;
+}
+.online-tryout-wanted .online-tryout-list li[draggable='true'] {
+  cursor: grab;
+}
+.online-tryout-list li.is-dragging {
+  opacity: 0.4;
+}
+.online-tryout-list li.is-drop-target {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* --- 一人用と同じ字の大きさに戻す包み（`.online-sp`。いまはスポーツ新聞 `SportsPaper.jsx`） --- */
+/* ⚠ もとは一人用の編成画面を入れていたところ（`OnlineLineup` の PC版。いまは無い） */
+/* ⚠ `.online` の文字の大きさ・行の高さを一人用と同じに戻す（Tailwind の既定と同じ）。
+      15px/1.6 のままだと、一人用の画面の行が少しずつ高くなってカードからはみ出す */
+.online-sp {
+  font-size: 16px;
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans',
+    'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'YuGothic', 'Noto Sans JP',
+    'Meiryo', 'Roboto', 'Helvetica Neue', sans-serif;
+}
+/* 保存の応答待ち（触れない間）は薄くして、押せないことを見せる */
+.online-sp[inert] {
+  opacity: 0.6;
+}
+
+/* --- 選手の詳細（ダイアログ） ------------------------------------------- */
+/* ⚠ 区分のタブが入るので、PCは広げる（430px だと3〜4段に折り返していた）
+   ⚠ **選手の詳細だけに当てる**。試合の小窓（`.online-game-dialog`。観戦リプレイは
+      1740px・試合成績は1240px）と名前を変える小窓（440px）は自分の幅を持つが、
+      クラス1つの指定なので、絞らないとこちら（0,2,0）に負けて 760px に押し込まれる */
+.online-desktop .online-player-dialog:not(.online-game-dialog, .online-rename-dialog) {
+  width: min(760px, calc(100% - 48px));
+}
+.online-desktop .online-player-dialog .online-stat-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.online-desktop .online-player-dialog .online-stat-tools {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+

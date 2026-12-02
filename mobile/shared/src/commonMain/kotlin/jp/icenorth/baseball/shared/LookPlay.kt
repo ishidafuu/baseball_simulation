@@ -6,7 +6,7 @@ import kotlin.math.floor
 import kotlin.math.min
 
 // ============================================================
-// 新しい見た目（試作）段3: 打席速報。試合の `plays`（サーバーの `inningPlaysOf`）を1打席ずつの場面にして、
+// 新しい見た目段3: 打席速報。試合の `plays`（サーバーの `inningPlaysOf`）を1打席ずつの場面にして、
 // 実況の1行を作る。Web 版 `src/online/look/playByPlay.js` の写し。答え合わせは `LookTest`
 // （期待値は mobile/tools/expect-look.mjs が書き出す）。文を変えたら両方を直し、期待値を書き出し直す。
 //

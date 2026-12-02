@@ -215,7 +215,9 @@ function getReleasedCandidatesFromPool(maxPlayers = null, exProFirst = false) {
     //    （`yearProgressionSystem` の「自由契約選手も加齢」）。以前はここでも
     //    「滞在年数＋1」歳を足しており、11/9 に解雇された25歳が翌日のトライアウトで
     //    26歳・能力も1年ぶん落ちた姿で出て、入団すると翌季は27歳になっていた。
-    const yearsInPool = p.attemptsInPool || 0;
+    // ⚠ 年度替わりの自主トレで伸びた人（オンラインだけが付ける `selfTrained`。`server/freeAgents.mjs`）は
+    //    衰える代わりに伸びたので、ここでは下げない。一人用は印が付かないので今までどおり
+    const yearsInPool = p.selfTrained ? 0 : p.attemptsInPool || 0;
     aged.age = p.age || 20;
     // 能力値の微減衰: プールで過ごした年数に応じて累積（1年あたり各-1〜-2）
     const decay = (val, min = 1) => {

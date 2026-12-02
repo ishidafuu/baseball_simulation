@@ -1,0 +1,909 @@
+/* ホームの「リーグの話題」。⚠ 続きの案内は見出しの行に収める（行を増やさない） */
+.online-topics-head:not(:where(.online-sp *)) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.online-topics-head small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-sub, #9fb0c4);
+}
+.online-news-list article {
+  padding: 12px 0;
+  border-bottom: 1px solid #536b85;
+  font-size: 14px;
+}
+.online-news-list article span {
+  display: block;
+  color: #d0d9e5;
+  font-size: 12px;
+}
+.online-history-row {
+  padding-top: 14px;
+}
+.online-empty {
+  padding: 40px 0;
+  color: #d0d9e5;
+}
+.online-overlay {
+  position: fixed;
+  inset: 0;
+  background: #111b2ccc;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.online-overlay .online-card {
+  max-width: 440px;
+  margin: 0;
+}
+.online-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 767px) {
+  .online {
+    font-size: 14px;
+  }
+  .online-header {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .online-brand {
+    font-size: 18px;
+  }
+  .online-brand span {
+    font-size: 10px;
+  }
+  .online-header nav {
+    gap: 10px;
+    font-size: 11px;
+  }
+  .online-header button {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+  .online main:not(:where(.online-sp *)) {
+    padding: 8px 12px 88px;
+  }
+  .online-card {
+    padding: 16px 12px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  /* 土台（`:where(.online) h1`）と同じ 0,0,1 で書く。クラスで書いた見出しの指定に負けるように */
+  :where(.online) h1:not(:where(.online-sp *)) {
+    font-size: 23px;
+  }
+  .online table:not(:where(.online-sp *)) {
+    font-size: 12px;
+  }
+  .online td:not(:where(.online-sp *)),
+  .online th:not(:where(.online-sp *)) {
+    padding: 12px 3px;
+  }
+  .online-rank {
+    margin-right: 6px;
+  }
+  .online-lineup-card .online-muted {
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .online-login {
+    padding: 25px 18px;
+    margin: 25px auto;
+  }
+  .online-login h1 {
+    font-size: 23px;
+  }
+  .online-score {
+    padding: 12px 0;
+  }
+  .online-score div {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .online-score strong {
+    font-size: 23px;
+  }
+  .online-alert {
+    font-size: 12px;
+  }
+  .online-alert button {
+    margin: 6px 0 0;
+  }
+  .online-news-link {
+    display: block;
+    width: 100%;
+    text-align: left;
+  }
+  .online-success {
+    top: 70px;
+    right: 12px;
+    font-size: 12px;
+  }
+  .online-decision .online-actions {
+    position: fixed;
+    bottom: 65px;
+    left: 0;
+    right: 0;
+    z-index: 15;
+    background: var(--surface-1);
+    padding: 10px 12px;
+    margin: 0;
+    border-top: 1px solid #63778f;
+  }
+  .online-decision .online-actions button {
+    flex: 1;
+  }
+  .online:has(.online-lineup-card:not([hidden])) main:not(:where(.online-sp *)),
+  .online:has(.online-decision) main:not(:where(.online-sp *)) {
+    padding-bottom: 150px;
+  }
+  .online-ready {
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .online-ready li {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .online-decision p {
+    font-size: 12px;
+  }
+  .online-news-list article {
+    padding: 8px 0;
+  }
+  .online-pager {
+    margin-top: 12px;
+  }
+}
+/* PCの主ナビは既存管理画面と同じ左列。詳細操作は選んだ画面だけに置く。 */
+.online-desktop .online-header {
+  margin-left: 224px;
+  padding: 16px 22px;
+}
+.online-desktop main:not(:where(.online-sp *)) {
+  max-width: 1240px;
+  margin-left: 224px;
+  margin-right: auto;
+}
+/* ⚠ **キャンプだけ上限を上げる**（いしだ要望: 横幅を拡げて字が切れないように）。
+   19列の表はこの作品でいちばん横に長く、1240pxだと持ち球の列が切れる。
+   広い画面では右が余っていたので、そのぶんを使う。左右の余白も詰める */
+.online-desktop main:has(.online-camp):not(:where(.online-sp *)) {
+  max-width: 1560px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.online-desktop .online-page-nav {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 224px;
+  margin: 0;
+  padding: 20px 12px;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-1);
+  border-right: 1px solid #536b85;
+}
+.online-desktop .online-page-nav button {
+  text-align: left;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  padding-left: 15px;
+}
+.online-desktop .online-page-nav button[aria-current] {
+  border-left-color: var(--accent);
+  background: #103d49;
+}
+.online-nav-context {
+  color: #f1f5f9;
+  margin: 0 0 18px;
+  padding: 0 6px 18px;
+  border-bottom: 1px solid #536b85;
+}
+.online-nav-context strong {
+  display: block;
+  font-size: 14px;
+  color: var(--accent);
+}
+.online-nav-context small {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.online-overlay {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+}
+.online-overlay:not([open]) {
+  display: none;
+}
+.online-overlay::backdrop {
+  background: transparent;
+}
+
+.online-form-fields {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.online-edit-notice {
+  border-left: 3px solid var(--accent);
+  padding: 10px;
+  margin-bottom: 12px;
+  background: var(--accent-soft);
+}
+
+.online .online-player-name {
+  color: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+.online-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.online-card-heading h2 {
+  margin: 0;
+}
+.online-mobile .online-card-heading button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.online-stat-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+  font-weight: normal;
+}
+.online-stat-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #4f9bc5;
+  border-bottom-color: #236794;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.25;
+  color: #153e67;
+  background: linear-gradient(#effbff, #b8e3ff);
+  box-shadow: inset 0 1px 0 #ffffffc0;
+  text-shadow: 0 1px 0 #ffffff80;
+  white-space: nowrap;
+}
+.online-stat-bad {
+  color: #842137;
+  background: linear-gradient(#fff1f1, #ffc0c9);
+  border-color: #cf7c89;
+  border-bottom-color: #9d4357;
+}
+.online-player-dialog {
+  background: var(--surface-2);
+  color: #f1f5f9;
+  border: 1px solid #668196;
+  border-radius: 10px;
+  padding: 16px;
+  width: min(430px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.online-player-dialog::backdrop {
+  background: #0f172ab3;
+}
+.online-player-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.online-player-dialog h2 {
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+.online-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 18px 0 0;
+}
+.online-stat-grid dt {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-stat-grid dd {
+  margin: 3px 0 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.online-compact-roster article {
+  padding: 4px 0;
+  border-bottom: 1px solid #668196;
+}
+.online-compact-roster article > small {
+  margin-left: 10px;
+  color: #cbd5e1;
+}
+
+/* スマホの対人画面は一枚の面。常設する操作は戻る・ホームだけ。 */
+.online-mobile.online-compact-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-2);
+  color: #f1f5f9;
+}
+.online-mobile.online-compact-shell main {
+  height: 100dvh;
+  min-height: 0;
+  max-width: none;
+  padding: 0 0 calc(48px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.online-compact-shell main > * {
+  flex-shrink: 0;
+}
+.online-mobile.online-compact-shell .online-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 8px 12px;
+  margin: 0;
+}
+/* ⚠ 小窓（進行時刻など `.online-overlay`）の中のカードは**地色を戻す**。上の指定は
+   本文のカードを一枚の面に溶かすためのもので、小窓に当たると暗い幕の上に
+   文字とボタンだけが浮いていた */
+.online-mobile.online-compact-shell .online-overlay .online-card {
+  background: var(--surface-2);
+  border: 1px solid #4f6984;
+  border-radius: 10px;
+  padding: 16px 12px;
+}
+.online-mobile-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 8px 12px;
+}
+.online-mobile-overview strong {
+  width: 100%;
+  font-size: 15px;
+}
+.online-mobile-overview small {
+  align-self: center;
+  color: #cbd5e1;
+}
+.online-home-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0 12px 6px;
+}
+.online-home-actions .online-dot {
+  margin-left: 6px;
+}
+.online-compact-shell .online-news-link {
+  border: 0;
+  border-radius: 0;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.online-compact-shell:has(.online-lineup-card:not([hidden])) main,
+.online-compact-shell:has(.online-decision) main {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+}
+.online-compact-shell .online-decision .online-actions {
+  bottom: calc(48px + env(safe-area-inset-bottom));
+  padding-bottom: 10px;
+}
+.online-mobile.online-compact-shell .online-compact-roster {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+}
+/* ⚠ 名簿の下に札（チーム診断・編成会議）を置くときは、名簿に高さを残す。名簿は残りの高さに伸びる作り
+   （`flex: 1`・`min-height: 0`）なので、長い札を置くと名簿が0の高さに潰れ、札が行の上に重なって
+   選手を押せなくなった（#126 の編成会議。`online-ui-check` で選手の行が押せない）。
+   名簿は画面の7割で中を送り、札はページを送って読む */
+.online-mobile.online-compact-shell .online-compact-roster:not(:last-child) {
+  min-height: 70dvh;
+}
+.online-roster-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.online-roster-toolbar small {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+.online-roster-toolbar .online-segments {
+  margin: 0;
+}
+.online-roster-toolbar .online-segments button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 14px;
+}
+.online-roster-toolbar .online-segments button[aria-pressed='true'] {
+  border-bottom: 2px solid var(--accent);
+}
+.online-roster-columns {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #cbd5e1;
+  min-height: 44px;
+  border-bottom: 1px solid #668196;
+}
+.online-roster-rows {
+  flex: 1;
+  min-height: 0;
+}
+.online-compact-roster .online-roster-rows article {
+  height: 44px;
+  padding: 0;
+  border-bottom: 1px solid #536b85;
+}
+.online .online-roster-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  height: 44px;
+  text-decoration: none;
+  gap: 8px;
+}
+.online-roster-person {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+.online-roster-name {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 20px;
+}
+.online-roster-player-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.online-roster-name .online-condition,
+.online-roster-name small {
+  flex-shrink: 0;
+}
+.online-zone-legend {
+  font-size: 12px;
+}
+.online-zone-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: 2px;
+  margin: 10px auto;
+  width: max-content;
+}
+.online-zone-grid span {
+  width: 22px;
+  height: 22px;
+}
+.online-zone-hot {
+  background: #c54750;
+}
+.online-zone-warm {
+  background: #b77544;
+}
+.online-zone-neutral {
+  background: #607284;
+}
+.online-zone-cool {
+  background: #365d98;
+}
+.online-zone-cold {
+  background: #3b79cb;
+}
+.online-zone-strike {
+  outline: 1px solid #e1eaf2;
+  outline-offset: -1px;
+}
+.online-zone-legend {
+  text-align: center;
+}
+.online-team-brief {
+  font-size: 12px;
+  padding: 4px 12px;
+}
+.online-team-brief p {
+  margin: 0 0 3px;
+}
+.online-team-brief .online-player-name {
+  min-height: 32px;
+}
+.online-card-heading select {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.online-ability-grade {
+  font-weight: 750;
+}
+/* 段位Fの3段階（`AbilityGrade` の `lowTone`）。
+   ⚠ Fは0〜39と幅が広く、初期メンバーセットの表示値の44.8%がここに入る。
+      1色だと「3」と「39」が同じに見えるので、明るさで3つに分ける。
+   ⚠ 低いほど沈ませる（良い値が浮き上がるように）。S〜Eの色は変えない */
+/* 一覧が空のときの一文（捕手の区分など、絞り込んで誰も残らないとき） */
+.online-roster-empty {
+  margin: 10px 2px;
+}
+.online-ability-f1 {
+  color: #a9b8cb;
+}
+.online-ability-f2 {
+  color: #8b98a8;
+}
+.online-ability-f3 {
+  color: #6b7684;
+}
+.online-game-dialog {
+  width: min(640px, calc(100% - 24px));
+}
+/* ⚠ 幅0から伸ばす指定だと、試合成績のように横に並ぶものが無いダイアログで
+   伸びる先が無く、▼だけに潰れていた。最低限の幅を持たせる */
+.online-player-dialog .online-stat-tools select {
+  min-width: 7em;
+  width: 0;
+  flex: 1;
+  font-size: 12px;
+}
+.online-record-table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.online-record-table th:first-child {
+  width: 36%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-record-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.online-record-table th,
+.online-record-table td {
+  padding: 6px 2px;
+  height: 44px;
+}
+/* ⚠ PCの試合成績の個人成績は**スコアボードと同じくらいの幅**に収めて、縦も詰める
+   （いしだ 2026-11-19「横に長くなっています。スコアボードと同じくらいの幅に縮めて、
+   縦も詰めて、コンパクトにしてください」）。
+   ⚠ **中身は真ん中に置く**（いしだ 2026-11-20「詰めたことで右枠が余っています。
+   カラムをスコアの横幅に合わせ、真ん中に表示してください」）。幅は小窓の幅
+   （`.online-game-dialog` の `width`）で持ち、スコアボード・点数の行・タブ・表は
+   その中いっぱいに広げる（下の指定）。
+   ⚠ スマホ（`.online-mobile`）は触る大きさ（44px）を保つので、ここはPCだけに当てる */
+.online-desktop .online-game-dialog {
+  --online-record-row: 26px;
+}
+/* ⚠ 小窓そのものを中身の幅まで狭めたので（`.online-game-dialog` の `width`）、
+   中身は**いっぱいに広げる**。真ん中にそろえる指定は残す（狭い画面で最低幅に
+   当たったときに左へ寄らないように） */
+.online-desktop .online-game-dialog .online-scoreboard,
+.online-desktop .online-game-dialog .online-game-summary,
+.online-desktop .online-game-dialog .online-stat-tools,
+.online-desktop .online-game-dialog .online-record-area {
+  max-width: 100%;
+  min-width: min(100%, 560px);
+  margin-inline: auto;
+}
+.online-desktop .online-game-dialog .online-record-table th,
+.online-desktop .online-game-dialog .online-record-table td {
+  padding: 2px 2px;
+  height: var(--online-record-row);
+}
+/* 名前の欄は広すぎると数字が潰れる（幅が3分の2になったぶん詰める） */
+.online-desktop .online-game-dialog .online-record-table th:first-child {
+  width: 24%;
+}
+/* ⚠ **タブを変えても高さを変えない**（いしだ 2026-11-20）。球団×打撃/投球のどれを
+   選んでも足りる行数（`--rows`。`GameHistory.jsx` が数える）で先に場所を取る。
+   ⚠ スマホはページ送りで行数が決まっているので当てない */
+.online-desktop .online-game-dialog .online-record-area {
+  min-height: calc(var(--rows, 9) * var(--online-record-row) + 40px);
+}
+.online-record-table th button {
+  padding: 0;
+  border: 0;
+  font-size: 10px;
+  min-width: 0;
+  width: 100%;
+}
+.online-game-history-list article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 12px;
+  border-bottom: 1px solid #536b85;
+}
+.online-game-history-list article > span {
+  flex: 1;
+  min-width: 0;
+}
+.online-game-history-list article button {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 4px;
+}
+.online-roster-name small {
+  font-size: 11px;
+  margin-left: 8px;
+  color: #cbd5e1;
+}
+.online-roster-values {
+  display: grid;
+  grid-template-columns: repeat(4, 34px);
+  gap: 4px;
+  width: 148px;
+  flex: 0 0 148px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.online-roster-values > span {
+  white-space: nowrap;
+}
+.online-roster-values .online-stat-percent {
+  font-size: 11px;
+}
+.online-roster-values .online-stat-condition {
+  font-size: 11px;
+}
+.online-roster-columns button {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  height: 44px;
+  font-size: 10px;
+  background: transparent;
+  position: relative;
+}
+.online-roster-columns > button {
+  font-size: 11px;
+}
+.online-roster-columns button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.online-sort-direction {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-size: 8px;
+  line-height: 9px;
+}
+.online .online-stat-group {
+  width: 104px;
+  flex: 0 0 104px;
+  min-width: 0;
+  padding: 4px;
+  font-size: 12px;
+}
+.online-stat-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.online-stat-tools .online-segments {
+  margin: 0;
+}
+.online-roster-toolbar > div:first-child {
+  flex: 0 0 60px;
+  min-width: 60px;
+  white-space: nowrap;
+}
+.online-stat-note {
+  display: block;
+  font-size: 10px;
+  line-height: 18px;
+  min-height: 18px;
+  color: #cbd5e1;
+}
+.online-roster-row .online-stat-label {
+  padding: 1px 3px;
+}
+.online-condition {
+  display: inline-block;
+  width: 14px;
+  text-align: center;
+  margin: 0 2px;
+  font-weight: bold;
+}
+.online-condition-4 {
+  color: #ff9caf;
+}
+.online-condition-3 {
+  color: #ffc678;
+}
+.online-condition-2 {
+  color: #f8e57d;
+}
+.online-condition-1 {
+  color: #98d8ff;
+}
+.online-condition-0 {
+  color: #c1b1ff;
+}
+.online-condition-unknown {
+  color: #bdc8d4;
+}
+.online-desktop .online-roster-values {
+  width: 48%;
+  flex-basis: 48%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: 14px;
+}
+.online-desktop .online-roster-columns button {
+  font-size: 12px;
+}
+.online-desktop .online-compact-roster {
+  padding: 12px 0;
+}
+.online-desktop .online-roster-rows {
+  height: auto;
+}
+.online-roster-row .online-stat-labels {
+  display: flex;
+  flex-wrap: nowrap;
+  margin: 0;
+  line-height: 18px;
+}
+.online-compact-roster .online-pager {
+  margin: 0;
+  min-height: 44px;
+  padding: 0;
+}
+.online-mobile .online-player-dialog {
+  width: 100%;
+  max-width: none;
+  margin: auto 0 0;
+  border: 0;
+  border-radius: 0;
+  padding: 12px;
+  max-height: 100dvh;
+}
+.online-mobile .online-stat-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+  margin-top: 12px;
+}
+.online-mobile .online-stat-grid dd {
+  font-size: 18px;
+}
+.online-mobile .online-stat-grid dt {
+  font-size: 11px;
+}
+.online-compact-shell .online-card-heading p {
+  margin: 0;
+  font-size: 12px;
+}
+.online-mobile.online-compact-shell .online-card td,
+.online-mobile.online-compact-shell .online-card th,
+.online-mobile.online-compact-shell .online-player-dialog td,
+.online-mobile.online-compact-shell .online-player-dialog th {
+  padding: 7px 4px;
+}
+
+.online-mobile-controls {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  height: calc(48px + env(safe-area-inset-bottom));
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--surface-1);
+}
+.online-mobile-controls button {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: 24px;
+}
+.online-roster-toolbar h2 {
+  font-size: 14px;
+  line-height: 18px;
+  margin: 0;
+}
+.online-roster-toolbar > div:first-child {
+  line-height: 15px;
+}
+.online-mobile-menu-panel {
+  background: var(--surface-2);
+  color: #f1f5f9;
+  width: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  margin: auto 0 0;
+  padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+}
+.online-mobile-menu-panel::backdrop {
+  background: #0f172ab3;
+}
+.online-mobile-menu-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.online-mobile-menu-panel h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.online-mobile-menu-panel > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.online-mobile-menu-panel a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.online-mobile-menu-panel small {
+  display: block;
+  font-size: 10px;
+  color: #cbd5e1;
+  margin-top: 8px;
+}
+

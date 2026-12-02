@@ -43,8 +43,8 @@ val GAME_TIPS: List<GameTip> = listOf(
         "球速・制球が、疲労60で-5、80で-10、100で-15下がる。さらに試合開始時のスタミナも疲労のぶん減る（最低でも半分は残る）ので、早く降板しやすい。",
     ),
     GameTip(
-        "疲労", "疲労80以上の野手は、その日だけ自動で休む",
-        "守備適性60以上・疲労40未満の控えと入れ替わる。保存したスタメンは書き換わらず、次の試合では元に戻る。スタメンが勝手に変わって見えたら、これが理由。", id = "fielderRest",
+        "疲労", "疲れた野手は、その日だけ自動で休む",
+        "疲労が休ませる目安（標準80。編成の自動采配で20〜100から選べる）以上の野手は、守備適性60以上・疲労40未満（目安がそれより低ければ目安未満）の控えと入れ替わる。保存したスタメンは書き換わらず、次の試合では元に戻る。スタメンが勝手に変わって見えたら、これが理由。", id = "fielderRest",
     ),
     GameTip(
         "疲労", "疲労40以上の先発は登板を飛ばされる",
@@ -179,7 +179,9 @@ fun situationTips(roster: List<Player>, lineup: JsonObject?, tips: List<GameTip>
             val tip = tipById[id] ?: return
             if (who.isNotEmpty()) add(SituationTip(tip, who))
         }
-        add("fielderRest", batters.filter { f(it.first) >= FIELDER_REST_FATIGUE }.map { "${it.first.name}（疲労${f(it.first)}）" })
+        // 休ませる目安は球団の自動采配（`restLine`）で20〜100から選べる（2026-11-30）。画面の赤と同じ線で知らせる
+        val restAt = restFatigueOf(lineup.at("tactics", "restLine").str())
+        add("fielderRest", batters.filter { f(it.first) >= restAt }.map { "${it.first.name}（疲労${f(it.first)}）" })
         add("starterSkip", starters.filter { f(it) >= STARTER_SKIP_FATIGUE }.map { "${it.name}（疲労${f(it)}）" })
         add(
             "offPosition",
@@ -187,10 +189,10 @@ fun situationTips(roster: List<Player>, lineup: JsonObject?, tips: List<GameTip>
                 .map { (p, pos) -> "${p.name}（${positionLabel(pos)}・適性${p.fitness(pos)}）" },
         )
         add("condition", batters.filter { it.first.condition == 0 }.map { "${it.first.name}（絶不調）" })
-        // 自動で休む人（80以上）は上で知らせたので、ここは成長が鈍り始める41〜79だけ
+        // 自動で休む人（目安以上）は上で知らせたので、ここは成長が鈍り始める41から目安の手前まで
         add(
             "growthWear",
-            batters.filter { fatigueTone(f(it.first)) > 0 && f(it.first) < FIELDER_REST_FATIGUE }.map { "${it.first.name}（疲労${f(it.first)}）" },
+            batters.filter { fatigueTone(f(it.first)) > 0 && f(it.first) < restAt }.map { "${it.first.name}（疲労${f(it.first)}）" },
         )
     }
 }

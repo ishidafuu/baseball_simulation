@@ -452,6 +452,12 @@ export const defaultSort = (category) => ({
   direction: 'desc',
 });
 
+/** 成績の列を id で引く（どのまとまりの列でもよい。スタメン設定・投手起用の表が使う） */
+export function statColumnsById(category, ids) {
+  const columns = STAT_GROUPS[category].flatMap((g) => g.columns);
+  return ids.map((id) => columns.find((c) => c.id === id)).filter(Boolean);
+}
+
 export function overviewGroup(category) {
   const ids =
     category === 'batting'

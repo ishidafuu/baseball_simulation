@@ -729,6 +729,14 @@ const MENTAL_BY_AGE = [[20, 2.0], [23, 1.5], [26, 1.0], [29, 0.6], [99, 0.3]];
 const MUSCLE_BY_AGE = [[20, 1.6], [23, 1.1], [26, 0.6], [29, 0.2], [99, 0]];
 const byAge = (table, age) => table.find(([upTo]) => age <= upTo)?.[1] ?? 0;
 /**
+ * 体幹の天井（60までは素通し、そこから4%/pt で **85で0**）。キャンプのウエイト・基礎体力
+ * （`campTraining.js` の `EFFORT_DAMP.muscle`）と年度替わりの自然な伸びで同じ物差しを使う。
+ * ⚠ 片方だけ素通しにすると抜け道になる（自然な伸びだけで20歳の体幹80が29歳で95前後に届いていた。
+ *    監査18・いしだ 2026-11-29「おすすめで」）
+ */
+export const MUSCLE_DAMP = { from: 60, rate: 0.04, floor: 0 };
+const muscleDampFactor = (v) => (v < MUSCLE_DAMP.from ? 1 : Math.max(MUSCLE_DAMP.floor, 1 - (v - MUSCLE_DAMP.from) * MUSCLE_DAMP.rate));
+/**
  * 精神力・体幹を伸ばす（オンラインの年度替わりだけ）。成長係数（＋起用の補正）で 0.6〜1.3倍
  */
 export function applyNaturalMindBody(player) {
@@ -740,7 +748,8 @@ export function applyNaturalMindBody(player) {
     player.personality.mental = Math.min(99, player.personality.mental + Math.max(0, gain));
   }
   if (player.physical && typeof player.physical.muscle === 'number') {
-    const gain = stochasticRound(byAge(MUSCLE_BY_AGE, age) * scale);
+    // ⚠ 乱数を引く回数は前と同じ1回（天井は掛け算で効かせる）
+    const gain = stochasticRound(byAge(MUSCLE_BY_AGE, age) * scale * muscleDampFactor(player.physical.muscle));
     player.physical.muscle = Math.min(99, player.physical.muscle + Math.max(0, gain));
   }
 }
