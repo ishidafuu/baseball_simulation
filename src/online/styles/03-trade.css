@@ -1,0 +1,652 @@
+/* --- トレード（`TradeScreen.jsx`） -------------------------------------
+   守備位置ごとに自球団と相手を1枚の表（`.online-lineup-table`）に並べ、
+   右に交換案（選んだ選手・交換後の人数と構成）を置く。
+   ⚠ 要素名で当てるものには `:not(:where(.online-sp *))` を付ける（決まり）。 */
+/* ⚠ この見出しは**地色の上**（カードの外）にあるので、地色用の濃い文字にする。
+   カード用の明るい文字（#e2e8f0）のままで、明るい地色との差が 1.77:1 しかなかった */
+.online-trade-heading:not(:where(.online-sp *)) {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.online-trade-card + .online-trade-card {
+  margin-top: 12px;
+}
+.online-trade-card .online-lineup-table + .online-lineup-table {
+  margin-top: 10px;
+}
+.online-trade-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+  margin-top: 10px;
+}
+/* ⚠ 狭い画面では交換案を表の上に回す（表が押しつぶされて横に送ることになる） */
+@media (max-width: 1360px) {
+  .online-trade-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* ⚠ `!important` は外さない。後ろの `.online-trade-deal`（同じ強さ）の
+     sticky に負け、表の上に回した交換案が張り付いたままになる */
+  .online-trade-deal {
+    order: -1;
+    position: static !important;
+  }
+}
+.online-trade-board .online-choice {
+  margin-bottom: 8px;
+}
+.online-trade-table {
+  width: 100%;
+}
+.online-desktop .online-trade-table .online-trade-poscell {
+  text-align: left;
+  width: 84px;
+}
+/* ⚠ 次の2つの `!important` は外さない。`.online td`（0,1,1）の中央寄せと
+   `.online-desktop .online-lineup-table td`（0,2,1）の padding に負ける
+   （ほかの `!important` を外したとき、前後の比べでここだけ変わった） */
+/* ⚠ トライアウトの受験者の表（`.online-tryout-pitches`）も同じ見た目にする。
+   幅を決めないと、変化球の列が表の半分を取る（実測） */
+.online-trade-pitches,
+.online-tryout-pitches {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: #cbd5e1;
+  text-align: left !important;
+}
+.online-trade-empty {
+  text-align: left !important;
+  padding-left: 12px !important;
+}
+.online-lineup-row.is-static {
+  cursor: default;
+}
+.online-lineup-row.is-static:hover {
+  background: transparent;
+}
+.online-lineup-row.is-picked.is-give {
+  background: #fb923c1f;
+  box-shadow: inset 3px 0 0 #fb923c;
+}
+.online-lineup-row.is-picked.is-get {
+  background: #4ade801a;
+  box-shadow: inset 3px 0 0 #4ade80;
+}
+.online-desktop .online-lineup-slot button.online-trade-toggle:not(:where(.online-sp *)) {
+  cursor: pointer;
+  color: #64748b;
+  font-weight: 700;
+}
+.online-desktop .online-lineup-row.is-give .online-lineup-slot button.online-trade-toggle:not(:where(.online-sp *)) {
+  color: #fdba74;
+}
+.online-desktop .online-lineup-row.is-get .online-lineup-slot button.online-trade-toggle:not(:where(.online-sp *)) {
+  color: #86efac;
+}
+.online-trade-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.online-trade-chip.is-give {
+  color: #fdba74;
+  background: #fb923c22;
+}
+.online-trade-chip.is-get {
+  color: #86efac;
+  background: #4ade8022;
+}
+/* 値段の段（高・中・低）。CPU球団が付ける値段の目安（`tradeSearch.js` の `valueTiers`） */
+.online-trade-value {
+  font-weight: 700;
+}
+.online-trade-value.is-high {
+  color: #fbbf24;
+}
+.online-trade-value.is-mid {
+  color: #cbd5e1;
+}
+.online-trade-value.is-low {
+  color: #94a3b8;
+}
+/* 補強から探す（PC）。欲しい持ち場のボタンの列・候補の表・余りの表（要望 #11 でボタンの列にした） */
+.online-trade-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.online .online-trade-slots button:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  height: auto;
+  min-height: 48px;
+  padding: 6px 10px;
+  text-align: left;
+  font-weight: 400;
+}
+.online-trade-slots button > b {
+  font-size: 14px;
+}
+.online-trade-slots button.is-weak > b {
+  color: #fca5a5;
+}
+.online-trade-slots small {
+  color: #94a3b8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.online-trade-slots button[aria-pressed='true'] {
+  border-color: #38bdf8;
+  background: #0ea5e91f;
+}
+.online-trade-slots button[aria-pressed='true'] > b {
+  color: #7dd3fc;
+}
+.online-trade-team small {
+  margin-left: 4px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+.online-trade-rank b {
+  font-size: 13px;
+  color: #e2e8f0;
+}
+.online-trade-nobackup {
+  color: #fca5a5;
+}
+.online-trade-filter-label {
+  min-width: 5em;
+  align-self: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+/* 候補の立場（主力・控え・余り）と、CPU球団の出し渋り */
+.online-trade-role {
+  white-space: nowrap;
+  text-align: left !important;
+}
+.online-trade-role b.is-main {
+  color: #fbbf24;
+}
+.online-trade-role b.is-backup {
+  color: #e2e8f0;
+}
+.online-trade-role b.is-spare {
+  color: #86efac;
+}
+.online-trade-role small {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.online-trade-role small.is-easy {
+  color: #86efac;
+}
+.online-trade-role small.is-hold {
+  color: #fca5a5;
+}
+/* 相手が欲しい持ち場の札（候補の表・相手球団を選ぶ所）。★はこちらの余りを出せる持ち場 */
+.online-trade-want-cell {
+  white-space: nowrap;
+  text-align: left !important;
+}
+.online-trade-wants {
+  display: inline-flex;
+  gap: 4px;
+}
+.online-trade-want {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ef444426;
+  color: #fecaca;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.online-trade-want.is-offer {
+  background: #22c55e33;
+  color: #bbf7d0;
+}
+.online-trade-partner-text small.online-trade-partner-wants {
+  gap: 4px;
+}
+.online-trade-partner-wants .online-trade-want {
+  line-height: 16px;
+  font-size: 10px;
+}
+.online-trade-candidates {
+  margin-top: 12px;
+}
+.online-trade-candidates h3:not(:where(.online-sp *)) {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.online-trade-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.online-trade-filters button[aria-pressed='true'] {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+.online-trade-team {
+  text-align: left !important;
+  white-space: nowrap;
+}
+.online-trade-diff.is-up {
+  color: #86efac;
+  font-weight: 700;
+}
+.online-trade-diff.is-down {
+  color: #94a3b8;
+}
+.online-trade-wanted {
+  text-align: left !important;
+}
+.online-trade-wanted button + button {
+  margin-left: 4px;
+}
+/* 相手（CPU）の考えていること（`ThoughtsPanel`）。見込みメーターと同じ枠の作り */
+.online-trade-thoughts {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff1a;
+  font-size: 12px;
+}
+.online-trade-thoughts h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.online-trade-thoughts p:not(:where(.online-sp *)) {
+  margin: 0 0 6px;
+}
+/* 「弱い持ち場 / 出しやすい / 出し渋る」の3行。見出しの幅をそろえる */
+.online-trade-thoughts-list {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 2px 8px;
+  margin: 0 0 6px;
+}
+.online-trade-thoughts-list dt {
+  color: #cbd5e1;
+}
+.online-trade-thoughts-list dd {
+  margin: 0;
+}
+.online-trade-odds {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff1a;
+  font-size: 12px;
+}
+.online-trade-odds p:not(:where(.online-sp *)) {
+  margin: 0 0 4px;
+}
+.online-trade-odds-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.online-trade-odds-head b.is-short {
+  color: #f87171;
+}
+.online-trade-odds-head b.is-lopsided,
+.online-trade-odds-note.is-lopsided {
+  color: #f87171;
+}
+.online-trade-odds-head b.is-depends {
+  color: #fbbf24;
+}
+.online-trade-odds-head b.is-likely {
+  color: #4ade80;
+}
+.online-trade-odds-bar {
+  position: relative;
+  height: 8px;
+  margin: 4px 0 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #1e293b;
+}
+.online-trade-odds-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+.online-trade-odds-bar .is-short {
+  background: #f8717166;
+}
+.online-trade-odds-bar .is-depends {
+  background: #fbbf2466;
+}
+.online-trade-odds-bar .is-likely {
+  background: #4ade8066;
+}
+.online-trade-odds-bar i {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  margin-left: -1px;
+  background: #f8fafc;
+}
+.online-trade-odds-note {
+  color: #94a3b8;
+}
+.online-trade-odds-help summary {
+  cursor: pointer;
+  color: #7dd3fc;
+}
+/* 交換案（右の欄）。⚠ 下へ送っても見えるように貼り付ける */
+.online-trade-deal {
+  position: sticky;
+  top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #0f172a66;
+  border: 1px solid #ffffff1a;
+}
+.online-trade-deal h3:not(:where(.online-sp *)) {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.online-trade-deal-side + .online-trade-deal-side {
+  margin-top: 10px;
+}
+.online-trade-deal-side h4:not(:where(.online-sp *)) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.online-trade-deal-side.is-give h4:not(:where(.online-sp *)) {
+  color: #fdba74;
+}
+.online-trade-deal-side.is-get h4:not(:where(.online-sp *)) {
+  color: #86efac;
+}
+.online-trade-deal-side h4 small:not(:where(.online-sp *)) {
+  font-weight: 400;
+  color: #94a3b8;
+}
+.online-trade-deal-side ul:not(:where(.online-sp *)) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.online-trade-deal-side li:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 5px 0;
+  border-top: 1px solid #ffffff12;
+  font-size: 12px;
+}
+.online-trade-deal-name small:not(:where(.online-sp *)) {
+  margin-left: 6px;
+  color: #94a3b8;
+}
+.online-trade-deal-values {
+  grid-column: 1;
+  display: flex;
+  gap: 8px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.online-trade-deal-values span span:not(:where(.online-sp *)) {
+  margin-left: 2px;
+}
+.online-desktop .online-trade-remove:not(:where(.online-sp *)) {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-height: 0;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.online-trade-deal-side p:not(:where(.online-sp *)) {
+  margin: 0;
+  font-size: 12px;
+}
+.online-trade-deal .online-actions {
+  margin-top: 12px;
+}
+/* 交換のあとの両球団（人数・構成） */
+.online-trade-impact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.online-trade-card .online-trade-impact {
+  max-width: 560px;
+}
+.online-trade-impact-team {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff0a;
+  font-size: 12px;
+}
+.online-trade-impact-team.is-bad {
+  box-shadow: inset 0 0 0 1px #f87171aa;
+}
+.online-trade-impact-team h4:not(:where(.online-sp *)) {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.online-trade-impact-team h4 small:not(:where(.online-sp *)) {
+  margin-left: 6px;
+  font-weight: 400;
+  color: #94a3b8;
+}
+.online-trade-impact-size:not(:where(.online-sp *)) {
+  margin: 0 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.online-trade-impact-size small:not(:where(.online-sp *)) {
+  color: #94a3b8;
+}
+.online-trade-impact-team ul:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+}
+.online-trade-impact-team li.is-up:not(:where(.online-sp *)) b {
+  color: #86efac;
+}
+.online-trade-impact-team li.is-down:not(:where(.online-sp *)) b {
+  color: #fdba74;
+}
+/* 相手の球団を選ぶ（`PartnerPicker`）: 部ごとの見出しと、マーク＋球団名のそろったカードの格子。
+   ⚠ カードの幅をそろえる（以前は文字のボタンが折り返して不揃いだった。いしだ 2026-11-24） */
+.online-trade-partners {
+  display: block;
+  margin-bottom: 4px;
+}
+.online-trade-partner-league + .online-trade-partner-league {
+  margin-top: 10px;
+}
+.online-trade-partner-league h3:not(:where(.online-sp *)) {
+  margin: 6px 0 6px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+/* 1部・2部とも6球団なので、広い画面は6列（部ごとに1段）、狭い画面は3列（2段）で段をそろえる */
+.online-trade-partner-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 1360px) {
+  .online-trade-partner-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.online .online-trade-partner:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 58px;
+  height: auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #ffffff1f;
+  background: #ffffff0a;
+  color: inherit;
+  text-align: left;
+  font-weight: 400;
+}
+.online button.online-trade-partner:not(:where(.online-sp *)):hover:not(:disabled) {
+  background: #ffffff16;
+}
+.online button.online-trade-partner[aria-pressed='true']:not(:where(.online-sp *)) {
+  border-color: #60a5fa;
+  background: #1d4ed833;
+  box-shadow: inset 0 0 0 1px #60a5fa;
+}
+.online .online-trade-partner.is-own:not(:where(.online-sp *)) {
+  opacity: 0.6;
+  border-style: dashed;
+}
+/* マークは入／切どちらも同じ場所・同じ大きさ（隣の字との間は格子で取る） */
+.online .online-trade-partner .online-trade-partner-mark {
+  margin: 0;
+}
+.online-trade-partner-text {
+  display: grid;
+  min-width: 0;
+}
+.online-trade-partner-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.online-trade-partner-text small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #94a3b8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.online-trade-partner-kind {
+  flex: none;
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.online-trade-partner-kind.is-cpu {
+  background: #94a3b833;
+  color: #cbd5e1;
+}
+.online-trade-partner-kind.is-human {
+  background: #f59e0b33;
+  color: #fcd34d;
+}
+.online-trade-partner-kind.is-own {
+  background: #ffffff14;
+  color: #94a3b8;
+}
+/* 相手へのメリット（`MeritPanel`） */
+.online-trade-merit {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #22c55e12;
+  border: 1px solid #22c55e33;
+  font-size: 12px;
+}
+/* 届いた提案の中（横に広い）は、交換のあとの名簿の幅にそろえる */
+.online-desktop .online-trade-card .online-trade-merit {
+  max-width: 560px;
+}
+.online-trade-merit h4:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #86efac;
+}
+.online-trade-merit h4 small:not(:where(.online-sp *)) {
+  font-weight: 400;
+  color: #94a3b8;
+}
+.online-trade-merit ul:not(:where(.online-sp *)) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.online-trade-merit li:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 3px;
+  padding: 5px 0;
+  border-top: 1px solid #ffffff12;
+}
+.online-trade-merit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.online-trade-merit-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.online-trade-merit-tag.is-good {
+  background: #22c55e2b;
+  color: #bbf7d0;
+}
+.online-trade-merit-tag.is-plain {
+  background: #94a3b82b;
+  color: #e2e8f0;
+}
+.online-trade-merit-tag.is-bad {
+  background: #f9731633;
+  color: #fed7aa;
+}
+.online-trade-merit-total {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #ffffff1f;
+}
+.online-trade-merit-total p:not(:where(.online-sp *)) {
+  margin: 4px 0 0;
+}
+.online-trade-problem:not(:where(.online-sp *)) {
+  margin: 6px 0 0;
+  color: #fca5a5;
+  font-weight: 600;
+}
+

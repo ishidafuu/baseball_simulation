@@ -21,6 +21,7 @@ import { battingStanceOf } from '../../src/game/batterZone.js';
 import { LEAGUE_SETTINGS } from '../../src/teams-data.js';
 import { ensureCompleteLineup } from '../../src/game/lineup.js';
 import { autoSimulateGame, generateAILineup, setRecommendedLineup } from '../../src/game/autoSimulation.js';
+import { generatePitchingRotation } from '../../src/game/lineupGenerator.js';
 import { generateFullSeasonSchedule, getValidTwoLeagueGameCounts, getValidSingleLeagueGameCounts, fitsInRegularSeason, fitGamesPerSeason, twoLeagueSizes } from '../../src/season/scheduleGenerator.js';
 import { applyNextSeasonRegulations, repairLeagueConfig, validateLeagueTeamNames } from '../../src/season/nextSeasonRegulations.js';
 import { twoLeagueGameCountLabel, twoLeagueSplitLabel } from '../../src/season/regulationSettings.js';
@@ -1026,4 +1027,41 @@ for (const [count, games] of [[4, 144], [4, 150], [6, 145], [5, 148], [7, 150]])
   }
 }
 
-console.log('■ 一人用の進行の再発防止: OK（一人用のキャンプでサブポジ練習が自分の守備位置を動かさない・選んだフォームに変わったあと次のクールでまた変わらない・集中練習の代償は伸びた分の割合（伸びないクールは減点も出ない）・走力集中にも天井・上限越えの球速は練習で落ちない / 采配した試合でも経験値を積む・DH は守備位置に数えない / オフの CHAMPION はプレーオフの優勝球団 / 翌年の球団名の変更は改名で名簿を引き継ぐ・使えない名前は確定しない / 翌年の球団数の変更で leagueConfig も揃う・ロードで直す / 控えに回った元の DH に印が残らず DH が2人にならない / DH制の采配試合で相手の先発が予告どおり / 1球団の設定で日程づくりが終わらない / 翌年のレギュレーションの確定で次の画面へ / 監督移籍で自チームが先頭 / 派遣中はキャンプ練習なし / 日程は4月〜10月9日で全試合を置く / 同じ日に同じ球団は1試合・入りきる試合数だけ選べる / DH制の先発と打順が食い違わない / 戦力外の選手を二重に加齢しない / マジックは点灯してから出す / 名簿を離れた選手もその年の成績に残る / FA枠は解雇された選手から引く / 大学の部の入れ替えのあとも先頭は自チーム）');
+// --- 監査 2026-11-30: 先発ローテにベンチ外（大学の練習生）の投手を入れない -----------------
+//     大学モードを始めてベンチ登録を自動で選んだ直後から、編成に「ベンチ外の投手が先発ローテに残っています」が出ていた
+{
+  const pitcher = (id, stamina, active) => ({
+    id, name: `投${id}`, position: 'pitcher', isActive: active,
+    pitching: { stamina, control: 60, velocity: 140, arsenal: [{ type: 'straight', level: 50 }] },
+  });
+  // いちばんスタミナのある2人がベンチ外
+  const team = { players: [pitcher(1, 99, false), pitcher(2, 98, false), ...[3, 4, 5, 6, 7, 8, 9, 10].map((id) => pitcher(id, 60 + id, true))] };
+  generatePitchingRotation('監査の球団', team);
+  const outside = team.pitchingRotation.starters.filter((id) => id === 1 || id === 2);
+  assert.deepEqual(outside, [], 'ベンチ外の投手を先発ローテに入れた');
+  assert.ok(!Object.keys(team.pitchingRotation.pitcherRoles).some((id) => id === '1' || id === '2'), 'ベンチ外の投手に救援の役割を付けた');
+  // 登録が1人も居ない（全員 isActive=false）なら従来どおり全員から組む（ローテを空にしない）
+  const none = { players: [1, 2, 3, 4, 5, 6].map((id) => pitcher(id, 70 + id, false)) };
+  generatePitchingRotation('監査の球団2', none);
+  assert.ok(none.pitchingRotation.starters.length > 0, '登録の無い球団でローテが空になった');
+}
+
+// --- 監査 2026-11-30: 防御率・WHIP は `src/utils/pitchingRates.js` の1か所で計算する --------------
+//     画面ごとに式を書いていて、浮動小数の丸めで同じ投手の防御率が 0.01 ずれた（3回目）
+{
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const files = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) { if (name !== 'online') walk(path); }
+      else if (/\.(js|jsx)$/.test(name) && !path.endsWith('pitchingRates.js')) files.push(path);
+    }
+  };
+  walk(new URL('../../src', import.meta.url).pathname);
+  const written = files.filter((f) => /earnedRuns[^;\n]{0,60}\*\s*(27|9)\b/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(written, [], `防御率の式を画面に直に書いている（pitchingRates.js の eraOf・eraValue・formatEra を使う）: ${written.join(', ')}`);
+}
+
+console.log('■ 一人用の進行の再発防止: OK（一人用のキャンプでサブポジ練習が自分の守備位置を動かさない・選んだフォームに変わったあと次のクールでまた変わらない・集中練習の代償は伸びた分の割合（伸びないクールは減点も出ない）・走力集中にも天井・上限越えの球速は練習で落ちない / 采配した試合でも経験値を積む・DH は守備位置に数えない / オフの CHAMPION はプレーオフの優勝球団 / 翌年の球団名の変更は改名で名簿を引き継ぐ・使えない名前は確定しない / 翌年の球団数の変更で leagueConfig も揃う・ロードで直す / 控えに回った元の DH に印が残らず DH が2人にならない / DH制の采配試合で相手の先発が予告どおり / 1球団の設定で日程づくりが終わらない / 翌年のレギュレーションの確定で次の画面へ / 監督移籍で自チームが先頭 / 派遣中はキャンプ練習なし / 日程は4月〜10月9日で全試合を置く / 同じ日に同じ球団は1試合・入りきる試合数だけ選べる / DH制の先発と打順が食い違わない / 戦力外の選手を二重に加齢しない / マジックは点灯してから出す / 名簿を離れた選手もその年の成績に残る / FA枠は解雇された選手から引く / 大学の部の入れ替えのあとも先頭は自チーム / 先発ローテにベンチ外の投手を入れない / 防御率の式は1か所）');

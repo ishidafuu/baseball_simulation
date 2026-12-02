@@ -16,6 +16,7 @@
     "check:bracket": "node tools/sim-harness/bracket-check.mjs",
     "check:progression": "node tools/sim-harness/progression-check.mjs",
     "check:full": "node tools/sim-harness/run-checks.mjs full",
+    "check:replay": "node tools/sim-harness/replay-hash-check.mjs",
     "check:scope": "node tools/sim-harness/scope-check.mjs",
     "check:contract": "node tools/sim-harness/contract-scope-check.mjs",
     "check:pool": "node tools/sim-harness/pool-leak-check.mjs",

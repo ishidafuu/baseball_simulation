@@ -60,12 +60,9 @@ object Commands {
     fun pack(packId: String): JsonObject = buildJsonObject { put("packId", packId) }
 
     /**
-     * 球団名・呼び名・ひとこと。⚠ ひとこと（comment）は null なら送らない（いまのひとことのまま）。
-     * 空の文字列を送ると消える
-     */
-    /**
      * 球団名を地域名とチーム名に分けて送る（Web の「名前を変える」・はじめの名前の欄と同じ形。先方要望 #13）。
-     * 地方（region）は送らない（サーバーは送られなければ今のまま残す）
+     * 地方（region）は送らない（サーバーは送られなければ今のまま残す）。
+     * ⚠ ひとこと（comment）は null なら送らない（いまのひとことのまま）。空の文字列を送ると消える
      */
     fun profileSplit(cityName: String, nickname: String, playerName: String, comment: String? = null): JsonObject = buildJsonObject {
         put("cityName", cityName.trim())
@@ -74,6 +71,10 @@ object Commands {
         if (comment != null) put("comment", comment.trim())
     }
 
+    /**
+     * 球団名をまるごと1つで送る古い形（要望 #13 より前）。⚠ 画面はもう使わない（`profileSplit`）。
+     * サーバーは今も受けるので、その確かめ（LocalFlowTest）のために残す
+     */
     fun profile(teamName: String, playerName: String, comment: String? = null): JsonObject = buildJsonObject {
         put("teamName", teamName.trim())
         put("playerName", playerName.trim())

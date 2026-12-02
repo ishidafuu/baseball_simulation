@@ -30,6 +30,7 @@ import { updateAllTeamReputations, updateAllRanks, updateAllTournamentBudgetBonu
 import { extractTournamentSeeds } from '../corporate/toshitaikou.js';
 import { advanceStaffYear } from '../corporate/staffData.js';
 import { generateRandomPlayerName } from '../data/playerNames.js';
+import { eraOf, formatRate } from '../utils/pitchingRates.js';
 export { TRAINING_MENUS, SUB_TRAINING_MENUS, executeTeamCampTraining, executeSubTraining, executeCampTraining, ALL_PITCH_TYPES, getPitchTypeName, FORM_PITCH_AFFINITY, calcSecondAffinity, calculateSeasonExperience, updateAllPlayersExperience, applyMotivationEffect, applyBatteryMentalEffect } from './campTraining.js';
 export { DISPATCH_DESTINATIONS, DISPATCH_LIMITS, calcPlayerOverall, checkDispatchEligibility, executeDispatchTraining, resolveDispatchTraining, getUniversityDispatchOptions, getAvailableDispatchKeys } from './dispatchSystem.js';
 
@@ -152,7 +153,7 @@ export function processSeasonEnd(seasonData, allTeams) {
   };
   const toAward = (player, statObj) => player ? { id: player.id, name: player.name, team: player.teamName, ...statObj } : null;
   const getBattingAvg = (p) => p.seasonStats.batting.atBats > 0 ? p.seasonStats.batting.hits / p.seasonStats.batting.atBats : 0;
-  const getEra = (p) => p.seasonStats.pitching.inningsPitched > 0 ? (p.seasonStats.pitching.earnedRuns * 27) / p.seasonStats.pitching.inningsPitched : 99.99;
+  const getEra = (p) => eraOf(p.seasonStats.pitching) ?? 99.99;
 
   if (qualifiedBatters.length > 0) {
     const ba = findLeader(qualifiedBatters, getBattingAvg);
@@ -223,7 +224,7 @@ export function snapshotRankings(allTeams, eligibleTeamNames) {
     rbis: buildRanking(p => p.seasonStats?.batting?.rbis > 0, p => p.seasonStats.batting.rbis),
     stolenBases: buildRanking(p => p.seasonStats?.batting?.stolenBases > 0, p => p.seasonStats.batting.stolenBases),
     ops: buildRanking(hasBatAB, getOPS, v => v.toFixed(3)),
-    era: buildRanking(hasIP, p => (p.seasonStats.pitching.earnedRuns * 27) / p.seasonStats.pitching.inningsPitched, v => v.toFixed(2), true),
+    era: buildRanking(hasIP, p => eraOf(p.seasonStats.pitching), v => formatRate(v), true),
     whip: buildRanking(hasIP, getWHIP, v => v.toFixed(2), true),
     wins: buildRanking(p => p.seasonStats?.pitching?.wins > 0, p => p.seasonStats.pitching.wins),
     holds: buildRanking(p => p.seasonStats?.pitching?.holds > 0, p => p.seasonStats.pitching.holds),
@@ -499,7 +500,7 @@ export function computeSeasonAwardBonuses(allTeams, { totalGames } = {}) {
   });
 
   const getBattingAvg = p => p.seasonStats.batting.atBats > 0 ? p.seasonStats.batting.hits / p.seasonStats.batting.atBats : 0;
-  const getEra = p => p.seasonStats.pitching.inningsPitched > 0 ? (p.seasonStats.pitching.earnedRuns * 27) / p.seasonStats.pitching.inningsPitched : 99.99;
+  const getEra = p => eraOf(p.seasonStats.pitching) ?? 99.99;
 
   const awardRanking = (players, getValue, title, ascending = false) => {
     if (players.length === 0) return;
@@ -851,7 +852,7 @@ export function recordAwardsToPlayers(allTeams, awards, totalGames = 0, eligible
     runnerUpIds.add(sorted[1].id);
   };
   const getBattingAvg = p => p.seasonStats?.batting?.atBats > 0 ? p.seasonStats.batting.hits / p.seasonStats.batting.atBats : 0;
-  const getEra = p => p.seasonStats?.pitching?.inningsPitched > 0 ? (p.seasonStats.pitching.earnedRuns * 27) / p.seasonStats.pitching.inningsPitched : 99.99;
+  const getEra = p => eraOf(p.seasonStats?.pitching) ?? 99.99;
   const batFilter = p => plateAppearances(p.seasonStats?.batting) >= qualifiedPA(totalGames);
   const pitFilter = p => (p.seasonStats?.pitching?.inningsPitched || 0) >= qualifiedOuts(totalGames);
   collectRunnerUp(getBattingAvg, batFilter);

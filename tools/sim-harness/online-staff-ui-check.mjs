@@ -213,6 +213,11 @@ try {
   assert.ok(await p.getByRole('heading', { name: '各球団の指導者' }).isVisible(), '各球団の指導者の表が無い');
   assert.ok(await p.getByRole('heading', { name: '試合中の采配（実際の動き）' }).isVisible(), '采配の内訳が無い');
   await p.screenshot({ path: '/tmp/baseball-online-staff-pc.png', fullPage: true });
+  {
+    const height = await p.evaluate(() => document.documentElement.scrollHeight);
+    // 1440×1000 で画面4枚ぶんまで（以前は市場のカードで6.5枚ぶん）
+    assert.ok(height <= 4000, `指導者のページが長すぎる（${height}px）`);
+  }
 
   // 任せ方: 投手起用を「任せる」、キャンプを「自分で」に。⚠ 押しただけでは送らず、
   //   「任せ方を保存」で1回だけ送る（いしだ指摘 2026-11-10: 1つ押すたびに保存が走るのは微妙）
@@ -273,7 +278,15 @@ try {
     '空いた席の分野を任せられる',
   );
   // 市場から野手コーチに呼ぶ
-  const market = p.locator('section', { has: p.getByRole('heading', { name: '市場（呼べる指導者）' }) });
+  const market = p.locator('section.online-card', { has: p.getByRole('heading', { name: '市場（呼べる指導者）' }) });
+  // PC の市場は1人1行の表。行を押すとカード（呼ぶボタンつき）が開く
+  //   （毎晩チェック 2026-11-30: 8人ぶんのカードでページが画面6.5枚ぶんになっていた）
+  assert.equal(await market.locator('.online-staff-card').count(), 0, 'PC の市場が初めからカードで並ぶ');
+  const marketRows = market.locator('tr.online-staff-market-row');
+  assert.ok((await marketRows.count()) >= 1, '市場の表に行が無い');
+  await marketRows.first().click();
+  await market.locator('.online-staff-card').first().waitFor();
+  assert.equal(await market.locator('.online-staff-card').count(), 1, '押した1人だけが開かない');
   await market.getByRole('button', { name: '野手コーチに呼ぶ', exact: true }).first().click();
   const hireAsk = market.getByRole('group', { name: '指導者の操作の確認' });
   await hireAsk.waitFor();

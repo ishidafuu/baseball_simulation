@@ -6,7 +6,7 @@ import {
   LINEUP_ORDER_DRAFT,
 } from './Drafts.jsx';
 import { ConditionMark, PlayerStatsButton } from './PlayerPerformance.jsx';
-import { overviewGroup, formatStat } from './statsView.js';
+import { statColumnsById, formatStat } from './statsView.js';
 import { AbilityValue } from '../components/AbilityValue.jsx';
 import { getFatigueTone } from '../utils/constants.js';
 import {
@@ -66,20 +66,18 @@ import { PlayerFace } from './look/Art.jsx';
 //    スマホを横にしてPCの画面に切り替わるときは `lineup.full` でPCのスタメン設定へ渡す。
 // ============================================================
 
-const STAT_IDS = ['avg', 'ops', 'homeruns', 'stolenBases', 'pa'];
-const STAT_COLUMNS = (() => {
-  const columns = overviewGroup('batting').columns;
-  return STAT_IDS.map((id) => columns.find((c) => c.id === id)).filter(
-    Boolean,
-  );
-})();
-// アプリの編成の行と同じ短い名前
+// 並びは PC のスタメン設定と同じ（先方 Issue #19）。320px に収まるよう名前は1字
+const STAT_IDS = ['games', 'pa', 'hits', 'avg', 'homeruns', 'rbis', 'obp', 'ops'];
+const STAT_COLUMNS = statColumnsById('batting', STAT_IDS);
 const STAT_LABEL = {
-  avg: '打率',
-  ops: 'OPS',
-  homeruns: '本',
-  stolenBases: '盗',
+  games: '試',
   pa: '席',
+  hits: '安',
+  avg: '率',
+  homeruns: '本',
+  rbis: '点',
+  obp: '出',
+  ops: 'OPS',
 };
 const MODES = [
   ['ability', '能力'],

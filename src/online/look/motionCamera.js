@@ -1,5 +1,5 @@
 // ============================================================
-// 新しい見た目（試作）「動きで見る」: 画面への写し方とカメラ。
+// 新しい見た目「動きで見る」: 画面への写し方とカメラ。
 //
 // 球場は本塁の後ろの斜め上から見る（`project`）。絵は横640×縦480の「世界の絵」で、
 // 画面（横640×縦360）はその一部を拡大して映す窓。カメラは窓の中心と倍率だけを動かす
@@ -210,4 +210,58 @@ export function ballInView(cam, ball) {
   const vx = (bx - cam.x) * cam.zoom + VIEW_W / 2;
   const vy = (by - cam.y) * cam.zoom + VIEW_H / 2;
   return vx >= 0 && vx <= VIEW_W && vy >= 0 && vy <= VIEW_H;
+}
+
+// ------------------------------------------------------------
+// リプレイ（スロー。要望 #17 の6）
+// ------------------------------------------------------------
+/** リプレイで流す区間 `[from, to]`（打つ少し前から、捕った・入った少し後まで） */
+export function replayWindow(motion) {
+  const from = Math.max(0, CONTACT - 0.7);
+  const homer = motion.events.find((e) => e.kind === 'homer');
+  const end = homer ? homer.t + 1.2 : motion.main ? motion.main.t + 1 : motion.settle + 0.4;
+  return [from, Math.max(from + 1.2, Math.min(motion.duration, end))];
+}
+
+/**
+ * リプレイのカメラ（`cameraTrack` と同じ形）。ふだんのカメラは関わる人を全部収めるが、
+ * リプレイは**球と、捕る野手だけに寄る**（打つ前は打者のアップ）。窓の寄り方を変えて別の角度に見せる。
+ * ⚠ 球は窓から出さない（`keepBall`。`online-motion-check` が確かめる）
+ */
+export function replayTrack(motion) {
+  const [from, to] = replayWindow(motion);
+  const out = [];
+  const homer = motion.events.find((e) => e.kind === 'homer');
+  const subject = (t) => {
+    const pts = [];
+    const person = (x, y) => pts.push([x, y, 0], [x, y, figureM(y)]);
+    if (t < CONTACT) {
+      // 打者のアップ（打席と捕手のあたり）
+      person(-1.2, 0);
+      person(1.2, -1.2);
+      return { pts, ball: null };
+    }
+    const ball = sample(motion.ball, t);
+    if (homer && t >= homer.t) {
+      pts.push([homer.x, homer.y, 6], [homer.x, homer.y, 24]);
+      return { pts, ball: null };
+    }
+    pts.push([ball[0], ball[1], ball[2]], [ball[0], ball[1], 0]);
+    const main = motion.main;
+    if (main && t < main.t + 0.6) person(...sample(motion.fielders[main.fielder], t));
+    return { pts, ball };
+  };
+  let cam = null;
+  for (let t = from; t <= to + STEP; t += STEP) {
+    const { pts, ball } = subject(t);
+    const f = frameOf(pts);
+    const want = inWorld({ ...f, zoom: f.zoom * 1.3 });
+    if (!cam) cam = want;
+    const k = 1 - Math.exp(-STEP * 7);
+    cam = { x: cam.x + (want.x - cam.x) * k, y: cam.y + (want.y - cam.y) * k, zoom: cam.zoom + (want.zoom - cam.zoom) * k };
+    if (ball) cam = keepBall(cam, ball, 40);
+    cam = inWorld(cam);
+    out.push([t, cam.x, cam.y, cam.zoom]);
+  }
+  return out;
 }

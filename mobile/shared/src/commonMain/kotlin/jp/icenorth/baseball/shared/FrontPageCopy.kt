@@ -86,6 +86,12 @@ internal class GameFacts(
                 h.at("name").str()?.let { WinningHit(h.at("team").str().orEmpty(), it, h.at("inning").int() ?: 0, h.at("homerun").bool() == true, h.at("hit").bool() == true, h.at("rbis").int() ?: 1) }
             }
             fun List<JsonObject>.sum(group: String, key: String) = sumOf { it.at(group, key).num()?.toInt() ?: 0 }
+            val (oi, ti) = innings(game!!, ourHome)
+            val hitKind = hit?.let { h ->
+                val us = h.team == team
+                goAheadKind(leadFromScoring(game.at("scoring").list().mapNotNull { it.obj() }, h, game.at("home").str()), h.inning, if (us) oi else ti, if (us) ti else oi, if (us) ourHome else !ourHome)
+            }
+            val kindHit = hit?.copy(kind = hitKind)
             return GameFacts(
                 ourHits = ours.sum("batting", "hits"),
                 theirHits = theirs?.sum("batting", "hits"),
@@ -111,12 +117,12 @@ internal class GameFacts(
                         p.at("id").long(),
                     )
                 },
-                ourInnings = innings(game!!, ourHome).first,
-                theirInnings = innings(game!!, ourHome).second,
+                ourInnings = oi,
+                theirInnings = ti,
                 ourHome = ourHome,
                 walkOff = game.at("walkOff").bool() == true,
-                winningHit = hit?.takeIf { it.team == team },
-                theirWinningHit = hit?.takeIf { it.team != team },
+                winningHit = kindHit?.takeIf { it.team == team },
+                theirWinningHit = kindHit?.takeIf { it.team != team },
             )
         }
     }
@@ -131,10 +137,50 @@ private fun innings(game: JsonObject, ourHome: Boolean): Pair<List<Int>?, List<I
     return if (ourHome) home to away else away to home
 }
 
-/** 決勝打。[hit] は安打か（犠飛・押し出しは false）。[homerun] なら安打でもある */
-internal data class WinningHit(val team: String, val name: String, val inning: Int, val homerun: Boolean, val hit: Boolean, val rbis: Int) {
-    /** 「本塁打」「適時打」「犠飛など」を文で言い分ける */
-    val what: String get() = when { homerun -> "本塁打"; hit -> "適時打"; else -> "勝ち越しの打点" }
+/**
+ * 得点経過（`scoring` の行。away/home はその行の後の点）から、決勝打の前の点の形を読む（PC の copy.js の leadFromScoring と同じ）。
+ * 決勝打の打席は「その打者・その回・打った側の点が入った行」のうち、打つ前に勝っていなかった最後の行。無ければ null。
+ */
+internal fun leadFromScoring(scoring: List<JsonObject>, hit: WinningHit, homeName: String?): String? {
+    val hitterSide = if (hit.team == homeName) "home" else "away"
+    val otherSide = if (hitterSide == "home") "away" else "home"
+    var found: String? = null
+    for (r in scoring) {
+        if (r.at("team").str() != hit.team || r.at("inning").int() != hit.inning || r.at("name").str() != hit.name) continue
+        val after = r.at(hitterSide).int() ?: 0
+        val mine = after - (r.at("runs").int() ?: 0)
+        val theirs = r.at(otherSide).int() ?: 0
+        if (mine > theirs || after <= theirs) continue
+        found = if (mine < theirs) "reverse" else if (mine == 0) "first" else "tie"
+    }
+    return found
+}
+
+/**
+ * 決勝打の前の点の形: "first"（0-0 から先制）・"tie"（同点から勝ち越し）・"reverse"（負けていたのを逆転）。
+ * [lead]（得点経過から読んだもの）があればそれ、無ければ回ごとの得点から（半回の始まりが 0-0 なら先制、同点なら勝ち越し。
+ * 負けていたときは半回の中で先に追いついたかが分からないので null）。PC の copy.js の goAheadKind と同じ
+ */
+internal fun goAheadKind(lead: String?, inning: Int, hitterRuns: List<Int>?, otherRuns: List<Int>?, hitterHome: Boolean): String? {
+    if (lead == "first" || lead == "tie" || lead == "reverse") return lead
+    if (hitterRuns == null || otherRuns == null || inning < 1) return null
+    val mine = hitterRuns.take(inning - 1).sum()
+    val theirs = otherRuns.take(if (hitterHome) inning else inning - 1).sum()
+    return when {
+        mine == 0 && theirs == 0 -> "first"
+        mine == theirs -> "tie"
+        else -> null
+    }
+}
+
+/** 決勝打。[hit] は安打か（犠飛・押し出しは false）。[homerun] なら安打でもある。[kind] は [goAheadKind] の答え */
+internal data class WinningHit(val team: String, val name: String, val inning: Int, val homerun: Boolean, val hit: Boolean, val rbis: Int, val kind: String? = null) {
+    private val verb: String? get() = when (kind) { "first" -> "先制"; "tie" -> "勝ち越し"; "reverse" -> "逆転"; else -> null }
+    /** 「本塁打」「適時打」「〜の打点」を文で言い分ける */
+    val what: String get() = when { homerun -> "本塁打"; hit -> "適時打"; else -> verb?.let { "${it}の打点" } ?: "打点" }
+    /** 「先制した」「勝ち越した」「逆転した」（分からなければ「決勝点を挙げた」） */
+    val did: String get() = when (kind) { "first" -> "先制した"; "tie" -> "勝ち越した"; "reverse" -> "逆転した"; else -> "決勝点を挙げた" }
+    val done: String get() = when (kind) { "first" -> "先制された"; "tie" -> "勝ち越された"; "reverse" -> "逆転された"; else -> "決勝点を奪われた" }
 }
 
 internal data class PitcherLine(val name: String, val outs: Int, val runs: Int, val strikeouts: Int)
@@ -480,10 +526,10 @@ internal fun gameLead(s: Situation, dateText: String?, tone: FrontPage.Tone, rec
         f == null -> null
         tone == FrontPage.Tone.Win && f.winningHit != null -> f.winningHit.let { h ->
             if (f.walkOff) "${h.inning}回裏、${h.name}の${h.what}で試合を決めた。"
-            else pen.pick(listOf("${h.inning}回に${h.name}の${h.what}で勝ち越した。", "決勝点は${h.inning}回、${h.name}の${h.what}。"), 12)
+            else pen.pick(listOf("${h.inning}回に${h.name}の${h.what}で${h.did}。", "決勝点は${h.inning}回、${h.name}の${h.what}。"), 12)
         }
         tone == FrontPage.Tone.Lose && f.theirWinningHit != null -> f.theirWinningHit.let { h ->
-            pen.pick(listOf("${h.inning}回に${h.name}の${h.what}で勝ち越された。", "${h.inning}回、${h.name}に決勝の${h.what}を許した。"), 12)
+            pen.pick(listOf("${h.inning}回に${h.name}の${h.what}で${h.done}。", "${h.inning}回、${h.name}に決勝の${h.what}を許した。"), 12)
         }
         else -> null
     }

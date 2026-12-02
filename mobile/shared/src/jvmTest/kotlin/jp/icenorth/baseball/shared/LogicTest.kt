@@ -208,6 +208,35 @@ class LogicTest {
         for (i in field.indices) for (j in field.indices) if (i != j)
             twoWay += case(field.indices.map { if (it == j) 100 else 0 }, field[i].at("playerId").long())
         compare("restPlansTwoWay", expected.at("restPlansTwoWay").list(), twoWay)
+        // 休ませる目安を低くしたとき、目安より疲れた控えとは入れ替えない（Web 版 online-rest-swap-check の 5'）。
+        // 目安30で、疲労32の先発を疲労38の控えと入れ替えていた（アプリだけ #106 の直しが写っていなかった）
+        val levels = field.indices.map { if (it == 0) 32 else 0 }
+        fun withBench(fatigue: Int) = RestPlan.plan(
+            field.mapIndexed { i, e ->
+                val p = typed.roster.first { it.id == e.at("playerId").long() }
+                RestPlan.Starter(p.copy(fatigue = levels[i]), e.at("position").str()!!)
+            },
+            bench.map { it.copy(fatigue = fatigue) },
+            null,
+            30,
+        )
+        // 目安を変えた場面を Web 版の答えと比べる（組み合わせは expect-logic.mjs の restPlansRestAt と同じ）
+        val atCases = mutableListOf<RestPlan.Result?>()
+        for (restAt in listOf(30, 50, 60, 100)) for (who in listOf("one", "all")) for (b in listOf<Int?>(0, restAt - 5, restAt + 8, null)) {
+            val lv = field.indices.map { if (who == "all" || it == 0) restAt + 2 else 0 }
+            atCases += RestPlan.plan(
+                field.mapIndexed { i, e ->
+                    val p = typed.roster.first { it.id == e.at("playerId").long() }
+                    RestPlan.Starter(p.copy(fatigue = lv[i]), e.at("position").str()!!)
+                },
+                if (b == null) bench else bench.map { it.copy(fatigue = b) },
+                null,
+                restAt,
+            )
+        }
+        compare("restPlansRestAt", expected.at("restPlansRestAt").list(), atCases)
+        assertEquals(null, withBench(38), "目安30で、先発より疲れた控えと入れ替えた")
+        assertNotNull(withBench(10), "目安30で、疲れの抜けた控えが居るのに休ませない")
     }
     /** 相手に与えるメリット（Web 版 `tradeMerit.js`）。組み合わせは expect-logic.mjs と同じ */
     @Test
@@ -272,5 +301,81 @@ class LogicTest {
             wantValues.forEachIndexed { i, w -> assertEquals(w, values[i]!!, 1e-9, "$label value[$i]") }
         }
         assertEquals(cases.size, n)
+    }
+
+    /**
+     * CPU球団が出す選手の穴の倍率（Web 版 `needFactors`。交換の後の名簿で測る。要望 #12 案A）と、交換で開く
+     * 戦力の差（`tradeStrengthGap`）。組み合わせは expect-logic.mjs の `needs` と同じ（2026-11-29 監査）
+     */
+    @Test
+    fun needFactorsAndStrengthGapMatchWeb() {
+        val players = roster.map { OnlineJson.decodeFromJsonElement(Player.serializer(), it) }
+        val theirs = players.filterIndexed { i, _ -> i % 2 == 0 }
+        val mine = players.filterIndexed { i, _ -> i % 2 == 1 }
+        val fielders = mine.filter { !it.isPitcher }
+        val pitchers = mine.filter { it.isPitcher }
+        val gives = listOf(
+            emptyList(), fielders.take(1), pitchers.take(1), fielders.drop(1).take(2), pitchers.drop(1).take(2),
+            mine.filter { it.position == "catcher" }, mine.takeLast(3), fielders, mine,
+        )
+        val gets = listOf(emptyList(), listOf(theirs[0].id), theirs.drop(1).take(2).map { it.id })
+        val cases = expected.at("needs").list()
+        var n = 0
+        for (give in gives) for (get in gets) {
+            val want = cases[n++]
+            val label = "give=${give.map { it.id }} get=$get"
+            assertEquals(want.at("give").list().map { it.long() }, give.map { it.id }, label)
+            val getting = theirs.filter { it.id in get }
+            val factors = needFactors(theirs, getting, give)
+            val wantFactors = want.at("factors").list().map { it.num()!! }
+            assertEquals(wantFactors.size, getting.size, label)
+            getting.forEachIndexed { i, p -> assertEquals(wantFactors[i], factors[p.id]!!, 1e-9, "$label factor[$i]") }
+            val gap = tradeStrengthGap(mine, theirs, give.map { it.id }.toSet(), get.toSet())
+            assertEquals(want.at("gap").num()!!, gap, 1e-9, "$label gap")
+        }
+        assertEquals(cases.size, n)
+    }
+
+    /** 戦力の物差し・手放す痛み・戦力の開き・出番の上乗せ（Web 版 `tradeSearch.js`）。組み合わせは expect-logic.mjs の tradeMath と同じ */
+    @Test
+    fun tradeMathMatchesWeb() {
+        val want = expected.at("tradeMath")
+        val players = roster.map { OnlineJson.decodeFromJsonElement(Player.serializer(), it) }
+        val theirs = players.filterIndexed { i, _ -> i % 2 == 0 }
+        val mine = players.filterIndexed { i, _ -> i % 2 == 1 }
+        val fielders = mine.filter { !it.isPitcher }
+        val pitchers = mine.filter { it.isPitcher }
+        val squad = listOf(squadStrength(mine), squadStrength(theirs), squadStrength(players))
+        want.at("squad").list().forEachIndexed { i, w -> assertEquals(w.num()!!, squad[i], 1e-9, "squad[$i]") }
+        val tops = rosterTopStrengths(mine)
+        val wantTops = want.at("tops") as JsonObject
+        assertEquals(wantTops.keys, tops.keys, "tops の持ち場")
+        for ((k, w) in wantTops) assertEquals(w.num()!!, tops[k]!!, 1e-9, "tops[$k]")
+        val groups = mine.take(8).map { listOf(it) } +
+            listOf(listOf(mine[0], mine[1]), listOf(mine[2], mine[3], mine[4]), fielders, pitchers)
+        val incomings = listOf(emptyList(), listOf(theirs[0]), theirs.drop(1).take(2))
+        val needs = want.at("need").list()
+        var n = 0
+        for (g in groups) for (inc in incomings) {
+            val f = needFactors(mine, g, inc)
+            val w = needs[n++].list()
+            g.forEachIndexed { i, p -> assertEquals(w[i].num()!!, f[p.id]!!, 1e-9, "need 場面${n - 1} ${p.id}") }
+        }
+        assertEquals(needs.size, n)
+        val gives = listOf(
+            emptyList(), fielders.take(1), pitchers.take(1), fielders.drop(1).take(2), pitchers.drop(1).take(2),
+            mine.filter { it.position == "catcher" }, mine.takeLast(3),
+        )
+        val gets = listOf(emptySet(), setOf(theirs[0].id), theirs.drop(1).take(2).map { it.id }.toSet())
+        val gaps = want.at("gap").list()
+        var m = 0
+        for (give in gives) for (get in gets) {
+            assertEquals(gaps[m].num()!!, tradeStrengthGap(mine, theirs, give.map { it.id }.toSet(), get), 1e-9, "gap 場面$m")
+            m++
+        }
+        assertEquals(gaps.size, m)
+        want.at("playing").list().forEachIndexed { i, w ->
+            assertEquals(w.num()!!, playingTimeFactor(mine, mine[i]), 1e-9, "playing[$i]")
+        }
     }
 }

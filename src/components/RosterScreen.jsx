@@ -7,6 +7,7 @@ import LineupSettingScreen from './LineupSettingScreen.jsx';
 import { ScreenShell, ScreenHeader } from './GameUIComponents.jsx';
 import { AbilityValue, OverallBadge } from './AbilityValue.jsx';
 import { ensureTeamJerseyNumbers } from '../utils/jerseyNumbers.js';
+import { ACTIVE_LIMIT, autoSelectActive, playerScore } from '../university/activeRoster.js';
 import { pitchingFromTeam, writePitching, fillVacantStarters } from './lineup/soloPitchingEdit.js';
 
 const POS_NAMES = {
@@ -14,48 +15,8 @@ const POS_NAMES = {
   third: '三', short: '遊', left: '左', center: '中', right: '右'
 };
 const POS_ORDER = ['pitcher', 'catcher', 'first', 'second', 'third', 'short', 'left', 'center', 'right'];
-export const ACTIVE_LIMIT = 25;
-
-// 選手のスコア（ロスター自動選択用）
-const playerScore = (p) => {
-  if (p.position === 'pitcher') {
-    return (p.pitching?.velocity || 0) * 0.4 +
-           (p.pitching?.control || 0) * 0.35 +
-           (p.pitching?.stamina || 0) * 0.2 +
-           (p.pitching?.arsenal?.length || 0) * 5;
-  }
-  return (p.batting?.meet || 0) * 0.4 +
-         (p.batting?.power || 0) * 0.25 +
-         (p.batting?.eye || 0) * 0.15 +
-         (p.fielding?.defense || 0) * 0.15 +
-         (p.physical?.speed || 0) * 0.05;
-};
-
-// 必須確保ポジション（各1名以上）
-const REQUIRED_POSITIONS = ['catcher', 'short', 'second', 'third', 'first', 'left', 'center', 'right'];
-
-// ポジションバランスを考慮した自動選択（投手40% / 野手60%、必須ポジション保証）
-export const autoSelectActive = (players) => {
-  players.forEach(p => { p.isActive = false; });
-  const pitchers = [...players.filter(p => p.position === 'pitcher')]
-    .sort((a, b) => playerScore(b) - playerScore(a));
-  const fielders = [...players.filter(p => p.position !== 'pitcher')]
-    .sort((a, b) => playerScore(b) - playerScore(a));
-  const pitcherSlots = Math.round(ACTIVE_LIMIT * 0.4);  // 10
-  const fielderSlots = ACTIVE_LIMIT - pitcherSlots;      // 15
-
-  const activated = new Set();
-  for (const pos of REQUIRED_POSITIONS) {
-    if (activated.size >= fielderSlots) break;
-    const best = fielders.find(p => p.position === pos && !activated.has(p.id));
-    if (best) { best.isActive = true; activated.add(best.id); }
-  }
-  for (const p of fielders) {
-    if (activated.size >= fielderSlots) break;
-    if (!activated.has(p.id)) { p.isActive = true; activated.add(p.id); }
-  }
-  pitchers.slice(0, pitcherSlots).forEach(p => { p.isActive = true; });
-};
+// ⚠ 自動選択と点の付け方は `src/university/activeRoster.js`（大学モードを始めたときと同じもの）
+export { ACTIVE_LIMIT, autoSelectActive } from '../university/activeRoster.js';
 
 // --- ベンチ登録の表（#14。オンラインのスタメン設定と同じ表 `.online-lineup-table`） ---
 // ⚠ 以前は1人1枚のカード（`PlayerCard`）を2列に積んでいた。オンラインの画面と見た目を
@@ -90,13 +51,22 @@ const rowTitle = ({ isActive, isStarter, picked, canSwap, swapWith }) => {
 const BenchRow = ({ player, columns, isActive, isStarter, picked = false, canSwap = false, swapWith = null, onClick }) => {
   const blocked = isActive && isStarter;
   const grade = player.universityYear ? `${player.universityYear}年` : `${player.age}歳`;
-  const mark = blocked ? '—' : swapWith ? '⇄' : isActive ? '外す' : picked ? '選択中' : '登録';
+  // ⚠ 満員のときベンチ外の行は「選ぶ」（押すと登録ではなく入れ替えの相手を選ぶ。行の説明と合わせる。監査 2026-11-30）
+  const mark = blocked ? '—' : swapWith ? '⇄' : isActive ? '外す' : picked ? '選択中' : canSwap ? '選ぶ' : '登録';
   return (
     <tr
       title={rowTitle({ isActive, isStarter, picked, canSwap, swapWith })}
       aria-pressed={isActive ? undefined : picked}
       data-roster-player={player.id}
       onClick={blocked ? undefined : onClick}
+      // ⚠ キーボードでも選べるように（Tab で行へ移り Enter・スペースで押す。監査 2026-11-30。`aria-pressed` だけで操作できなかった）
+      tabIndex={blocked ? undefined : 0}
+      onKeyDown={blocked ? undefined : (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
       className={`online-lineup-row solo-bench-row${blocked ? ' is-blocked' : ''}${picked ? ' is-selected' : ''}`}
     >
       <td className="online-lineup-poscell">

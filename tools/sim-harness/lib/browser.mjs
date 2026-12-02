@@ -10,18 +10,27 @@
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-/** オンラインの新しい見た目の入／切の鍵（`src/online/look/LookContext.jsx` の `LOOK_KEY` と同じ） */
-export const LOOK_KEY = 'baseball-online-look-v1';
+/** 新しい見た目が開いたときに読むファイル（字 `public/fonts/`・ロゴの絵 `public/look/`） */
+const LOOK_ASSET = /^\/(fonts\/[^/]+\.woff2|look\/[^/]+\.(json|txt))$/;
+
+async function serveLookAsset(route) {
+  const { pathname } = new URL(route.request().url());
+  try {
+    const body = await readFile(new URL(`../../../public${pathname}`, import.meta.url));
+    return route.fulfill({ contentType: pathname.endsWith('.woff2') ? 'font/woff2' : 'application/json', body });
+  } catch {
+    return route.fulfill({ status: 404, body: '' });
+  }
+}
 
 /**
  * ブラウザを開く（既定は画面なし）。`PLAYWRIGHT_CHROME_CHANNEL` と `PW_CHROMIUM` を見る。
  *
- * ⚠ **作る文脈（`newContext`）は、見た目の鍵が無ければ 'old'（切）を置いてから開く**。
- *    オンラインの新しい見た目は既定が入になった（2026-11-28）が、画面の検査は「切」の画面を
- *    確かめる前提で書いてある。ここで切に揃えないと、全部の検査が黙って入の画面を見ることになる。
- *    - 入で確かめたい検査は、これまでどおり自分で `addInitScript` で 'new' を置けばよい
- *      （こちらの印は「鍵が無いときだけ」置くので、後から置いた 'new' が勝つ。ページを移っても同じ）
- *    - **既定の入**を確かめたいときは `newContext({ lookDefault: true })` で開く（鍵を置かない）
+ * ⚠ オンラインはいつも新しい見た目（2026-11-29 に入／切をやめた）なので、開くと字とロゴの絵を読む。
+ *    通信を全部 `…/**` で受けて「知らない action は落とす」検査が多いので、**`/**` で受ける道に
+ *    限って**、字と絵の読み込みだけ先に `public/` から返す（検査の側を1本ずつ直さない）。
+ *    字やロゴの絵を自分で数える検査（`online-look-ui-check` など）は `/fonts/*.woff2` のように
+ *    道を名指しで受けるので、そちらは手を出さない。
  */
 export async function launchBrowser({ headless = true } = {}) {
   const options = { headless };
@@ -29,17 +38,17 @@ export async function launchBrowser({ headless = true } = {}) {
   if (process.env.PW_CHROMIUM) options.executablePath = process.env.PW_CHROMIUM;
   const browser = await chromium.launch(options);
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (contextOptions = {}) => {
-    const { lookDefault = false, ...rest } = contextOptions;
-    const context = await newContext(rest);
-    if (!lookDefault)
-      await context.addInitScript((key) => {
-        try {
-          if (localStorage.getItem(key) == null) localStorage.setItem(key, 'old');
-        } catch {
-          // 保存の使えないページ（about:blank など）では何もしない
-        }
-      }, LOOK_KEY);
+  browser.newContext = async (...args) => {
+    const context = await newContext(...args);
+    const route = context.route.bind(context);
+    context.route = (url, handler, routeOptions) =>
+      typeof url === 'string' && url.endsWith('/**')
+        ? route(
+            url,
+            (r, request) => (LOOK_ASSET.test(new URL(r.request().url()).pathname) ? serveLookAsset(r) : handler(r, request)),
+            routeOptions,
+          )
+        : route(url, handler, routeOptions);
     return context;
   };
   return browser;

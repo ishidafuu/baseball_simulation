@@ -152,7 +152,7 @@ function raceTag(races, team) {
  * 順位表。部ごとに分け、昇格・降格の線を引く。
  * ⚠ **`view.standings` は全球団を通した並び**。1部と2部を混ぜたまま出すと、
  *    2部の首位が表の1位に見えて「優勝争い」と取り違える（実測で起きた）。
- *    `teamLeagues` が無い古いビューでは従来どおり1つの表で出す。
+ *    ⚠ 前は `teamLeagues` が無い古いビュー向けに1つの表で出す逃げ道があった（版9から必ず載るので外した。2026-12-02）
  */
 
 /**
@@ -167,14 +167,12 @@ function bestOf(rows, pick, lowerIsBetter = false) {
 
 /** @param action 見出しの右に置くもの（PC のホームの「スポーツ新聞」ボタン）。スマホ版は渡さない */
 export function Standings({ view, action = null }) {
-  const leagues = view.teamLeagues
-    ? PYRAMID_LEAGUES.map((league) => ({
-        league,
-        rows: view.standings
-          .filter((s) => view.teamLeagues[s.team] === league.id)
-          .sort(compareLeagueStanding),
-      })).filter((group) => group.rows.length)
-    : [{ league: null, rows: view.standings }];
+  const leagues = PYRAMID_LEAGUES.map((league) => ({
+    league,
+    rows: view.standings
+      .filter((s) => view.teamLeagues?.[s.team] === league.id)
+      .sort(compareLeagueStanding),
+  })).filter((group) => group.rows.length);
   return (
     <section className="online-card">
       {action ? (
@@ -200,8 +198,8 @@ export function Standings({ view, action = null }) {
         // すぐ上の順位の球団とのゲーム差（`standingsGap.js`）
         const gaps = gamesBehind(rows);
         return (
-        <table key={league?.id || 'all'} className="online-standings">
-          {league && <caption>{league.name}</caption>}
+        <table key={league.id} className="online-standings">
+          <caption>{league.name}</caption>
           <thead>
             <tr>
               <th>球団</th>

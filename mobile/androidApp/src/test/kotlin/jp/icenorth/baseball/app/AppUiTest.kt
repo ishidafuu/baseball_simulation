@@ -8,6 +8,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -230,8 +233,9 @@ class AppUiTest {
         rule.onNodeWithText("5/25").assertIsDisplayed()
     }
 
-    @Test fun newLookDrawsMarksOnlyWhenTurnedOn() {
-        // 新しい見た目（試作）: 既定は切で、絵を1つも描かない。メニューで入にすると順位表に球団マーク、端末に覚える
+    @Test fun newLookIsAlwaysOn() {
+        // 新しい見た目はいつも入（2026-11-29 いしだ「新しい見た目で確定、古い見た目削除」）。
+        // 順位表に球団マーク、メニューに入／切の項目は無い
         open(
             """"roster":[],"standings":[{"team":"team","wins":2},{"team":"rival","wins":1}],""" +
                 """"teamLabels":{"team":{"label":"札幌レッドスターズ","short":"札幌","city":"札幌","nickname":"レッドスターズ"},""" +
@@ -239,25 +243,23 @@ class AppUiTest {
         )
         rule.onNodeWithTag("tab-Games").performClick()
         rule.onNodeWithTag("chip-standings").performClick()
-        rule.onAllNodesWithTag("team-mark", useUnmergedTree = true).assertCountEquals(0)
+        rule.onAllNodesWithTag("team-mark", useUnmergedTree = true).assertCountEquals(2)
         rule.onNodeWithTag("tab-Home").performClick()
         rule.onAllNodesWithContentDescription("メニュー").onFirst().performClick()
-        // ⚠ メニューの下の方の項目は、テストの小さい画面ではメニューの外に出ていて、座標で押すと当たらない
-        //    （項目が増えて届かなくなった）。押す動作を直接送る
-        rule.onNodeWithText("新しい見た目（試作）", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        rule.runOnIdle { assertTrue(model.lookOn) }
-        assertTrue(SessionStore(RuntimeEnvironment.getApplication()).lookOn)
-        rule.onNodeWithTag("tab-Games").performClick()
-        rule.onNodeWithTag("chip-standings").performClick()
-        rule.onAllNodesWithTag("team-mark", useUnmergedTree = true).assertCountEquals(2)
-        // 切に戻すと消える
-        rule.runOnIdle { model.changeLookOn(false) }
-        rule.onAllNodesWithTag("team-mark", useUnmergedTree = true).assertCountEquals(0)
+        rule.onAllNodesWithText("新しい見た目", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithTag("logo-credit", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test fun oldLookSettingIsForgotten() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("online", 0)
+        prefs.edit().putBoolean("lookOn", false).commit()
+        SessionStore(RuntimeEnvironment.getApplication()).forgetLookOn()
+        assertTrue(!prefs.contains("lookOn"))
     }
 
     @Test fun teamLogosAreDrawnAsTeamMarks() {
-        // 球団ロゴ（新しい見た目（試作））: ビューの `teamLabels[].logo` が載っていれば、球団マークの場所にロゴを描く。
-        // 形のおかしいロゴの球団は今までのマークのまま（画面は止まらない）。切のときは何も描かない
+        // 球団ロゴ: ビューの `teamLabels[].logo` が載っていれば、球団マークの場所にロゴを描く。
+        // 形のおかしいロゴの球団は今までのマークのまま（画面は止まらない）
         val logo = """{"layers":[{"k":"shield","c":0,"o":2,"ow":3},{"k":"baseball-bat","y":46,"s":0.6,"c":3},""" +
             """{"k":"text","y":80,"s":0.3,"c":3,"t":"STARS","font":"alfa","arc":-30}],""" +
             """"mini":[{"k":"shield","c":0},{"k":"text","s":1.1,"c":3,"t":"S","font":"graduate"}],"colors":["#0b3d2e","#f4c430","#ffffff"]}"""
@@ -268,15 +270,13 @@ class AppUiTest {
         )
         rule.onNodeWithTag("tab-Games").performClick()
         rule.onNodeWithTag("chip-standings").performClick()
-        rule.onAllNodesWithTag("team-mark", useUnmergedTree = true).assertCountEquals(0)
-        rule.runOnIdle { model.changeLookOn(true) }
         rule.onAllNodesWithTag("team-mark", useUnmergedTree = true).assertCountEquals(2)
         // 色を選んだ球団は、その色が球団の色になる
         val looks = jp.icenorth.baseball.shared.buildTeamLooks(model.view!!.teamLabels)
         assertEquals("#0b3d2e", looks.getValue("team").c1)
         assertEquals(3, looks.getValue("team").logo?.layers?.size)
         assertNull(looks.getValue("rival").logo)
-        // 作者の表示は、入の間メニューに出ている
+        // 作者の表示はメニューに出ている
         rule.onNodeWithTag("tab-Home").performClick()
         rule.onAllNodesWithContentDescription("メニュー").onFirst().performClick()
         rule.onAllNodesWithTag("logo-credit", useUnmergedTree = true).assertCountEquals(1)
@@ -294,7 +294,7 @@ class AppUiTest {
     }
 
     @Test fun newLookPutsGradeChipsOnStatTable() {
-        // 新しい見た目（試作）: 成績の数字の頭に S〜F の札（リーグ平均比）。切のときは付けない
+        // 新しい見た目: 成績の数字の頭に S〜F の札（リーグ平均比）。切のときは付けない
         val players = (1..3).map { i ->
             kotlinx.serialization.json.buildJsonObject {
                 put("id", kotlinx.serialization.json.JsonPrimitive(i))
@@ -490,15 +490,20 @@ class AppUiTest {
         rule.onNodeWithText("解雇する選手（0人）").assertExists()
         // ⚠ 以前は行の右に「解雇」「投C」「野C」の小さな札が並んでいた。行を押すと、下に操作が言葉で開く
         rule.onNodeWithTag("contract-actions").assertDoesNotExist()
-        rule.onNodeWithTag("contract-row-1").performScrollTo().performClick()
+        // ⚠ 行の右端の札は、テストの小さい画面では座標の performClick が当たらない（#85 から落ちていた）。押す動作で押す。
+        //    ⚠ 印（contract-row-1）の付いた Row 自体には押す動作が無い（押せるのは外側の枠 `rowClick`）ので、
+        //    印を中に持つ押せる枠を探して押す（2026-11-29 監査。印の node に OnClick を頼んで落ちていた）
+        rule.onNode(hasClickAction() and hasAnyDescendant(hasTestTag("contract-row-1")), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("投手コーチに打診").assertExists()
         rule.onNodeWithText("野手コーチに打診").assertExists()
-        rule.onNodeWithText("解雇する").performScrollTo().performClick()
+        rule.onNodeWithText("解雇する").performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("解雇する選手（1人）").assertExists()
         rule.onNodeWithText("解雇予定").assertExists()
         rule.onNodeWithText("解雇を取り消す").assertExists()
         // もう一度行を押すと閉じる
-        rule.onNodeWithTag("contract-row-1").performScrollTo().performClick()
+        rule.onNode(hasClickAction() and hasAnyDescendant(hasTestTag("contract-row-1")), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithTag("contract-actions").assertDoesNotExist()
     }
 

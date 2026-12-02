@@ -4,6 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import TutorialHint from './TutorialHint.jsx';
 import { ScreenShell } from './GameUIComponents.jsx';
 import { TEAMS_DATA, LEAGUE_SETTINGS, getTeamAbbreviation } from '../teams-data.js';
+import { SoloStandings, SoloLeaders } from './home/SoloHomeBoards.jsx';
+import { Segments } from './SoloSegments.jsx';
 import { leagueMagic, remainingHeadToHead } from '../season/magicNumber.js';
 import { SEASON_PHASES, formatDate, getCurrentPhase, getNPBDraftDay, qualifiedPA, qualifiedOuts as qualifiedOutsFor, plateAppearances, getDaysInMonth, getPlayoffChampion, advanceDate, compareDates } from '../season/seasonManager.js';
 import { RANK_COLORS } from '../utils/constants.js';
@@ -33,6 +35,7 @@ import { renderBracketWithLines as renderBracketWithLinesImpl } from './dateProg
 import { isDevToolsEnabled } from '../game/devTools.js';
 import { ACTIVE_LIMIT } from './RosterScreen.jsx';
 import { useKeyAction, KEY_HINT_CLASS } from './useKeyAction.js';
+import { eraOf, formatEra } from '../utils/pitchingRates.js';
 
 // 折りたたみ領域。閉じている間は children を描画しない（初回展開まで遅延）。
 // 27大学リーグ順位表やトーナメント等の重いDOMを、日程進行のたびに再構築するのを防ぐ。
@@ -1384,7 +1387,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
       // inningsPitched はアウト数で保存されている（3アウト=1イニング）
       // 30イニング = 90アウトが閾値
       if (ps && (ps.inningsPitched || 0) >= 90) {
-        const era = ((ps.earnedRuns || 0) * 27) / ps.inningsPitched;
+        const era = eraOf(ps);
         if (era <= 1.99 && era >= 0) {
           topics.push({ cat: 'pitch_era', icon: '🎯', text: `${abbr} ${p.name}が防御率${era.toFixed(2)}と圧巻`, color: 'text-emerald-400' });
         }
@@ -1612,7 +1615,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
     pitchers.forEach(p => {
       const ps = p.seasonStats?.pitching;
       if (!ps || (ps.inningsPitched || 0) < 18) return; // 6イニング以上
-      const era = ((ps.earnedRuns || 0) * 27) / ps.inningsPitched;
+      const era = eraOf(ps);
       if (era <= 2.00) {
         reports.push({ icon: '🎯', text: `${p.name}が防御率${era.toFixed(2)}と安定。エース格の働きをしている。`, color: 'text-emerald-400' });
       } else if (era >= 5.50 && ps.games >= 3) {
@@ -1852,9 +1855,6 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
           <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-gray-700/30 mb-3">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-600/30 flex items-center justify-center">
-                  <span className="text-blue-400 text-sm">📅</span>
-                </div>
                 {/* 撤去した進行バーの日付をここへ統合してある。
                     ⚠ **「4月」と日付を並べて出さないこと**。今月を見ている間ずっと
                     同じ月が2回出る（実際にそうなっていた）。見出しは1つだけ持ち、
@@ -2070,7 +2070,6 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
           {/* 本日の対戦 */}
           <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-2 shadow-xl border border-gray-700/30">
             <h2 className="text-sm font-bold text-white mb-1.5 flex items-center gap-1.5">
-              <span className="text-orange-400 text-sm">⚾</span>
               <span>{formatDate(seasonData.currentDate)} の対戦</span>
               <span className="text-xs font-normal text-gray-400 ml-1">{todaysGames.length + todaysTournamentMatches.length}試合</span>
             </h2>
@@ -2156,7 +2155,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
                           {awayPitcher && !hasResult && (() => {
                             const ps = awayPitcher.seasonStats?.pitching;
                             if (!ps || !ps.games) return null;
-                            const era = (ps.inningsPitched || 0) > 0 ? ((ps.earnedRuns || 0) / ps.inningsPitched * 27).toFixed(2) : '-';
+                            const era = formatEra(ps);
                             const parts = [`${ps.wins || 0}勝${ps.losses || 0}敗`];
                             if ((ps.saves || 0) > 0) parts.push(`${ps.saves}S`);
                             if ((ps.holds || 0) > 0) parts.push(`${ps.holds}H`);
@@ -2207,7 +2206,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
                           {homePitcher && !hasResult && (() => {
                             const ps = homePitcher.seasonStats?.pitching;
                             if (!ps || !ps.games) return null;
-                            const era = (ps.inningsPitched || 0) > 0 ? ((ps.earnedRuns || 0) / ps.inningsPitched * 27).toFixed(2) : '-';
+                            const era = formatEra(ps);
                             const parts = [`${ps.wins || 0}勝${ps.losses || 0}敗`];
                             if ((ps.saves || 0) > 0) parts.push(`${ps.saves}S`);
                             if ((ps.holds || 0) > 0) parts.push(`${ps.holds}H`);
@@ -2290,7 +2289,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
               .sort((a, b) => b.value - a.value).slice(0, 5);
 
             const eraRanking = [...pitchingQualified]
-              .map(p => ({ ...p, value: (p.seasonStats.pitching.earnedRuns / (p.seasonStats.pitching.inningsPitched / 3)) * 9 }))
+              .map(p => ({ ...p, value: eraOf(p.seasonStats.pitching) }))
               .sort((a, b) => a.value - b.value).slice(0, 5);
 
             const winRanking = [...allPlayers]
@@ -2304,85 +2303,44 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
               .sort((a, b) => b.value - a.value).slice(0, 5);
 
             const battingRankings = [
-              { title: '打率', data: avgRanking, format: v => v.toFixed(3), color: 'text-blue-400', icon: '🏏' },
-              { title: '本塁打', data: hrRanking, format: v => v, color: 'text-pink-400', icon: '💥' },
-              { title: '打点', data: rbiRanking, format: v => v, color: 'text-green-400', icon: '🔋' },
+              { title: '打率', rows: avgRanking, format: v => v.toFixed(3).replace(/^0\./, '.') },
+              { title: '本塁打', rows: hrRanking, format: v => v },
+              { title: '打点', rows: rbiRanking, format: v => v },
             ];
 
             const pitchingRankings = [
-              { title: '防御率', data: eraRanking, format: v => v.toFixed(2), color: 'text-orange-400', icon: '🛡' },
-              { title: '勝利', data: winRanking, format: v => v, color: 'text-yellow-400', icon: '🏆' },
-              { title: '奪三振', data: soRanking, format: v => v, color: 'text-purple-400', icon: '🔥' },
+              { title: '防御率', rows: eraRanking, format: v => v.toFixed(2) },
+              { title: '勝利', rows: winRanking, format: v => v },
+              { title: '奪三振', rows: soRanking, format: v => v },
             ];
 
-            const allRankings = [...battingRankings, ...pitchingRankings];
-            const hasAnyData = allRankings.some(r => r.data.length > 0);
+            const hasAnyData = [...battingRankings, ...pitchingRankings].some(r => r.rows.length > 0);
             if (!hasAnyData && !isTwoLeague) return null;
 
-            const renderRankingCard = (r) => (
-              <div key={r.title} className="bg-gray-900/80 rounded-xl p-2.5 border border-gray-700/20">
-                <div className={`text-xs font-bold ${r.color} mb-2 pb-1.5 border-b border-gray-700/40 flex items-center gap-1`}>
-                  <span>{r.icon}</span> {r.title}
-                </div>
-                {r.data.length === 0 ? (
-                  <div className="text-xs text-gray-400 py-1">該当者なし</div>
-                ) : (
-                  r.data.map((p, i) => {
-                    const isUser = p.teamName === userTeamName;
-                    return (
-                      <div key={p.id} className={`flex items-center text-xs py-0.5 rounded-md px-1 ${isUser ? 'text-yellow-300 bg-yellow-900/15' : 'text-gray-300'}`}>
-                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                          i === 0 ? 'bg-yellow-500/90 text-black' : i === 1 ? 'bg-gray-400/80 text-black' : i === 2 ? 'bg-orange-600/80 text-white' : 'text-gray-400'
-                        }`}>{i + 1}</span>
-                        <span className="flex-1 truncate ml-1.5 text-sm">{p.name} <span className="text-gray-300 text-xs">({getTeamAbbreviation(p.teamName)})</span></span>
-                        <span className={`font-mono font-bold text-xs ${r.color}`}>{r.format(p.value)}</span>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            );
-
+            // ⚠ 見た目はオンラインのホームの個人成績ランキングと同じ（#14。`home/SoloHomeBoards.jsx`）
             return (
-              <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-gray-700/30 mt-3">
-                <h2 className="text-base font-bold text-white mb-2 flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-yellow-600/30 flex items-center justify-center">
-                    <span className="text-yellow-400 text-sm">📊</span>
-                  </div>
-                  <span>個人成績ランキング</span>
-                  <span className="text-xs text-gray-300 font-normal ml-1">規定打席{qualifiedAB} / 規定投球{qualifiedInnings}回</span>
-                  {isTwoLeague && (
-                    <div className="flex gap-1 ml-auto">
-                      {[
-                        { key: 'all', label: '全体' },
-                        { key: 'l1', label: leagueNamesList[0] },
-                        { key: 'l2', label: leagueNamesList[1] },
-                      ].map(opt => (
-                        <button
-                          key={opt.key}
-                          onClick={() => setRankingLeague(opt.key)}
-                          className={`px-2 py-0.5 rounded text-xs font-bold transition ${
-                            rankingLeague === opt.key ? 'seg-on' : 'seg'
-                          }`}
-                        >{opt.label}</button>
-                      ))}
-                    </div>
-                  )}
-                </h2>
-                {!hasAnyData ? (
-                  <div className="text-center text-gray-400 text-xs py-4">まだ成績データがありません</div>
-                ) : (<>
-                  {/* 打撃部門 */}
-                  <div className="text-xs text-blue-300 font-bold mb-1 mt-1">打撃部門</div>
-                  <div className="grid grid-cols-3 gap-2 mb-2">
-                    {battingRankings.map(r => renderRankingCard(r))}
-                  </div>
-                  {/* 投手部門 */}
-                  <div className="text-xs text-orange-300 font-bold mb-1">投手部門</div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {pitchingRankings.map(r => renderRankingCard(r))}
-                  </div>
-                </>)}
+              <div className="online online-desktop online-embed mt-3">
+                <SoloLeaders
+                  userTeamName={userTeamName}
+                  note={`規定打席${qualifiedAB} / 規定投球${qualifiedInnings}回`}
+                  empty={!hasAnyData}
+                  tabs={isTwoLeague ? (
+                    <Segments
+                      label="ランキングのリーグ"
+                      value={rankingLeague}
+                      onChange={setRankingLeague}
+                      items={[
+                        { id: 'all', label: '全体' },
+                        { id: 'l1', label: leagueNamesList[0] },
+                        { id: 'l2', label: leagueNamesList[1] },
+                      ]}
+                    />
+                  ) : null}
+                  sections={[
+                    { id: 'batting', label: '打撃部門', boxes: battingRankings },
+                    { id: 'pitching', label: '投手部門', boxes: pitchingRankings },
+                  ]}
+                />
               </div>
             );
           })()}
@@ -2662,82 +2620,25 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
               </div>
             );
           })() : (() => {
-            const renderStandingsTable = (leagueStandings, title, titleColor) => {
+            // ⚠ 見た目はオンラインのホームの順位表と同じ（#14。`home/SoloHomeBoards.jsx`）
+            const renderStandingsTable = (leagueStandings, title) => {
               const lLeader = leagueStandings[0];
               const lLeaderWins = lLeader?.wins || 0;
               const lLeaderLosses = lLeader?.losses || 0;
               const { decided: isLChampionDecided, magic: lMagic } = leagueMagic(leagueStandings, totalGames, headToHeadLeft);
-
               return (
-                <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-gray-700/30">
-                  <h2 className={`text-base font-bold mb-2.5 ${titleColor || 'text-white'} flex items-center gap-2`}>
-                    <div className="w-7 h-7 rounded-lg bg-gray-700/60 flex items-center justify-center text-sm">📊</div>
-                    {title}
-                  </h2>
-                  <table className="tabular-nums w-full text-white text-sm">
-                    <thead>
-                      <tr className="border-b-2 border-gray-600/50 text-gray-300 text-xs">
-                        <th className="py-1.5 px-0.5 text-center w-6">#</th>
-                        <th className="py-1.5 px-1 text-left">チーム</th>
-                        <th className="py-1.5 px-0.5 text-center">試</th>
-                        <th className="py-1.5 px-0.5 text-center">勝</th>
-                        <th className="py-1.5 px-0.5 text-center">負</th>
-                        <th className="py-1.5 px-0.5 text-center">分</th>
-                        <th className="py-1.5 px-0.5 text-center">率</th>
-                        <th className="py-1.5 px-0.5 text-center">差</th>
-                        <th className="py-1.5 px-0.5 text-center">打率</th>
-                        <th className="py-1.5 px-0.5 text-center">防</th>
-                        <th className="py-1.5 px-0.5 text-center">M</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leagueStandings.map((team, index) => {
-                        const isUser = team.team === userTeamName;
-                        const wr = (team.wins || 0) + (team.losses || 0) > 0
-                          ? ((team.wins || 0) / ((team.wins || 0) + (team.losses || 0))).toFixed(3) : '.000';
-                        const td = TEAMS_DATA[team.team];
-                        let tAvg = '-', tEra = '-';
-                        if (td?.players) {
-                          let tH = 0, tAB = 0, tER = 0, tIP = 0;
-                          td.players.forEach(p => {
-                            tH += p.seasonStats?.batting?.hits || 0;
-                            tAB += p.seasonStats?.batting?.atBats || 0;
-                            tER += p.seasonStats?.pitching?.earnedRuns || 0;
-                            tIP += (p.seasonStats?.pitching?.inningsPitched || 0) / 3;
-                          });
-                          tAvg = tAB > 0 ? (tH / tAB).toFixed(3) : '-';
-                          tEra = tIP > 0 ? (tER / tIP * 9).toFixed(2) : '-';
-                        }
-                        let gb = '';
-                        if (index === 0) gb = isLChampionDecided ? '優勝' : '-';
-                        else { const d = ((lLeaderWins - (team.wins || 0)) - (lLeaderLosses - (team.losses || 0))) / 2; gb = d === 0 ? '-' : d.toFixed(1); }
-                        let mg = '';
-                        if (index === 0) mg = isLChampionDecided ? '-' : lMagic ? `M${lMagic}` : '';
-                        return (
-                          <tr key={team.team} className={`border-b border-gray-700/30 transition-colors hover:bg-gray-700/20 ${isUser ? 'bg-blue-900/30 hover:bg-blue-900/40' : ''} ${index === 0 && isLChampionDecided ? 'bg-yellow-900/15' : ''}`}>
-                            <td className="py-1.5 px-0.5 text-center">
-                              <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold mx-auto ${index === 0 ? 'bg-yellow-500/90 text-black' : index === 1 ? 'bg-gray-400/80 text-black' : index === 2 ? 'seg-on' : 'seg'}`}>{index + 1}</span>
-                            </td>
-                            {/* 順位表は略称（レギュレーションの「略称はカレンダー・順位表で使用」）。正式名だと
-                                「徳島インディゴソック／ス」のように1〜2文字だけ次の行に落ちていた。正式名は title で読める。 */}
-                            <td className={`py-1.5 px-1 font-bold text-sm whitespace-nowrap ${isUser ? 'text-yellow-300' : ''}`} title={team.team}>
-                              {getTeamAbbreviation(team.team)}
-                              {isUser && <span className="ml-1 text-xs text-blue-400 font-bold">YOU</span>}
-                            </td>
-                            <td className="py-1.5 px-0.5 text-center text-white text-xs">{team.gamesPlayed || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center text-green-400 font-bold">{team.wins || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center text-red-400 font-bold">{team.losses || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center text-white">{team.draws || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center font-mono text-xs">{wr}</td>
-                            <td className={`py-1.5 px-0.5 text-center font-bold text-xs ${index === 0 && isLChampionDecided ? 'text-yellow-400' : 'text-white'}`}>{gb}</td>
-                            <td className="py-1.5 px-0.5 text-center font-mono text-blue-300 text-xs">{tAvg}</td>
-                            <td className="py-1.5 px-0.5 text-center font-mono text-orange-300 text-xs">{tEra}</td>
-                            <td className="py-1.5 px-0.5 text-center text-red-400 font-bold text-xs">{mg}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="online online-desktop online-embed">
+                  <SoloStandings
+                    title={title}
+                    rows={leagueStandings}
+                    userTeamName={userTeamName}
+                    gapOf={(team, index) => {
+                      if (index === 0) return '—';
+                      const d = ((lLeaderWins - (team.wins || 0)) - (lLeaderLosses - (team.losses || 0))) / 2;
+                      return d === 0 ? '—' : d.toFixed(1);
+                    }}
+                    tagOf={(team, index) => (index !== 0 ? null : isLChampionDecided ? '優勝' : lMagic ? `M${lMagic}` : null)}
+                  />
                 </div>
               );
             };
@@ -2906,8 +2807,8 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
               const l2 = standings.filter(s => league2Teams.includes(s.team)).sort((a, b) => b.winRate - a.winRate || b.wins - a.wins);
               return (
                 <div className="space-y-3">
-                  {renderStandingsTable(l1, `${leagueNamesList[0]} 順位表`, 'text-blue-400')}
-                  {renderStandingsTable(l2, `${leagueNamesList[1]} 順位表`, 'text-orange-400')}
+                  {renderStandingsTable(l1, `${leagueNamesList[0]} 順位表`)}
+                  {renderStandingsTable(l2, `${leagueNamesList[1]} 順位表`)}
                   {renderPlayoffBracket()}
                 </div>
               );
@@ -2926,7 +2827,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
             if (!isUniversityMode) {
               return (
                 <div className="space-y-3">
-                  {renderStandingsTable(standings, userLeagueName ? `${userLeagueName}　順位` : '順位表', 'text-white')}
+                  {renderStandingsTable(standings, userLeagueName ? `${userLeagueName}　順位` : '順位表')}
                   {renderPlayoffBracket()}
                 </div>
               );
@@ -2948,75 +2849,31 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
             const showingTitle = activeTab === 'fall'
               ? `${userLeagueName ? userLeagueName + '　' : ''}${fallLabel}順位表`
               : `${userLeagueName ? userLeagueName + '　' : ''}${springLabel}順位`;
-            const showingColor = activeTab === 'fall' ? 'text-orange-400' : 'text-green-400';
 
             return (
               <div className="space-y-3">
-                <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-gray-700/30">
-                  {/* タブ（両シーズンある場合のみ） */}
-                  {hasBothSeasons && (
-                    <div className="flex gap-1 mb-3">
-                      <button
-                        onClick={() => setUniStandingsTab('spring')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${activeTab === 'spring' ? 'seg-on border' : 'seg'}`}
-                      >🌸 {springLabel}</button>
-                      <button
-                        onClick={() => setUniStandingsTab('fall')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${activeTab === 'fall' ? 'seg-on border' : 'seg'}`}
-                      >🍂 {fallLabel}</button>
-                    </div>
-                  )}
-                  <h2 className={`text-base font-bold mb-2.5 ${showingColor} flex items-center gap-2`}>
-                    <div className="w-7 h-7 rounded-lg bg-gray-700/60 flex items-center justify-center text-sm">📊</div>
-                    {showingTitle}
-                  </h2>
-                  <table className="tabular-nums w-full text-white text-sm">
-                    <thead>
-                      <tr className="border-b-2 border-gray-600/50 text-gray-300 text-xs">
-                        <th className="py-1.5 px-0.5 text-center w-6">#</th>
-                        <th className="py-1.5 px-1 text-left">チーム</th>
-                        <th className="py-1.5 px-0.5 text-center">試</th>
-                        <th className="py-1.5 px-0.5 text-center">勝</th>
-                        <th className="py-1.5 px-0.5 text-center">負</th>
-                        <th className="py-1.5 px-0.5 text-center">分</th>
-                        <th className="py-1.5 px-0.5 text-center">率</th>
-                        {activeTab === 'fall' && <th className="py-1.5 px-0.5 text-center">差</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {showingData.map((team, index) => {
-                        const isUser = team.team === userTeamName;
-                        const wr = (team.wins || 0) + (team.losses || 0) > 0
-                          ? ((team.wins || 0) / ((team.wins || 0) + (team.losses || 0))).toFixed(3) : '.000';
-                        let gb = '';
-                        if (index === 0) {
-                          gb = '-';
-                        } else {
-                          const leader = showingData[0];
-                          const gbVal = ((leader.wins - team.wins) + (team.losses - leader.losses)) / 2;
-                          gb = gbVal > 0 ? gbVal.toFixed(1) : '-';
-                        }
-                        return (
-                          <tr key={index} className={`border-b border-gray-700/20 ${isUser ? 'bg-blue-900/20' : index % 2 === 0 ? 'bg-gray-800/20' : ''}`}>
-                            <td className="py-1.5 px-0.5 text-center">
-                              <span className={`text-xs font-bold ${index === 0 ? 'text-yellow-400' : index <= 2 ? 'text-gray-300' : 'text-gray-400'}`}>{index + 1}</span>
-                            </td>
-                            <td className="py-1.5 px-1">
-                              <span className={`text-xs ${isUser ? 'text-yellow-300 font-bold' : 'text-gray-200'}`}>
-                                {team.team}{isUser && <span className="text-xs text-blue-400 ml-1">you</span>}
-                              </span>
-                            </td>
-                            <td className="py-1.5 px-0.5 text-center text-xs text-gray-300">{(team.wins || 0) + (team.losses || 0) + (team.draws || 0)}</td>
-                            <td className="py-1.5 px-0.5 text-center text-xs text-green-400 font-bold">{team.wins || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center text-xs text-red-400">{team.losses || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center text-xs text-gray-300">{team.draws || 0}</td>
-                            <td className="py-1.5 px-0.5 text-center text-xs font-mono text-gray-300">{wr}</td>
-                            {activeTab === 'fall' && <td className="py-1.5 px-0.5 text-center text-xs text-gray-300">{gb}</td>}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="online online-desktop online-embed">
+                  <SoloStandings
+                    title={showingTitle}
+                    rows={showingData}
+                    userTeamName={userTeamName}
+                    withRates={false}
+                    showGap={activeTab === 'fall'}
+                    gapOf={(team, index) => {
+                      if (index === 0) return '—';
+                      const leader = showingData[0];
+                      const gbVal = ((leader.wins - team.wins) + (team.losses - leader.losses)) / 2;
+                      return gbVal > 0 ? gbVal.toFixed(1) : '—';
+                    }}
+                    tabs={hasBothSeasons ? (
+                      <Segments
+                        label="春季・秋季"
+                        value={activeTab}
+                        onChange={setUniStandingsTab}
+                        items={[{ id: 'spring', label: springLabel }, { id: 'fall', label: fallLabel }]}
+                      />
+                    ) : null}
+                  />
                 </div>
                 {renderPlayoffBracket()}
               </div>
@@ -3036,7 +2893,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
           {newsFeed.length > 0 && (
             <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-gray-700/30 mt-3">
               <h2 className="text-sm font-bold text-white mb-2 flex items-center gap-1.5">
-                <span className="text-yellow-400">📰</span> ニュース＆状況
+                ニュース＆状況
                 <button onClick={() => setShowNewspaper(true)} className="btn-warn ml-auto text-xs px-2 py-0.5 rounded-lg border transition-colors">
                   スポーツ新聞
                 </button>
@@ -3060,7 +2917,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
           {attentionNotes.length > 0 && (
             <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-amber-700/30 mt-3" data-testid="attention-notes">
               <h2 className="text-sm font-bold text-white mb-2 flex items-center gap-1.5">
-                <span className="text-amber-400">📌</span> 気になる所
+                気になる所
                 {onOpenRoster && (
                   <button type="button" onClick={onOpenRoster} className="btn-secondary ml-auto text-xs px-2 py-0.5 rounded-lg">編成へ</button>
                 )}
@@ -3264,7 +3121,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
                   className="text-sm font-bold text-blue-400 mb-2 flex items-center gap-1.5 cursor-pointer select-none"
                   onClick={() => setShowUniversityLeagues(prev => !prev)}
                 >
-                  <span>🎓</span> 大学リーグ
+                  大学リーグ
                   <span className="text-xs text-gray-400 ml-1">({uniLeagues.length}リーグ)</span>
                   <span className="text-xs text-gray-400 ml-auto">{showUniversityLeagues ? '▲' : '▼'}</span>
                 </h2>
@@ -3505,7 +3362,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
                 <div className="bg-gradient-to-b from-gray-800 to-gray-900 rounded-2xl p-3 shadow-xl border border-gray-700/30 mt-3" data-testid="other-worlds">
                   <h2 className="text-sm font-bold text-gray-200 flex items-center gap-1.5 cursor-pointer select-none"
                     onClick={() => setShowOtherWorlds(v => !v)}>
-                    <span>🗺️</span> ほかの球界
+                    ほかの球界
                     <span className="text-xs text-gray-400 font-normal">（{otherNodes.map(x => OTHER_WORLD_LABEL[x.key]).join('・')}）</span>
                     <span className="text-xs text-gray-400 ml-auto">{showOtherWorlds ? '▲' : '▼'}</span>
                   </h2>

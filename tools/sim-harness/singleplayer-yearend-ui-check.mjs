@@ -426,7 +426,11 @@ async function runIndependent(page, t) {
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await t.campToOpening();
-  assert.ok(await page.getByText(new RegExp(`⚾\\s*${renamed}`)).count() > 0, '2年目のサイドバーの自チームが改名した名前でない');
+  // ⚠ 左メニューの見出しは球団名だけ（#14 の1段目でオンラインと同じ見た目にして「⚾」を外した）
+  assert.ok(
+    (await page.getByRole('heading', { name: renamed, exact: true }).count()) > 0,
+    '2年目のサイドバーの自チームが改名した名前でない',
+  );
   await t.checkSecondYear({ league: true });
 }
 

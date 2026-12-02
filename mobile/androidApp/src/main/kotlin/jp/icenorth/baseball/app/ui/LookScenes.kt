@@ -2,15 +2,7 @@ package jp.icenorth.baseball.app.ui
 
 import jp.icenorth.baseball.shared.otherGameCards
 import jp.icenorth.baseball.shared.OtherGame
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,12 +38,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +57,9 @@ import jp.icenorth.baseball.shared.LeagueView
 import jp.icenorth.baseball.shared.LiveScene
 import jp.icenorth.baseball.shared.NEUTRAL_LOOK
 import jp.icenorth.baseball.shared.TodaySide
+import jp.icenorth.baseball.shared.TodayStarter
+import jp.icenorth.baseball.shared.TodayGame
+import jp.icenorth.baseball.shared.homeCrowd
 import jp.icenorth.baseball.shared.at
 import jp.icenorth.baseball.shared.hasLivePlays
 import jp.icenorth.baseball.shared.str
@@ -80,7 +77,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 
 // ============================================================
-// 新しい見た目（試作）段3: 試合タブの頭の「今日の一戦」の札と、試合の詳しい画面の打席速報。
+// 新しい見た目段3: 試合タブの頭の「今日の一戦」の札と、試合の詳しい画面の打席速報。
 // Web 版 `src/online/look/TodayGame.jsx`・`LivePlays.jsx` と同じ中身（文と絵は共通部の
 // `TodayGame.kt`・`LookPlay.kt`・`LookScene.kt`。Web と答え合わせしてある）。
 // ⚠ **切のときは何も出さない**（試合タブも試合の画面も今までと同じ）。表示専用。
@@ -126,11 +123,56 @@ fun PlayField(scene: LiveScene, home: String, modifier: Modifier = Modifier) {
     LookCanvas(art, modifier.aspectRatio(160f / 136f).semantics { contentDescription = "球場の図（走者と打球）" }.testTag("field-art"))
 }
 
+/** 札1枚の中身（自分の試合、または同じ日のほかの試合）。Web 版 `TodayGame.jsx` の `slides` */
+private data class TodaySlide(
+    val key: String,
+    val own: Boolean,
+    val title: String,
+    val whenText: String,
+    val place: String,
+    val home: String,
+    val city: String,
+    val crowd: Double,
+    val note: String,
+    val left: TodaySide,
+    val right: TodaySide,
+    val label: String,
+)
+
+/** 札の中身を切り替える間隔（Web 版 `OTHER_GAMES_MS` と同じ） */
+private const val OTHER_GAMES_MS = 4000L
+
+/** ほかの試合の1枚を、札の形（左がビジター・右が本拠地）にそろえる。Web 版 `otherSlide` */
+private fun otherSlide(view: LeagueView, card: TodayGame, g: OtherGame): TodaySlide {
+    fun side(team: String, record: String, starter: String?) = TodaySide(
+        team, record, null, 0,
+        starter?.let { TodayStarter(id = null, name = it, age = null, condition = null, mark = "先発予定", line = "") },
+    )
+    return TodaySlide(
+        key = g.id?.toString() ?: "${g.away}-${g.home}",
+        own = false,
+        title = "ほかの試合",
+        whenText = card.whenText,
+        place = g.city,
+        home = g.home,
+        city = g.city,
+        crowd = homeCrowd(view, g.home),
+        note = "",
+        left = side(g.away, g.awayRecord, g.awayStarter),
+        right = side(g.home, g.homeRecord, g.homeStarter),
+        label = "${view.teamLabel(g.away)}対${view.teamLabel(g.home)}",
+    )
+}
+
 /**
  * 「今日の一戦」の札（試合タブの頭）。今日の試合が無い日は次の試合を「次の一戦」として出す。
  * ⚠ 縦は詰めてある（先方要望 #8）。球団は横並び（マーク・名前・順位）、ひとことは VS の下、
  *    「スタメンを見る」は見出しの右。Web 版 `TodayGame.jsx` と同じ形
- * ⚠ 札の下に、同じ日のほかの試合を重ねて見せ、数秒ごとにめくる（`OtherGamesStack`）
+ * ⚠ **札は1枚で、中身が 自分の試合 → 同じ日のほかの試合 → … と数秒ごとに切り替わる**（Web と同じ。
+ *    いしだ 2026-11-28「自分の試合のところを切り替わってほしい」、2026-11-29 アプリにも）。
+ *    球場の絵もその試合の本拠地に替わる。顔・成績・ひとこと・「スタメンを見る」は自分の試合だけで、
+ *    ほかの試合では場所だけ取る（切り替えても札の高さが変わらない）。下の点を押すとその試合へ
+ * ⚠ 日が進んで自分の試合が替わったら1枚目から（番号を持ち越すと、試合が減ったとき範囲の外を読む）
  * @param onLineup 「スタメンを見る」で開く画面（null ならボタンを出さない）
  */
 @Composable
@@ -138,67 +180,109 @@ fun TodayGameCard(view: LeagueView, onLineup: (() -> Unit)?) {
     val look = LocalLook.current
     if (!look.on) return
     val card = remember(view) { todayGameCard(view) } ?: return
-    val others = remember(view) { otherGameCards(view) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LookNight).testTag("today-game")) {
-            StadiumBackdrop(card.home, card.city, card.crowd, Modifier.matchParentSize())
-            Column {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
-                        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${card.title}　${card.whenText}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(card.place, fontSize = 11.sp, color = Slate300, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (onLineup != null) {
-                        Button(
-                            onClick = onLineup,
-                            colors = ButtonDefaults.buttonColors(containerColor = LookGold, contentColor = LookGoldInk),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                            modifier = Modifier.height(30.dp),
-                        ) { Text("スタメンを見る ›", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    }
+    val slides = remember(view, card) {
+        listOf(
+            TodaySlide("own", true, card.title, card.whenText, card.place, card.home, card.city, card.crowd, card.note, card.own, card.foe, card.title),
+        ) + otherGameCards(view).map { otherSlide(view, card, it) }
+    }
+    val count = slides.size
+    var index by remember(card.whenText, card.title) { mutableIntStateOf(0) }
+    val slide = slides.getOrNull(index % count) ?: slides[0]
+    val at = slides.indexOf(slide)
+    LaunchedEffect(count, index, card.whenText, card.title) {
+        if (count < 2) return@LaunchedEffect
+        delay(OTHER_GAMES_MS)
+        index = (at + 1) % count
+    }
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LookNight).testTag("today-game")
+            .semantics { contentDescription = slide.label },
+    ) {
+        StadiumBackdrop(slide.home, slide.city, slide.crowd, Modifier.matchParentSize())
+        Column {
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                    .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "${slide.title}　${slide.whenText}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    // 場所が無いときも1行ぶん取る（高さをそろえる）
+                    Text(slide.place.ifEmpty { " " }, fontSize = 11.sp, color = Slate300, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TodaySideBlock(view, card.own, right = false, Modifier.weight(1f))
-                    Column(Modifier.widthIn(max = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "VS",
-                            fontFamily = LookGraduate,
-                            fontSize = 26.sp,
-                            color = LookGold,
-                            style = TextStyle(shadow = Shadow(Color(0xFFB45309), androidx.compose.ui.geometry.Offset(0f, 4f), 0f)),
-                        )
-                        if (card.note.isNotEmpty()) {
-                            Text(
-                                card.note,
-                                fontSize = 10.sp,
-                                color = Color.White,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                modifier = Modifier.background(LookNight.copy(alpha = 0.8f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                if (onLineup != null) {
+                    // ほかの試合では押せない形で場所だけ取る（見出しの高さをそろえる）
+                    Button(
+                        onClick = onLineup,
+                        enabled = slide.own,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LookGold,
+                            contentColor = LookGoldInk,
+                            disabledContainerColor = Color.Transparent,
+                            disabledContentColor = Color.Transparent,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                        modifier = Modifier.height(30.dp).alpha(if (slide.own) 1f else 0f),
+                    ) { Text("スタメンを見る ›", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TodaySideBlock(view, slide.left, right = false, Modifier.weight(1f))
+                Column(Modifier.widthIn(max = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "VS",
+                        fontFamily = LookGraduate,
+                        fontSize = 26.sp,
+                        color = LookGold,
+                        style = TextStyle(shadow = Shadow(Color(0xFFB45309), androidx.compose.ui.geometry.Offset(0f, 4f), 0f)),
+                    )
+                    // ひとことが無いときも場所だけ取る（高さをそろえる）
+                    Text(
+                        slide.note.ifEmpty { " " },
+                        fontSize = 10.sp,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        modifier = (if (slide.note.isNotEmpty()) Modifier.background(LookNight.copy(alpha = 0.8f), RoundedCornerShape(6.dp)) else Modifier)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                TodaySideBlock(view, slide.right, right = true, Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StarterBlock(slide.left, right = false, face = slide.own, Modifier.weight(1f))
+                StarterBlock(slide.right, right = true, face = slide.own, Modifier.weight(1f))
+            }
+            if (count > 1) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("today-dots"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                ) {
+                    slides.forEachIndexed { i, s ->
+                        // 押せる広さは 24dp（点そのものは小さく描く）
+                        Box(
+                            Modifier.size(24.dp).clip(CircleShape).clickable { index = i }
+                                .semantics { contentDescription = s.label; selected = i == at },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.size(width = if (i == at) 18.dp else 8.dp, height = 8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (i == at) LookGold else Color(0xFF475569)),
                             )
                         }
                     }
-                    TodaySideBlock(view, card.foe, right = true, Modifier.weight(1f))
-                }
-                Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StarterBlock(card.own, right = false, Modifier.weight(1f))
-                    StarterBlock(card.foe, right = true, Modifier.weight(1f))
                 }
             }
         }
-        OtherGamesStack(view, others)
     }
 }
 
@@ -233,108 +317,9 @@ private fun TodaySideBlock(view: LeagueView, side: TodaySide, right: Boolean, mo
     }
 }
 
-/** ほかの試合をめくる間隔（Web 版 `OTHER_GAMES_MS` と同じ） */
-private const val OTHER_GAMES_MS = 4000L
-
-/**
- * 同じ日のほかの試合。カードを重ねて1枚ずつ見せ、`OTHER_GAMES_MS` ごとに次へめくる（先方要望 #8）。
- * ⚠ 点を押すとその試合へ（押したところから、また数秒ごとにめくる）
- */
-@Composable
-private fun OtherGamesStack(view: LeagueView, games: List<OtherGame>) {
-    if (games.isEmpty()) return
-    val count = games.size
-    var index by remember(games) { mutableIntStateOf(0) }
-    val at = index % count
-    LaunchedEffect(games, index) {
-        if (count < 2) return@LaunchedEffect
-        delay(OTHER_GAMES_MS)
-        index = (index + 1) % count
-    }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LookNight).padding(horizontal = 10.dp, vertical = 8.dp).testTag("other-games"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ほかの試合", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("${at + 1}/$count", fontSize = 11.sp, color = Slate400)
-        }
-        // 後ろに重なっている札（2枚まで）の縁を少しずつずらして見せる
-        Box(Modifier.fillMaxWidth()) {
-            val behind = minOf(2, count - 1)
-            for (k in behind downTo 1) {
-                Box(
-                    Modifier.matchParentSize()
-                        .padding(start = (6 * k).dp, end = (6 * k).dp, top = (5 * k).dp)
-                        .offset(y = (5 * k).dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1E293B).copy(alpha = if (k == 1) 0.7f else 0.4f)),
-                )
-            }
-            AnimatedContent(
-                targetState = at,
-                transitionSpec = {
-                    (slideInVertically { it / 3 } + fadeIn(tween(500))) togetherWith (slideOutVertically { -it / 2 } + fadeOut(tween(400)))
-                },
-                label = "ほかの試合",
-            ) { i -> OtherGameFace(view, games[i]) }
-        }
-        if (count > 1) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-                games.forEachIndexed { i, g ->
-                    Box(
-                        Modifier.size(width = if (i == at) 18.dp else 8.dp, height = 8.dp)
-                            .clip(CircleShape)
-                            .background(if (i == at) LookGold else Color(0xFF475569))
-                            .clickable { index = i }
-                            .semantics { contentDescription = "${view.teamLabel(g.away)}対${view.teamLabel(g.home)}" },
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
-private fun OtherGameFace(view: LeagueView, g: OtherGame) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF273449)).padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TeamMark(g.away, size = 28.dp)
-                Column {
-                    Text(view.teamLabel(g.away), fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(g.awayRecord, fontSize = 10.sp, color = Slate300, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("VS", fontFamily = LookGraduate, fontSize = 16.sp, color = LookGold)
-                Text(g.city.ifEmpty { "ホーム" }, fontSize = 10.sp, color = Slate400, maxLines = 1)
-            }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
-                Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.End) {
-                    Text(view.teamLabel(g.home), fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(g.homeRecord, fontSize = 10.sp, color = Slate300, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                TeamMark(g.home, size = 28.dp)
-            }
-        }
-        Text(
-            "先発　${g.awayStarter ?: "未定"}　−　${g.homeStarter ?: "未定"}",
-            fontSize = 11.sp,
-            color = Slate300,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun StarterBlock(side: TodaySide, right: Boolean, modifier: Modifier) {
+private fun StarterBlock(side: TodaySide, right: Boolean, face: Boolean, modifier: Modifier) {
     val s = side.starter
     val accent = lookColor(LocalLook.current.teamLook(side.team)?.c2) ?: Slate400
     Row(
@@ -347,15 +332,17 @@ private fun StarterBlock(side: TodaySide, right: Boolean, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (right) Arrangement.spacedBy(8.dp, Alignment.End) else Arrangement.spacedBy(8.dp),
         ) {
-            // ⚠ 名前だけの先発（古いビュー）も、Web と同じく名前を種にして顔を出す
-            val face: @Composable () -> Unit = { s?.let { PlayerFace(it.id?.toString() ?: it.name, it.age, it.condition, size = 40.dp, team = side.team) } }
-            if (!right) face()
+            // ⚠ 名前だけの先発（古いビュー）も、Web と同じく名前を種にして顔を出す。
+            //    ほかの試合（`face` が false）は名前しか無いので顔を出さない（Web と同じ）
+            val faceView: @Composable () -> Unit = { if (face) s?.let { PlayerFace(it.id?.toString() ?: it.name, it.age, it.condition, size = 40.dp, team = side.team) } }
+            if (!right) faceView()
             Column(Modifier.weight(1f, fill = false), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
                 Text(s?.mark ?: "先発", fontSize = 10.sp, color = Slate400)
                 Text(s?.name ?: "未定", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                s?.line?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 11.sp, color = Slate300, maxLines = 1) }
+                // 成績の行は無くても場所を取る（切り替えても札の高さが変わらない）
+                Text(s?.line?.takeIf { it.isNotEmpty() } ?: " ", fontSize = 11.sp, color = Slate300, maxLines = 1)
             }
-            if (right) face()
+            if (right) faceView()
         }
         if (right) Box(Modifier.width(5.dp).fillMaxHeight().background(accent))
     }

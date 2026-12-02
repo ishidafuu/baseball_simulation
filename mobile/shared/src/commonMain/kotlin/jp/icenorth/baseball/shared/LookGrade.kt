@@ -3,7 +3,7 @@ package jp.icenorth.baseball.shared
 import kotlinx.serialization.json.JsonObject
 
 /**
- * 新しい見た目（試作）: 成績の数字に付ける S〜F の札（リーグ平均との比）。
+ * 新しい見た目: 成績の数字に付ける S〜F の札（リーグ平均との比）。
  * Web 版 `src/online/look/statGrade.js` の写し。区切りを変えたら両方を直し、
  * `node mobile/tools/expect-look.mjs > mobile/shared/src/jvmTest/resources/look-expected.json` で期待値を書き出し直す
  * （答え合わせは `LookTest.gradesMatchWeb`）。

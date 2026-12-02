@@ -1,5 +1,5 @@
 // ============================================================
-// 新しい見た目（試作）段3: 「今日の一戦」の札の中身（`TodayGame.jsx`）。ビューから作る。
+// 新しい見た目段3: 「今日の一戦」の札の中身（`TodayGame.jsx`）。ビューから作る。
 //
 // ⚠ 試合はビューの `nextGames`（近い順。自球団の試合だけ）の先頭。今日の日付の試合なら
 //    「今日の一戦」、先の試合なら「次の一戦」（休養日・手続きの日）。
@@ -82,25 +82,13 @@ export function todayGameCard(view) {
   const weekday = d.year ? DAYS[new Date(Date.UTC(d.year, (d.month || 1) - 1, d.day || 1)).getUTCDay()] : '';
   const sideOf = (team) => {
     const isHome = team === game.home;
-    const info = isHome ? game.homeStarterInfo : game.awayStarterInfo;
-    const name = info?.name || (isHome ? game.homeStarter : game.awayStarter) || null;
-    const mark = isHome ? game.homeStarterMark : game.awayStarterMark;
     const standing = standingOf(view, team);
     return {
       team,
       record: standing.record,
       standing,
       color: teamLook(team)?.c2 || '#94a3b8',
-      starter: name
-        ? {
-            id: info?.id ?? null,
-            name,
-            age: info?.age,
-            condition: info?.condition,
-            mark: mark === 'fixed' ? '予告先発' : '先発予定',
-            line: info ? starterLine(info) : '',
-          }
-        : null,
+      starter: starterOf(game, isHome),
     };
   };
   const own = sideOf(view.teamName);
@@ -120,14 +108,49 @@ export function todayGameCard(view) {
   };
 }
 
+/**
+ * 試合の行（`nextGames`・`upcoming`。先発予定を重ねたもの）から、片方の先発。名前が無ければ null。
+ * `line` は今季成績の1行（成績が載っていなければ空）
+ */
+function starterOf(game, isHome) {
+  const info = isHome ? game.homeStarterInfo : game.awayStarterInfo;
+  const name = info?.name || (isHome ? game.homeStarter : game.awayStarter) || null;
+  if (!name) return null;
+  const mark = isHome ? game.homeStarterMark : game.awayStarterMark;
+  return {
+    id: info?.id ?? null,
+    name,
+    age: info?.age,
+    condition: info?.condition,
+    mark: mark === 'fixed' ? '予告先発' : '先発予定',
+    line: info ? starterLine(info) : '',
+  };
+}
+
+/**
+ * ほかの試合の両先発（顔と「〇勝〇敗 防〇」まで。自分の試合の札と同じ形）。
+ * ⚠ **Web の札だけ**が使う（2026-12-01 いしだ「自チーム以外の対戦カードの先発投手成績も表示して」）。
+ *    `otherGameCards` の出力は変えていない（アプリの `TodayGame.kt` の写し元。`expect-look.mjs` が答え合わせする）。
+ *    成績はビューの `upcoming` に重ねてある（`server/projection.mjs`）。古いサーバーで載っていなければ名前だけ
+ * @param game `otherGameCards` の1つ（`id`・`home`・`away`）
+ * @returns `{ home, away }`（`starterOf` の形）
+ */
+export function otherStarters(view, game) {
+  const row = (view?.upcoming || []).find((g) => g.id != null && g.id === game.id) || null;
+  const named = (name) => (name ? { id: null, name, mark: '先発予定', line: '' } : null);
+  return {
+    home: row ? starterOf(row, true) : named(game.homeStarter),
+    away: row ? starterOf(row, false) : named(game.awayStarter),
+  };
+}
+
 /** 連勝はプラス・連敗はマイナス（客の入り） */
 const streakValue = (s) => (!s ? 0 : s.kind === 'W' ? s.count : s.kind === 'L' ? -s.count : 0);
 
 /**
  * その球団の本拠地の客の入り（球場の絵の観客の量）。`todayGameCard` の `crowd` と同じ物差し。
- * ⚠ **Web の札だけ**が使う（2026-11-28。ほかの試合を大きい札に切り替えて見せるとき、その試合の
- *    本拠地の絵を描くため）。`otherGameCards` の出力は変えていない（あちらはアプリの
- *    `TodayGame.kt` の写し元で、`expect-look.mjs` が答え合わせする）
+ * ⚠ ほかの試合を札1枚に切り替えて見せるとき、その試合の本拠地の絵を描くため（2026-11-28）。
+ *    アプリの `TodayGame.kt` の `homeCrowd` の写し元（`expect-look.mjs` がほかの試合ごとに答え合わせする）
  */
 export function homeCrowd(view, home) {
   const standing = standingOf(view, home);

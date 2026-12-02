@@ -1,4 +1,4 @@
-// アプリの共通部（Kotlin の Look.kt・LookArt.kt・LookScene.kt・LookPlay.kt・TodayGame.kt・LookStory.kt・LookGrade.kt・LookLogo.kt）に写した「新しい見た目（試作）」の表と描く手順が
+// アプリの共通部（Kotlin の Look.kt・LookArt.kt・LookScene.kt・LookPlay.kt・TodayGame.kt・LookStory.kt・LookGrade.kt・LookLogo.kt）に写した「新しい見た目」の表と描く手順が
 // Web 版（src/online/look/）と同じ答えを出すかの検査用に、期待値を書き出す。
 //   node mobile/tools/expect-look.mjs > mobile/shared/src/jvmTest/resources/look-expected.json
 // CI は `--check`（Web 版だけ直したときに気づく）。答え合わせは `LookTest`。
@@ -10,7 +10,7 @@ import { generatePyramidTeams } from '../../src/online/pyramidLeague.js';
 import { stadiumArt, fieldArt, crowdLevel, stadiumScene } from '../../src/online/look/sceneArt.js';
 import { liveScenes, highlightIndexes, playPhrase, basesText, hasLivePlays, orderPosition } from '../../src/online/look/playByPlay.js';
 import { playTone } from '../../src/online/gamePlays.js';
-import { todayGameCard, otherGameCards } from '../../src/online/look/todayGame.js';
+import { todayGameCard, otherGameCards, homeCrowd } from '../../src/online/look/todayGame.js';
 import { reporterOf, reporterChat, eventScene } from '../../src/online/look/story.js';
 import { leagueBaseline, statGrade } from '../../src/online/look/statGrade.js';
 import { logoArt, logoLayersFor, logoNeedsIcons } from '../../src/online/look/logoArt.js';
@@ -157,6 +157,14 @@ const live = games.map((game) => {
     scenes: list.map((s) => ({
       ...s,
       batter: undefined,
+      // 打席の左右・投げる手は Web の「動きで見る」だけが使う（アプリには写していない。2026-12-01）
+      pitcherThrows: undefined,
+      batterBats: undefined,
+      // 投手・カウントは Web の情報欄（`liveBoard.js`）だけが使う（アプリには写していない。2026-12-01）
+      pitcher: undefined,
+      count: undefined,
+      swung: undefined,
+      pitches: undefined,
       batterId: s.batter?.id ?? null,
       batterName: s.batter ? s.batter.name : null,
       scoreBefore: [s.scoreBefore.away, s.scoreBefore.home],
@@ -221,7 +229,8 @@ const today = [
   { nextGames: [{ ...baseView.nextGames[0], homeStarterInfo: { id: 3, name: '先発い', wins: 2, losses: 1, era: 81 / 40 }, awayStarterInfo: { id: 2, name: '先発あ', wins: 1, losses: 0, era: 189 / 120 } }] },
 ].map((patch) => {
   const card = todayGameCard({ ...baseView, ...patch });
-  const others = otherGameCards({ ...baseView, ...patch });
+  // ほかの試合の札の球場の客の入り（`homeCrowd`。札1枚で切り替えるときに球場の絵を替える）も照らす
+  const others = otherGameCards({ ...baseView, ...patch }).map((g) => ({ ...g, crowd: homeCrowd({ ...baseView, ...patch }, g.home) }));
   if (!card) return { patch, card: null, others };
   const side = ({ team, record, standing, starter }) => ({ team, record, rank: standing.rank, teams: standing.teams, starter });
   return { patch, card: { ...card, own: side(card.own), foe: side(card.foe) }, others };

@@ -250,6 +250,17 @@ assert.deepEqual(
   '比較対象がなければ判定しない',
 );
 assert.deepEqual(performanceFor({}).pitching.labels, []);
+// --- 経歴の文の中の球団名も表示名に替える（いしだ 2026-11-30「チーム名を変更しても旧チーム名のまま表示されます」）
+//     経歴には「新潟ブルズ入団」のように内部名に語を足した文で残るものがあり、名前ちょうどの引き直しでは替わらなかった
+{
+  const { setTeamLabels, teamLabelText } = await import('../../src/online/gameText.js');
+  setTeamLabels({ 新潟ブルズ: { label: '津田沼ラプリ' }, 新潟: { label: '新潟' } });
+  assert.equal(teamLabelText('新潟ブルズ'), '津田沼ラプリ');
+  assert.equal(teamLabelText('新潟ブルズ入団'), '津田沼ラプリ入団', '経歴の「〇〇入団」が古い球団名のまま');
+  assert.equal(teamLabelText('札幌第一高'), '札幌第一高');
+  setTeamLabels({});
+}
+
 console.log(
   'online-label-check PASS（基本ラベル・欠損/0/出場量・四球団の加重平均・正負/排他/上限・投打両方・非破壊・乱数不使用）',
 );

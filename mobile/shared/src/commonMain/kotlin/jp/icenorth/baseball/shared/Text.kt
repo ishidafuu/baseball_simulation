@@ -53,6 +53,21 @@ fun formatTurn(date: GameDate?, turns: Int = SEASON_TURNS): String {
 }
 
 fun LeagueView.teamLabel(name: String): String = teamLabels[name]?.label ?: name
+
+/**
+ * 文の中の球団の内部名を表示名に替える（`teamLabel` は名前ちょうどのときだけ）。
+ * 経歴には「新潟ブルズ入団」のように内部名に語を足した文で残るものがあり、名前を変えても古い名前のまま出ていた
+ * （いしだ 2026-11-30）。長い名前から先に替える。Web 版 `src/online/gameText.js` の `teamLabelText` と同じ。
+ */
+fun LeagueView.teamLabelText(text: String): String {
+    teamLabels[text]?.label?.let { return it }
+    var out = text
+    teamLabels.entries
+        .mapNotNull { (name, label) -> label.label?.takeIf { it.isNotEmpty() && it != name }?.let { name to it } }
+        .sortedByDescending { it.first.length }
+        .forEach { (name, shown) -> if (out.contains(name)) out = out.replace(name, shown) }
+    return out
+}
 fun LeagueView.teamShort(name: String): String = teamLabels[name]?.short ?: name
 
 /** 打率などの表記（.312）。打席が無ければ「-」 */

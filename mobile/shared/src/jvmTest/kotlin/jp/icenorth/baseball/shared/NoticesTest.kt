@@ -22,6 +22,7 @@ class NoticesTest {
     fun campCountsUntilAllRoundsAreDone() {
         val half = pendingProcedure(view("""{"phase":{"kind":"camp","deadline":"2026-11-08T00:00:00Z","camp":{"rounds":1,"total":4}}}"""))
         assertEquals("第2クール / 全4クール", half?.progress)
+        assertEquals("第2/4クール", half?.shortProgress)
         assertEquals("2026-11-08T00:00:00Z", half?.deadline)
         // ⚠ キャンプには「決定」が無い。4クール終えたら済み
         assertNull(pendingProcedure(view("""{"phase":{"kind":"camp","camp":{"rounds":4,"total":4}}}""")))

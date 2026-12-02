@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { dateTime } from './api.js';
-import { TICK_EVERY_MINUTES } from './tickHealth.js';
+import {
+  TICK_EVERY_MINUTES,
+  minutesBetween,
+  SQL_JOB,
+  SQL_RESPONSES,
+  SQL_REGISTER,
+  SQL_URL,
+  SQL_SETUP,
+} from './tickHealth.js';
 import { TURN_MINUTES } from './shared.js';
 
 // ============================================================
@@ -12,42 +20,14 @@ import { TURN_MINUTES } from './shared.js';
 //      ② 届いているのに予定の時刻を過ぎていないか
 //    を出し、止まっていれば **Supabase のどこを見て、何を流せば直るか** を SQL つきで出す。
 //    管理者はプログラマーではないので、手順は上から順にやれば済む形にする。
-// ⚠ SQL の中身は `supabase/cron.example.sql`・`supabase/migrations/202611300001_online_tick_seen.sql`
-//    と同じにすること（どちらかを変えたら両方を直す）。
+// ⚠ 画面に出す SQL は `tickHealth.js` に置く（`supabase/` の SQL と同じかを `online-tick-health-check` が照合する）。
 // ============================================================
 
 /** 画面を開いている間の読み直しの間隔（cron の刻みと同じ） */
 const RELOAD_MS = TICK_EVERY_MINUTES * 60 * 1000;
 
-const SQL_JOB = `select jobname, schedule, active, command
-from cron.job;`;
-
-const SQL_RESPONSES = `select created, status_code, left(content::text, 200) as body
-from net._http_response
-order by created desc limit 10;`;
-
-const SQL_REGISTER = `select cron.schedule('online-turn', '*/5 * * * *', $command$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'online_tick_url' limit 1),
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'online_cron_secret' limit 1)
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 290000
-  );
-$command$);`;
-
-const SQL_URL = `select name, decrypted_secret
-from vault.decrypted_secrets
-where name = 'online_tick_url';`;
-
-const SQL_SETUP = `alter table public.online_control
-  add column if not exists last_tick_at timestamptz;
-notify pgrst, 'reload schema';`;
-
 const ago = (from, now) => {
-  const minutes = Math.max(0, Math.round((Date.parse(now) - Date.parse(from)) / 60000));
+  const minutes = Math.max(0, Math.round(minutesBetween(from, now)));
   if (minutes < 60) return `${minutes}分前`;
   const hours = Math.floor(minutes / 60);
   return `${hours}時間${minutes % 60}分前`;

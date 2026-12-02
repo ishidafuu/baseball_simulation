@@ -9,6 +9,7 @@ import { AbilityValue } from './AbilityValue.jsx';
 import { AbilityLegend } from './GameUIComponents.jsx';
 import ConfirmBar from './ConfirmBar.jsx';
 import { naturalGrowthOf, naturalGrowthText, naturalGrowthColor, naturalGrowthTitle } from '../utils/naturalGrowth.js';
+import { formatEra } from '../utils/pitchingRates.js';
 
 // AI自動解雇のロスター調整パラメータ
 // 野手/投手の総合力（スカウト画面と同じ算出式）
@@ -250,9 +251,7 @@ const ContractScreen = ({ seasonData, allTeams, onComplete }) => {
                   //    数としては同じでも**割る順が違うぶん丸めがずれ**、.xx5 の境目に乗った投手で
                   //    キャンプの「前年成績」と 0.01 食い違っていた
                   //    （`check:ui:yearend` の独立リーグで 3.82 対 3.83 で落ちた。2026-11-26）。
-                  const era = pitching.inningsPitched > 0
-                    ? ((pitching.earnedRuns || 0) * 27 / pitching.inningsPitched).toFixed(2)
-                    : '-';
+                  const era = formatEra(pitching);
                   const pitchStr = `${pitching.wins || 0}勝${pitching.losses || 0}敗 ERA${era}`;
                   const batStr = `${avg} ${batting.homeruns || 0}HR ${batting.rbis || 0}打点`;
                   const statsStr = isPitcher ? pitchStr

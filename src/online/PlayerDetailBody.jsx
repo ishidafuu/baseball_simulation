@@ -4,7 +4,7 @@ import { statGroup, formatStat } from './statsView.js';
 import { POS } from './api.js';
 import { getZoneProfile, zoneHeatmap } from '../game/batterZone.js';
 import { getAbilityRank, getRankColor } from '../utils/constants.js';
-import { teamLabel } from './gameText.js';
+import { teamLabelText } from './gameText.js';
 import { withoutPlaceholderHighSchool } from '../utils/careerHistory.js';
 import { useLook } from './look/LookContext.jsx';
 import { StatWithGrade } from './look/Parts.jsx';
@@ -51,7 +51,8 @@ export function CareerLine({ player }) {
           {i > 0 && ' ← '}
           {/* ⚠ 年の無い経歴（高校・大学など）がある。`undefined年` と出さない */}
           {Number.isFinite(h.year) && <b>{h.year}年目 </b>}
-          {h.label ? teamLabel(h.label) : ''}
+          {/* ⚠ 名前ちょうどでなく文の中の球団名も替える（「新潟ブルズ入団」など。`teamLabelText`） */}
+          {h.label ? teamLabelText(h.label) : ''}
           {CAREER_LABEL[h.type] ? `（${CAREER_LABEL[h.type]}）` : ''}
         </span>
       ))}
@@ -137,7 +138,7 @@ function AbilityBlock({ title, note, rows, help }) {
               {/* ⚠ 数字にデータバーを添える（先方指摘 2026-11-16: 数字だけで見づらい）。
                   長さは段位と同じ物差し（球速・スタミナは0〜100に直す。`abilityBarPercent`）、
                   色は数字と同じ段位の色（`currentColor`） */}
-              {/* 新しい見た目（試作）: 段位の字を札で添える（数字・バーはそのまま） */}
+              {/* 新しい見た目: 段位の字を札で添える（数字・バーはそのまま） */}
               {look.on && typeof value === 'number' && (
                 <b className={`online-rank-chip ${rankColor}`} aria-hidden="true">
                   <span>{rank}</span>
@@ -168,7 +169,7 @@ const hasRecord = (player, category) =>
 
 export default function PlayerDetailBody({ player, shown, periodLabel, lookTeam }) {
   const isPitcher = player.position === 'pitcher';
-  // 新しい見た目（試作）: 成績の札（所属の分かる選手の今季だけ。通算・過去の年は平均が違う）
+  // 新しい見た目: 成績の札（所属の分かる選手の今季だけ。通算・過去の年は平均が違う）
   // `lookTeam` は開いた名簿の球団（スマホでほかの球団の名簿から開いたとき、行には札が出るのに
   // 小窓に出なかった。2026-11-24 監査）
   const look = useLook();

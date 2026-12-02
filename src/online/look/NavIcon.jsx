@@ -1,10 +1,9 @@
-// 新しい見た目（試作）: 目次（PC の左メニュー・スマホの下の帯とホームの近道）の小さな絵。
+// 新しい見た目: 目次（PC の左メニュー・スマホの下の帯とホームの近道）の小さな絵。
 //   字だけの目次は管理画面に見える（いしだ依頼 2026-11-24「アウトゲームの見た目をさらに」）。
 // ⚠ 入のときだけ描く。切のときは何も出さない（目次は今までどおり字だけ）。
 // ⚠ 絵は線だけ（色は字の色を受け継ぐ `currentColor`）。24×24 のますに線を引く手順をここに持つ。
 //    アプリは下の帯に自前の絵があるので写しは無い（Web だけ）。
 import React from 'react';
-import { useLook } from './LookContext.jsx';
 
 /** ページの id → 線の道のり（SVG の path の `d`） */
 const ICONS = {
@@ -50,8 +49,7 @@ export const hasNavIcon = (id) => Object.hasOwn(ICONS, id);
 
 /** 目次の絵。入のときだけ出す */
 export function NavIcon({ id, size = 16 }) {
-  const { on } = useLook();
-  if (!on || !hasNavIcon(id)) return null;
+  if (!hasNavIcon(id)) return null;
   return (
     <svg
       className="online-nav-icon"
@@ -75,8 +73,7 @@ export function NavIcon({ id, size = 16 }) {
  * @param glyph 切のときの字
  */
 export function NavGlyph({ id, glyph, label }) {
-  const { on } = useLook();
-  if (!on || !hasNavIcon(id)) return glyph;
+  if (!hasNavIcon(id)) return glyph;
   return (
     <>
       <NavIcon id={id} size={20} />

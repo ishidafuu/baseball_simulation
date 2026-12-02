@@ -345,12 +345,18 @@ try {
     // ⚠ 表はスコアボードと個人成績の2つ（先方指摘でスコアボードを足した）。個人成績の表を待つ
     await box.locator('table.online-record-table').waitFor();
     await box.getByRole('figure', { name: 'スコアボード' }).waitFor();
+    // 小窓が開く動き（新しい見た目）と字の読み込みが終わってから測る
+    await box.evaluate(async (el) => {
+      await document.fonts.ready;
+      await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    });
     // ⚠ スコアボードの高さぶんは縦に送ってよい（盤は横に収まること・個人成績と切替は今までどおり収まること）
     const board = await box.getByRole('figure', { name: 'スコアボード' }).evaluate((n) => ({
       height: n.getBoundingClientRect().height + parseFloat(getComputedStyle(n).marginBottom),
       fits: n.scrollWidth <= n.clientWidth + 1,
+      sizes: `${n.scrollWidth}/${n.clientWidth}`,
     }));
-    assert.ok(board.fits, `${width}px スコアボードが横に収まる`);
+    assert.ok(board.fits, `${width}px スコアボードが横に収まる（${board.sizes}）`);
     assert.ok(
       await box.evaluate(
         (node, extra) =>

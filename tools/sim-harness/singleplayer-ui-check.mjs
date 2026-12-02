@@ -237,6 +237,19 @@ try {
   await ui.click('ベンチ登録'); // 大学は試合のオーダーと並ぶ外側のタブ。以前は枠が半透明で紙が透けていた
   await groundContrast('編成のベンチ登録');
   await noAiWords('編成のベンチ登録');
+  // 1280px でベンチ登録の表が枠に収まり、右端の操作の列（外す・登録・⇄）が切れないこと（監査 2026-11-30。
+  // 2枚を横に並べていたので 1280px で37px・1024px で165px 隠れていた。1400px 未満は縦に積む）
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForFunction((w) => innerWidth === w, width);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const benchFit = await page.evaluate(() =>
+      [...document.querySelectorAll('.solo-bench-scroll')].map((el) => el.scrollWidth - el.clientWidth),
+    );
+    assert.ok(benchFit.length >= 2 && benchFit.every((over) => over <= 1),
+      `${width}px のベンチ登録の表が枠に収まらない（はみ出し ${JSON.stringify(benchFit)}px）`);
+  }
+  await page.setViewportSize({ width: 1400, height: 900 });
   await ui.click('試合のオーダー');
   await ui.click('スタメン設定');
   // 1280×720 でスタメン設定の表が横に送らずに収まること（オンラインPC版と同じ1枚の表。

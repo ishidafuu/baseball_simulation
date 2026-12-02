@@ -1,4 +1,4 @@
-/* 新しい見た目（試作）。⚠ 切のときに当たる指定を書かない: 絵の部品は切のとき描かれず、
+/* 新しい見た目。⚠ 切のときに当たる指定を書かない: 絵の部品は切のとき描かれず、
    見た目の差しかえは `.online.online-look` の下にだけ書く（`LookContext.jsx`）。 */
 /* 字はどれも `tools/look-fonts.py` で書き出したもの。⚠ 配布 HTML に埋め込まず `public/fonts/` に置く
    （入にした人だけが読む。日本語は1つ約450KB ある）。ライセンスも同じ場所にある */
@@ -81,6 +81,11 @@
 /* 球団マーク・顔と、隣の字との間 */
 .online.online-look .online-team-mark {
   margin: 0 4px;
+}
+/* スマホのスコアボードは 320px で横に収めたいので、マークの左の隙間を取る
+   （左右 4px のままだと 3px はみ出していた。2026-11-29） */
+.online.online-look .online-scoreboard.is-compact .online-team-mark {
+  margin: 0 3px 0 0;
 }
 .online.online-look .online-face {
   margin-right: 6px;
@@ -172,13 +177,22 @@
 /* ⚠ 縦は詰めてある（先方要望 #8）。上から 見出し・球団（横並び）・先発 の3段で、絶対位置は使わない */
 .online.online-look .online-today-game {
   position: relative;
+  /* 下の余白は前の「ほかの試合」の箱が持っていた 16px（ひとつの札にまとめた。2026-11-28） */
+  margin: 0 0 16px;
+  /* 札をめくるときの奥行き（`.online-today-page.is-leaving`） */
+  perspective: 1600px;
+  /* 下にのぞかせる札の縁（::before・::after の z-index: -1）を、外の地の後ろへ落とさない */
+  isolation: isolate;
+}
+/* 札の1枚（`TodayGame.jsx` の `Page`）。⚠ 2026-12-01 に札の見た目を外枠（`.online-today-game`）からここへ移した。
+   切り替えのときは前の1枚を上に重ねてめくるので、1枚ずつが球場の絵・角の丸み・影を持つ */
+.online.online-look .online-today-page {
+  position: relative;
   /* 中の字を札の幅で縮める（`cqi`。球団名） */
   container-type: inline-size;
   display: grid;
   /* 段の間 6 → 4px（2026-11-29 に球団を大きくしたぶん縦が伸びるので詰める。先方要望 #8 の縦の上限 230px） */
   gap: 4px;
-  /* 下の余白は前の「ほかの試合」の箱が持っていた 16px（ひとつの札にまとめた。2026-11-28） */
-  margin: 0 0 16px;
   padding: 0 0 12px;
   border-radius: 14px;
   overflow: hidden;
@@ -186,25 +200,69 @@
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
   isolation: isolate;
 }
-.online.online-look .online-today-game > .online-stadium-art {
+/* 重ねた札の束に見せる（ほかの試合があるときだけ。下に2枚ぶんの縁をのぞかせる） */
+.online.online-look .online-today-game.is-stack::before,
+.online.online-look .online-today-game.is-stack::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -5px;
+  height: 20px;
+  border-radius: 0 0 14px 14px;
+  background: #1e293b;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+  z-index: -1;
+}
+.online.online-look .online-today-game.is-stack::after {
+  left: 20px;
+  right: 20px;
+  bottom: -10px;
+  background: #0f172a;
+  z-index: -2;
+}
+/* めくる1枚: 今の1枚の上に重ね、上の辺を軸に手前へめくり上げて消す */
+@keyframes online-today-flip {
+  0% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotateX(-100deg) translateY(-6px);
+    opacity: 0;
+  }
+}
+.online.online-look .online-today-page.is-leaving {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transform-origin: 50% 0;
+  backface-visibility: hidden;
+  pointer-events: none;
+  animation: online-today-flip 0.55s cubic-bezier(0.45, 0, 0.7, 0.4) forwards;
+}
+.online.online-look .online-today-page > .online-stadium-art {
   position: absolute;
   inset: 0;
   z-index: -1;
 }
 /* ⚠ **札の直下の見出しだけ**（`> header`）。子孫の `header` で書くと、札の中に入れた部品の見出しにも
    当たる（2026-11-28、ほかの試合を札の中に入れた途中の形で、その見出しの 1/5 が左へ寄って暗い地が付いた） */
-.online.online-look .online-today-game > header {
+.online.online-look .online-today-page > header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 14px 8px 18px;
   background: linear-gradient(rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.25));
 }
-.online.online-look .online-today-game > header strong {
+.online.online-look .online-today-page > header strong {
   font: 17px/1.2 LookHead, var(--look-body-font);
   letter-spacing: 0.02em;
 }
-.online.online-look .online-today-game > header span {
+.online.online-look .online-today-page > header span {
   margin-right: auto;
   font-size: 13px;
   color: #cbd5e1;
@@ -362,20 +420,6 @@
    ⚠ 前はここに「ほかの試合」の小さい札を重ねてめくる規則（`.online-today-others`・
    `.online-today-stack`・`.online-today-other*`）があった。札は1枚になり、中身が切り替わる形にしたので消した。
    切り替わるたびに `key` で入れ直す球団と先発の段を、薄く出す */
-@keyframes online-today-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.online.online-look .online-today-game .online-today-vs,
-.online.online-look .online-today-game .online-today-starters {
-  animation: online-today-in 0.45s ease;
-}
 .online.online-look .online-today-dots {
   display: flex;
   justify-content: center;
@@ -400,10 +444,10 @@
   background: #fde68a;
 }
 @media (prefers-reduced-motion: reduce) {
-  /* 動きを減らす設定では、切り替えるだけで動かさない */
-  .online.online-look .online-today-game .online-today-vs,
-  .online.online-look .online-today-game .online-today-starters {
+  /* 動きを減らす設定では、切り替えるだけで動かさない（めくる1枚はそもそも重ねない。`TodayGame.jsx` の `reducedMotion`） */
+  .online.online-look .online-today-page.is-leaving {
     animation: none;
+    display: none;
   }
 }
 
@@ -447,17 +491,6 @@
   gap: 6px;
   font-size: 13px;
   color: #cbd5e1;
-}
-.online.online-look .online-live-outs i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: #334155;
-}
-.online.online-look .online-live-outs i[data-on] {
-  background: #f87171;
 }
 .online.online-look .online-field-art {
   display: block;
@@ -537,6 +570,324 @@
 .online.online-look .online-live-controls small {
   margin-left: auto;
   color: #94a3b8;
+}
+
+/* いつも出している情報欄（カウント・投手・打者・走者。`liveBoard.js`。先方 Issue #15） */
+.online.online-look .online-live-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  padding: 6px 12px 8px;
+  background: #101a2c;
+  border-top: 1px solid #1e293b;
+  font-size: 12px;
+}
+.online.online-look .online-live-board p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  margin: 0;
+}
+.online.online-look .online-live-board p > span {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #1e293b;
+  color: #94a3b8;
+  font-size: 11px;
+}
+.online.online-look .online-live-board strong {
+  color: #f8fafc;
+  font-size: 13px;
+}
+.online.online-look .online-live-board small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+.online.online-look .online-live-runners {
+  grid-column: 1 / -1;
+}
+.online.online-look .online-live-runners em {
+  margin-right: 8px;
+  color: #cbd5e1;
+  font-style: normal;
+}
+/* BSO（中継の並び。スコアボードの中。`LivePlays.jsx` の `Bso`） */
+.online.online-look .online-live-bso {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #0b1220;
+  font-size: 11px;
+}
+/* スコアボード: 走者の菱形と投手の球数（先方 Issue #17） */
+.online.online-look .online-live-bug {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.online.online-look .online-live-diamond rect {
+  fill: #334155;
+  stroke: #64748b;
+  stroke-width: 0.8;
+}
+.online.online-look .online-live-diamond rect[data-on] {
+  fill: #fde68a;
+  stroke: #fde68a;
+}
+.online.online-look .online-live-pitches {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* 投手交代・代打のテロップ */
+.online.online-look .online-live-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 5px 12px;
+  background: linear-gradient(90deg, #7c2d12, #131c2f);
+  color: #ffedd5;
+  font-size: 13px;
+}
+.online.online-look .online-live-alert b {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #fdba74;
+  color: #1c1917;
+  font-size: 12px;
+}
+.online.online-look .online-live-alert strong {
+  color: #ffffff;
+}
+.online.online-look .online-live-alert small {
+  color: #fde68a;
+}
+/* 勝負所の帯と、画面の色（要望 #17 の9。BGM の代わり） */
+.online.online-look .online-live-clutch {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 12px;
+  background: linear-gradient(90deg, #991b1b, #450a0a 70%, #131c2f);
+  color: #fee2e2;
+  font-size: 13px;
+  font-weight: 700;
+  animation: online-live-clutch-pulse 1.6s ease-in-out infinite;
+}
+.online.online-look .online-live-clutch b {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #fde047;
+  color: #450a0a;
+  font-size: 12px;
+}
+.online.online-look .online-live[data-clutch='on'] {
+  box-shadow: inset 0 0 0 2px rgb(239 68 68 / 0.75), inset 0 0 36px rgb(239 68 68 / 0.28);
+}
+@keyframes online-live-clutch-pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .online.online-look .online-live-clutch {
+    animation: none;
+  }
+}
+/* 実況の一言（結果のテロップの上） */
+.online.online-look .online-live-telop .online-live-call {
+  font: italic 900 15px/1.3 LookHead, var(--look-body-font);
+  color: #fde68a;
+  letter-spacing: 0.03em;
+}
+/* 打者の紹介（打席に入るとき） */
+.online.online-look .online-live-intro {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+}
+.online.online-look .online-live-intro > div {
+  display: grid;
+  gap: 2px;
+}
+.online.online-look .online-live-intro strong span {
+  margin-right: 8px;
+  color: #fde68a;
+  font-size: 13px;
+}
+.online.online-look .online-live-telop small.online-live-batted {
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+/* 状況の数字（打者の紹介の下。得点圏打率・この投手との対戦。要望 #17 の8） */
+.online.online-look .online-live-telop small.online-live-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.online.online-look .online-live-facts span {
+  padding: 0 6px;
+  border: 1px solid #334155;
+  border-radius: 3px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+/* 記録達成（今季N号。区切りの号は大きく） */
+.online.online-look .online-live-telop .online-live-milestone {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 3px;
+  background: #fde68a;
+  color: #451a03;
+  font-size: 12px;
+}
+.online.online-look .online-live-telop .online-live-milestone[data-big] {
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  font-size: 15px;
+  box-shadow: 0 0 12px rgb(253 224 71 / 0.6);
+}
+/* 試合終了のまとめ */
+.online.online-look .online-live-final {
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #172036, #0b1220);
+  color: #e2e8f0;
+}
+.online.online-look .online-live-final p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+}
+.online.online-look .online-live-final p b {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #e2e8f0;
+  color: #0b1220;
+  font-size: 12px;
+}
+.online.online-look .online-live-final p span {
+  font: 900 18px/1.2 LookHead, var(--look-body-font);
+  font-variant-numeric: tabular-nums;
+}
+.online.online-look .online-live-final p em {
+  color: #fde68a;
+  font-style: normal;
+  font-weight: 700;
+}
+.online.online-look .online-live-final dl {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font-size: 13px;
+}
+.online.online-look .online-live-final dl div {
+  display: flex;
+  gap: 8px;
+}
+.online.online-look .online-live-final dt {
+  min-width: 3.5em;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.online.online-look .online-live-final [data-mark='勝'] dt {
+  color: #f87171;
+}
+.online.online-look .online-live-final [data-mark='敗'] dt {
+  color: #60a5fa;
+}
+.online.online-look .online-live-final dd {
+  margin: 0;
+}
+/* チェンジのたびのラインスコア */
+.online.online-look .online-live-linescore {
+  width: calc(100% - 24px);
+  margin: 8px 12px 0;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.online.online-look .online-live-linescore th,
+.online.online-look .online-live-linescore td {
+  padding: 3px 4px;
+  border-bottom: 1px solid #1e293b;
+  color: #cbd5e1;
+  text-align: center;
+}
+.online.online-look .online-live-linescore tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+.online.online-look .online-live-linescore td.is-total {
+  color: #fde68a;
+  font-weight: 700;
+}
+.online.online-look .online-live-bso span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.online.online-look .online-live-bso b {
+  margin-right: 2px;
+  color: #94a3b8;
+}
+.online.online-look .online-live-bso i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #334155;
+}
+.online.online-look .online-live-bso i[data-on][data-kind='ball'] {
+  background: #4ade80;
+}
+.online.online-look .online-live-bso i[data-on][data-kind='strike'] {
+  background: #facc15;
+}
+.online.online-look .online-live-bso i[data-on][data-kind='out'] {
+  background: #f87171;
+}
+.online.online-look .online-live-board em.online-live-season,
+.online.online-look .online-live-board em.online-live-order {
+  color: #fde68a;
+  font-size: 11px;
+  font-style: normal;
+}
+.online.online-look .online-live-board em.online-live-order {
+  color: #cbd5e1;
+}
+/* K ボード（奪三振。見逃しは K を左右に返す） */
+.online.online-look .online-live-kboard {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+.online.online-look .online-live-kboard i {
+  display: inline-block;
+  min-width: 11px;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: #fde68a;
+  color: #0b1220;
+  font: 900 11px/14px LookHead, var(--look-body-font);
+  font-style: normal;
+  text-align: center;
+}
+.online.online-look .online-live-kboard i[data-looking] {
+  transform: scaleX(-1);
+}
+@media (max-width: 520px) {
+  .online.online-look .online-live-board {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---- 段4: 番記者のメモ（ホーム。`Story.jsx`） ----------------------------- */

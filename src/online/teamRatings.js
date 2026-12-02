@@ -87,7 +87,9 @@ export function teamRatings(players = [], lineup = null) {
     starters: mean(starterIds.map((id) => pitcherScore(byId.get(id), true))),
     relief: mean(relievers),
     offense: mean(fielders.map(({ p }) => hitterScore(p))),
-    defense: mean(fielders.map(({ p, position }) => fielderScore(p, position))),
+    // ⚠ 指名打者（一人用の DH 制。`position: 'dh'`）は守らないので守備に数えない（監査 2026-11-30。
+    //    本職でなければ適性0で、守備力の平均を下げていた）。オンラインは DH 制が無いので変わらない
+    defense: mean(fielders.filter(({ position }) => position !== 'dh').map(({ p, position }) => fielderScore(p, position))),
     speed: mean(fielders.map(({ p }) => n(p.physical?.speed))),
     bench: bench.length ? mean(bench) : 0,
   };

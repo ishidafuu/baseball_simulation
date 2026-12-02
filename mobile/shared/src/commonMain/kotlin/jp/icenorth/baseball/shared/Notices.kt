@@ -10,8 +10,11 @@ import kotlinx.serialization.json.JsonObject
 //    数え方を画面ごとに書くと、片方だけ「済んだ」扱いになって帯が消える、がおきる。
 // ============================================================
 
-/** いま自分が決める手続き。[progress] はキャンプの「第2クール / 全4クール」 */
-data class PendingProcedure(val kind: String, val label: String, val deadline: String?, val progress: String?)
+/**
+ * いま自分が決める手続き。[progress] はキャンプの「第2クール / 全4クール」（知らせの文）、
+ * [shortProgress] は上の帯に出す短い形「第2/4クール」（帯は1行で、長いと締め切りが「…」で切れていた）
+ */
+data class PendingProcedure(val kind: String, val label: String, val deadline: String?, val progress: String?, val shortProgress: String? = null)
 
 /**
  * いま自分が決める手続き。無ければ null。
@@ -38,7 +41,7 @@ fun pendingProcedure(raw: JsonObject?): PendingProcedure? {
         val done = phase.at("camp", "rounds").int() ?: 0
         val total = phase.at("camp", "total").int() ?: CAMP_ROUNDS
         if (done >= total) return null
-        return PendingProcedure(kind, PHASE_LABELS.getValue("camp"), deadline, "第${done + 1}クール / 全${total}クール")
+        return PendingProcedure(kind, PHASE_LABELS.getValue("camp"), deadline, "第${done + 1}クール / 全${total}クール", "第${done + 1}/${total}クール")
     }
     if (phase.at("submission", "ready").bool() == true) return null
     return PendingProcedure(kind, PHASE_LABELS[kind] ?: phase.at("label").str() ?: "手続き", deadline, null)

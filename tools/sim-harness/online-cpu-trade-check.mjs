@@ -30,10 +30,17 @@ import {
   CPU_OFFER_DAYS,
   CPU_OFFER_VALUE_FLOOR,
   CPU_OFFER_MEMO_DAYS,
+  CPU_OFFER_MIN_HUMAN_GAIN,
+  rosterUsage,
+  usageRole,
 } from '../../server/cpuTrades.mjs';
+import { rosterRoles } from '../../src/online/tradeThoughts.js';
+import { TRADE_NOTE_MAX } from '../../src/online/social.js';
 import { createTradeJudge } from '../../server/tradeJudge.mjs';
 
 const TURNS = Number(process.env.CPU_TRADE_TURNS || 70);
+/** これより前には止めない（CPU同士の交換も起きるだけの日数） */
+const TURNS_MIN = Math.min(TURNS, 40);
 
 // 期限の日付（暦どおりに月をまたぐ）
 assert.equal(offerExpiry({ year: 1, month: 4, day: 28 }, 7), 10505);
@@ -55,9 +62,12 @@ assert.equal(dayRoll({ seed: 5, season: { currentDate: { year: 1, month: 5, day:
   assert.equal(league.cpuOfferLog, undefined, '前の形の覚えが残っている');
   assert.deepEqual(league.cpuOfferMemo, [{ team: 'B', id: 7, until: offerExpiry(league.season.currentDate, CPU_OFFER_MEMO_DAYS) }, { team: 'B', id: 5, until: 10502 }]);
   // 期限の前日までは効き、当日には消える
-  league.season.currentDate = { year: 1, month: 5, day: CPU_OFFER_MEMO_DAYS };
+  // ⚠ 日数は月をまたぐ（120日）ので、期限の日付キーから日付に戻して進める
+  const dateOf = (key) => ({ year: Math.floor(key / 10000), month: Math.floor(key / 100) % 100, day: key % 100 });
+  const start = { year: 1, month: 5, day: 1 };
+  league.season.currentDate = dateOf(offerExpiry(start, CPU_OFFER_MEMO_DAYS - 1));
   assert.ok(liveOfferMemo(league).some((m) => m.id === 7), '覚えが期限の前に消えた');
-  league.season.currentDate = { year: 1, month: 5, day: CPU_OFFER_MEMO_DAYS + 1 };
+  league.season.currentDate = dateOf(offerExpiry(start, CPU_OFFER_MEMO_DAYS));
   assert.ok(!liveOfferMemo(league).some((m) => m.id === 7), '覚えが期限を過ぎても残っている');
 }
 
@@ -109,6 +119,9 @@ async function runLeague(dir) {
     now = new Date(Date.parse(now) + 3600000).toISOString();
     const l = (await store.read()).league;
     for (const t of l.trades || []) if (t.from === null && !offers.has(t.id)) offers.set(t.id, { trade: structuredClone(t), league: structuredClone({ teams: Object.fromEntries(Object.entries(l.game.teams).map(([n, team]) => [n, team.players])) }) });
+    // ⚠ 返事待ちの提案がある日で止める（下の 3. で使う）。人への提案は人の控えを求めるものだけに
+    //    絞ったので数が少なく（120日で3件ほど）、終わりの日に返事待ちがあるとは限らない
+    if (i + 1 >= TURNS_MIN && (l.trades || []).some((t) => t.from === null)) break;
   }
   return { store, service, send, sessionId, offers, league: (await store.read()).league };
 }
@@ -154,7 +167,14 @@ try {
     // ⚠ 人の伸びが負の案は出さない（0 は可。判断7、いしだ 2026-11-20）
     const mineAfter = [...snap.teams[own].filter((p) => !trade.want.includes(p.id)), ...snap.teams[trade.fromTeam].filter((p) => trade.offer.includes(p.id))];
     const humanGain = squadStrength(mineAfter) - squadStrength(snap.teams[own]);
-    assert.ok(humanGain >= -1e-9, `CPUからの提案で人の戦力が下がる: ${humanGain.toFixed(2)}`);
+    assert.ok(humanGain >= CPU_OFFER_MIN_HUMAN_GAIN - 1e-9, `CPUからの提案で人の戦力が伸びない: ${humanGain.toFixed(2)}`);
+    // ⚠ 人の主力（名簿から見た主力）を求めない（いしだ 2026-12-02「全然魅力的でない」）。
+    //    求めるのは人の余り（`counterAddPool`。打順・ローテ・抑えの実際の起用もここで見る）
+    const roles = rosterRoles(snap.teams[own]);
+    for (const id of trade.want) assert.notEqual(roles.get(id), 'main', `CPUからの提案が人の主力を求めた: ${id}`);
+    // 出す選手は人の打順・ローテ・抑えに入る（名簿から見た起用）
+    assert.ok(usageRole(rosterUsage(mineAfter), trade.offer), 'CPUからの提案の選手が人の起用に入らない');
+    assert.ok(trade.note && trade.note.length <= TRADE_NOTE_MAX, `CPUからの提案にひとことが無い・長すぎる: ${trade.note}`);
   }
   // ⚠ 人の同じ選手を、どのCPUからでも期間内は続けて求めない（判断7。以前は別のCPUなら求められた）
   {

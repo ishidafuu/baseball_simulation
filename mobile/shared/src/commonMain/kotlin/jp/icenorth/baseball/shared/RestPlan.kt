@@ -115,7 +115,10 @@ object RestPlan {
         if (starters.size != FIELD.size || !FIELD.all { it in positions }) return null
         if (!starters.all { it.player.isActive }) return null
         val fielders = bench.filter { it.isActive && !it.isPitcher }
-        val fresh = fielders.filter { (it.fatigue ?: 0) < SUBSTITUTE_FRESH_FATIGUE }
+        // ⚠ 「疲れの抜けた控え」は休ませる目安より下でもあること（Web 版と同じ。目安30で、疲労32の先発を
+        //    疲労38の控えと入れ替えていた。2026-11-30 に目安を20から選べるようにした）
+        val freshBelow = minOf(SUBSTITUTE_FRESH_FATIGUE, restAt)
+        val fresh = fielders.filter { (it.fatigue ?: 0) < freshBelow }
         val out = leaving?.takeIf { id -> starters.any { it.player.id == id } }
         // ⚠ 疲れの重い順（同じなら元の並び。Web 版の sort は安定）
         val tired = starters.map { it.player }

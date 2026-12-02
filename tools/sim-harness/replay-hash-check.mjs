@@ -1,36 +1,126 @@
 #!/usr/bin/env node
 // ============================================================
-// 固定の種で回した結果のハッシュを、記録しておいた値と比べる（動きを変えない整理の安全網）。
+// 固定の種で回した結果のハッシュを、**比べる相手のコミット（既定は main との分かれ目）**と比べる
+// （動きを変えない整理の安全網）。
 //
-//   node tools/sim-harness/replay-hash-check.mjs           # 比べる（普段・check に入っている）
-//   node tools/sim-harness/replay-hash-check.mjs --year    # 年度更新をまたぐ1年ぶんも比べる（重い。check:full）
-//   node tools/sim-harness/replay-hash-check.mjs --update  # 今の結果を正として書き直す
+//   node tools/sim-harness/replay-hash-check.mjs                 # main との分かれ目と比べる（違っても知らせるだけ）
+//   node tools/sim-harness/replay-hash-check.mjs --strict        # 違ったら落とす（整理のとき）
+//   node tools/sim-harness/replay-hash-check.mjs --base <コミット> # 比べる相手を決める（毎晩の整理は整理の前のコミット）
+//   node tools/sim-harness/replay-hash-check.mjs --year          # 年度更新をまたぐ1年ぶんも比べる（重い）
+//   node tools/sim-harness/replay-hash-check.mjs --print         # 今のハッシュを出すだけ（比べる相手の側で使う）
 //
 // 回すもの:
 //   game   一人用の自動試合（6球団×120試合。`Math.random` を種で固定）→ 全選手のデータ
 //   online オンラインのリーグ（種で決まる）を開幕から40回進める → リーグ本体と参加者2人のビュー
 //   year   （--year のときだけ）オンラインのリーグを次の年の開幕まで進める → 同じもの
 //
-// ⚠ **結果が変わる直しをしたら、それが狙った変化かを確かめてから `--update` する**。
-//    「動きは変えない」整理でここが変わったら、どこかで乱数の順か計算が変わっている。
-//    ハッシュは選手・試合の中身の JSON（キーの並びを揃えたもの）から取る。
+// ⚠ **前は結果をファイル（replay-hashes.json）に記録して比べていた**。動きを変える PR はどれも
+//    `--update` で書き直すので、並行のブランチ同士が毎回このファイルでぶつかり（2026-11 だけで34回書き直し）、
+//    書き直しが習慣になって整理の PR でも流してしまいうる形だった（2026-12-01 の負債の洗い出し）。
+//    いまは記録を持たず、比べる相手のコミットを別の作業ツリーで同じように回して比べる。
+//    CI（check.yml の replay）は、題かブランチ名が整理（整理・tidy・refactor）のときだけ `--strict`。
+// ⚠ 比べる相手の作業ツリーは `git worktree` で一時的に作り、node_modules は今のものを借りる。
 // ============================================================
 
 import { quiet } from './lib/quiet.mjs';
 import './lib/bootstrap.mjs';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, symlinkSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
 import { withSeededRandom } from '../../src/game/rng.js';
 import { buildLeague, runSeason, TEAMS_DATA } from './lib/league.mjs';
 import { createLeague, defaultPhasePlan, submitPhase, advanceLeagueDay } from '../../server/leagueEngine.mjs';
 import { projectLeague, createViewShared } from '../../server/projection.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FILE = resolve(HERE, 'replay-hashes.json');
-const UPDATE = process.argv.includes('--update');
-const YEAR = process.argv.includes('--year') || UPDATE;
+const ROOT = resolve(HERE, '..', '..');
+const SELF = fileURLToPath(import.meta.url);
+const argv = process.argv.slice(2);
+const PRINT = argv.includes('--print');
+const YEAR = argv.includes('--year');
+const STRICT = argv.includes('--strict') || process.env.REPLAY_STRICT === '1';
+const baseArg = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : process.env.REPLAY_BASE || null;
+const MARK = 'REPLAY_RESULT ';
+
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const tryGit = (...args) => {
+  try {
+    return git(...args);
+  } catch {
+    return null;
+  }
+};
+/** 比べる相手: `--base` か、ice-north の main との分かれ目（upstream/main → ice/main → origin/main の順に探す） */
+function resolveBase() {
+  if (baseArg) return tryGit('rev-parse', '--verify', `${baseArg}^{commit}`) || baseArg;
+  for (const ref of ['upstream/main', 'ice/main', 'origin/main']) {
+    if (!tryGit('rev-parse', '--verify', `${ref}^{commit}`)) continue;
+    const mb = tryGit('merge-base', 'HEAD', ref);
+    if (mb) return mb;
+  }
+  return null;
+}
+/** `node replay-hash-check.mjs --print` を dir で回して、ハッシュを受け取る */
+function hashesIn(dir) {
+  const script = join(dir, 'tools', 'sim-harness', 'replay-hash-check.mjs');
+  const source = readFileSync(script, 'utf8');
+  // ⚠ 記録のファイルで比べていた頃のコミットには `--print` が無い。`--update` で書かせて読む（年度更新ぶんも回るので重い）
+  const old = !source.includes("'--print'");
+  const r = spawnSync(process.execPath, [script, ...(old ? ['--update'] : ['--print', ...(YEAR ? ['--year'] : [])])], {
+    cwd: dir,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (r.status !== 0) throw new Error(`比べる相手で回せなかった（${dir}）:\n${(r.stdout || '').slice(-2000)}${(r.stderr || '').slice(-2000)}`);
+  if (old) return JSON.parse(readFileSync(join(dir, 'tools', 'sim-harness', 'replay-hashes.json'), 'utf8'));
+  const line = r.stdout.split('\n').find((l) => l.startsWith(MARK));
+  return JSON.parse(line.slice(MARK.length));
+}
+
+// ── 比べる（既定）: 今の作業ツリーと比べる相手を、どちらも `--print` で回す ──────────
+if (!PRINT) {
+  const base = resolveBase();
+  if (!base) {
+    console.log('比べる相手が見つからない（ice-north の main を upstream/main か ice/main として取ってくるか、--base を付ける）');
+    process.exit(STRICT ? 1 : 0);
+  }
+  const head = tryGit('rev-parse', 'HEAD');
+  const dirty = !!tryGit('status', '--porcelain', '--untracked-files=no');
+  if (base === head && !dirty) {
+    console.log(`比べる相手（${base.slice(0, 8)}）が今と同じなので比べない`);
+    process.exit(0);
+  }
+  console.log(`今の作業ツリーと ${base.slice(0, 8)} を固定の種で回して比べる${YEAR ? '（年度更新まで）' : ''}`);
+  const now = hashesIn(ROOT);
+  const dir = mkdtempSync(join(tmpdir(), 'replay-base-'));
+  let then;
+  try {
+    git('worktree', 'add', '--detach', dir, base);
+    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), 'dir');
+    then = hashesIn(dir);
+  } finally {
+    tryGit('worktree', 'remove', '--force', dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const keys = Object.keys(now);
+  const changed = keys.filter((k) => then[k] !== now[k]);
+  for (const k of keys) console.log(`  ${changed.includes(k) ? '✗' : '✓'} ${k}: ${then[k] || '(無し)'} → ${now[k]}`);
+  if (!changed.length) {
+    console.log(`\n✓ 固定の種で回した結果が ${base.slice(0, 8)} と同じ`);
+    process.exit(0);
+  }
+  if (STRICT) {
+    console.log(`\n✗ 固定の種で回した結果が ${base.slice(0, 8)} と違う。動きを変えない整理なら、どこかで乱数の順か計算が変わっている。`);
+    process.exit(1);
+  }
+  const msg = `固定の種で回した結果が ${base.slice(0, 8)} と違う（${changed.join('・')}）。狙って動きを変えたならこのまま。整理のつもりなら原因を探す`;
+  console.log(`\n△ ${msg}`);
+  if (process.env.GITHUB_ACTIONS) console.log(`::notice title=replay-hash-check::${msg}`);
+  process.exit(0);
+}
 
 /** キーの並びを揃えた JSON（オブジェクトのキーの入る順が変わっただけでハッシュが変わらないように） */
 function stable(value) {
@@ -124,19 +214,4 @@ if (YEAR) {
   console.log(`  year   ${results.year}（${((Date.now() - t0) / 1000).toFixed(1)}秒・${i}回）`);
 }
 
-const expected = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
-if (UPDATE) {
-  writeFileSync(FILE, `${JSON.stringify(results, null, 2)}\n`);
-  console.log(`\n書き直した: ${FILE}`);
-  process.exit(0);
-}
-const failed = Object.keys(results).filter((k) => expected[k] !== results[k]);
-for (const k of failed) console.log(`  ✗ ${k}: 記録 ${expected[k] || '(無し)'} → 今 ${results[k]}`);
-if (failed.length) {
-  console.log(
-    '\n✗ 固定の種で回した結果が記録と違う。動きを変えない整理なら、どこかで乱数の順か計算が変わっている。' +
-      '\n  狙った変化なら `node tools/sim-harness/replay-hash-check.mjs --update` で書き直す。',
-  );
-  process.exit(1);
-}
-console.log('\n✓ 固定の種で回した結果が記録と同じ');
+console.log(`${MARK}${JSON.stringify(results)}`);

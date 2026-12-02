@@ -8,6 +8,7 @@ import { WORLD_DATA } from '../../corporate/worldData.js';
 import { FORM_NAME } from '../../utils/constants.js';
 import { checkNPBDraftEligibility } from '../../season/yearProgressionSystem.js';
 import { highSchoolPool, universityPool } from '../../state/schoolPools.js';
+import { formatEra } from '../../utils/pitchingRates.js';
 
 // ============================================================
 // スポーツ新聞（`DateProgressScreen` から抽出）。面は2つ:
@@ -253,8 +254,7 @@ const battingLine = (b) => {
 const pitchingLine = (pp) => {
   if (!pp || !(pp.inningsPitched > 0)) return null;
   // `inningsPitched` はアウトの数で持っている（日程画面のチーム状況と同じ計算）
-  const era = ((pp.earnedRuns || 0) * 27) / pp.inningsPitched;
-  return `${pp.wins || 0}勝${pp.losses || 0}敗${pp.saves ? `${pp.saves}S` : ''} 防御率${era.toFixed(2)}`;
+  return `${pp.wins || 0}勝${pp.losses || 0}敗${pp.saves ? `${pp.saves}S` : ''} 防御率${formatEra(pp)}`;
 };
 
 export function buildTeamPageData(seasonData, userTeamName, getStartingPitcher) {

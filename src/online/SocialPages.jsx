@@ -206,7 +206,7 @@ export function StarterPicksPage({ view, busy, run, command }) {
     .map((id) => view.roster?.find((p) => p.id === id))
     .filter(Boolean);
   const games = plan?.games || [];
-  // 確定のターン数はサーバーの答え（`starterPlan.lockTurns`）を正とし、無い古いビューでは決まりの数
+  // 確定のターン数はサーバーの答え（`starterPlan.lockTurns`）
   const lockTurns = plan?.lockTurns ?? STARTER_LOCK_TURNS;
   return (
     <Page

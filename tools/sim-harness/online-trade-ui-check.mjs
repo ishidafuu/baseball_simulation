@@ -600,7 +600,7 @@ try {
   // --- 補強から探す: 持ち場のボタン → 候補 → 絞り込み → 「考える」で提案の欄へ（いしだ 2026-11-13・要望 #11） ----
   // ⚠ 探す欄は**トレード画面の一番上**。持ち場はボタンの列（捕手〜右翼・先発・中継ぎ・抑え）で、
   //    小さい字に自球団の一番手のリーグ順位。候補には「立場」と「相手が欲しい持ち場」の列があり、
-  //    CPU球団の候補には出し渋り（CPUが値段に掛ける倍率そのもの）が出る
+  //    CPU球団の候補には出し渋り（その選手だけが抜けたときの CPU の倍率＝上乗せの上限）が出る
   {
     await p.setViewportSize({ width: 1280, height: 900 });
     const panel = p.locator('.online-trade-search');
@@ -708,6 +708,44 @@ try {
       await panel
         .locator('.online-trade-candidates')
         .screenshot({ path: `${process.env.TRADE_SHOTS}/pc-trade-surplus.png` });
+  }
+
+  // --- 1球団の名簿が読めなくても、順位と欲しい持ち場は読めた球団の中で出す（監査 2026-11-29） ----
+  // ⚠ 以前は全球団が読めるまで待つので、1つ失敗すると「読んでいます（10/11）」のまま止まった
+  {
+    const broken = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+    await routeToService(broken, { service, userId: 'a', sessionId: sa });
+    await broken.route(`${base}/online`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: html }),
+    );
+    let failedTeam = null;
+    await broken.route('**/api/online?*', (route) => {
+      const url = new URL(route.request().url());
+      const team = url.searchParams.get('team');
+      if (url.searchParams.get('action') === 'team' && team && team !== teamA && (!failedTeam || failedTeam === team)) {
+        failedTeam = team;
+        return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"test"}' });
+      }
+      return route.fallback();
+    });
+    const b = await broken.newPage();
+    b.on('pageerror', (e) => errors.push(e.message));
+    await b.goto(`${base}/online`);
+    await b.locator('.online-page-nav').getByRole('button', { name: 'トレード', exact: true }).click();
+    const panel = b.locator('.online-trade-search');
+    await panel.getByText(/読めなかった球団が1つあります/).waitFor();
+    await panel.locator('p', { hasText: '各球団の名簿を読んでいます' }).waitFor({ state: 'detached' });
+    const ranks = await panel.locator('.online-trade-rank').allInnerTexts();
+    assert.ok(
+      ranks.length === 11 && ranks.every((r) => /球団中\d+位/.test(r)),
+      `1球団読めないと順位が出ない: ${ranks.slice(0, 3).join(' / ')}`,
+    );
+    const wants = await b.locator('.online-trade-partner[data-team] .online-trade-partner-wants').allInnerTexts();
+    assert.ok(
+      wants.length >= 10 && wants.every((w) => !w.includes('読んでいます')),
+      `1球団読めないと相手球団の欲しい持ち場が「読んでいます」のまま: ${wants.slice(0, 3).join(' / ')}`,
+    );
+    await broken.close();
   }
 
   // --- 選手の詳細から: 他球団の選手 →「この選手でトレードを考える」 ------------------

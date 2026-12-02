@@ -376,7 +376,7 @@ export function BoxScore({ game, ownTeam, knownOnly = false }) {
             <tr key={p.key || p.id}>
               <th title={p.name}>{p.name}</th>
               {group[2].map(([key, , format = 'count']) => (
-                // `data-zero`: 新しい見た目（試作）で 0 を沈ませる（数える項目だけ。防御率 0.00 は沈ませない）
+                // `data-zero`: 新しい見た目で 0 を沈ませる（数える項目だけ。防御率 0.00 は沈ませない）
                 <td key={key} data-zero={format === 'count' && p[category]?.[key] === 0 ? '' : undefined}>
                   {formatStat({ format }, p[category]?.[key])}
                 </td>
@@ -564,7 +564,7 @@ function GameRecord({ id, year, ownTeam, close }) {
   const compact = window.matchMedia('(max-width: 767px)').matches;
   // 見せ方: 'stats' 個人成績・'watch' 観戦リプレイ・'live' 打席速報・'motion' 動きで見る（打席速報の動き版）
   const [mode, setMode] = useState('stats');
-  // 新しい見た目（試作）段3: 打席速報（入のときだけ。塁と打球の記録がある試合だけ）
+  // 新しい見た目段3: 打席速報（入のときだけ。塁と打球の記録がある試合だけ）
   const look = useLook();
   const result = useRead('game', { id, year }),
     game = result.data;

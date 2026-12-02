@@ -11,7 +11,7 @@ import { PosChip, ToneChip } from './look/Parts.jsx';
 // ============================================================
 
 const KIND_LABEL = { rising: 'まだ伸びる', peak: 'ピークの近く', decline: '下り坂の見込み' };
-// 新しい見た目（試作）の札の色（伸びる=緑、ピーク=黄、下り坂=赤）
+// 新しい見た目の札の色（伸びる=緑、ピーク=黄、下り坂=赤）
 const KIND_TONE = { rising: 'good', peak: 'warn', decline: 'bad' };
 
 /**

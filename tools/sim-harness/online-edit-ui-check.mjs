@@ -962,7 +962,7 @@ try {
     tall.view.revision++;
     await click(tall.page, '更新');
     await tall.page.setViewportSize({ width: 1280, height: 800 });
-    // 下の操作（見た目の切り替え・一人用・ログアウト・検証用）は**送らずに**見えて押せる。
+    // 下の操作（一人用・ログアウト・検証用。見た目の切り替えは 2026-11-29 に消した）は**送らずに**見えて押せる。
     // メニューの項目は、左メニューを一番下まで送れば最後の項目まで下の操作に隠れず押せる
     const reach = () =>
       tall.page.evaluate(() => {
@@ -994,7 +994,7 @@ try {
       });
     await tall.page.getByRole('button', { name: '1日程進める', exact: true }).waitFor();
     let res = await reach();
-    assert.ok(res.account >= 5, `左メニューの下の操作が足りない: ${res.account}`);
+    assert.ok(res.account >= 4, `左メニューの下の操作が足りない: ${res.account}`);
     assert.deepEqual(res.out, [], `1280×800 で左メニューの下が届かない: ${res.out.join(' / ')}`);
     await tall.page.getByRole('button', { name: '全データリセット', exact: true }).click();
     await tall.page.getByRole('button', { name: '本当に消す', exact: true }).waitFor();

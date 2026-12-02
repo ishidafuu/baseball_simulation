@@ -139,10 +139,10 @@ fun OnlineApp(model: AppViewModel) {
         // 編成の面の合図は、編成タブで使われなかったら（編成がまだ無い間など）捨てる
         if (tab != Tab.Plan) model.planFaceRequest = null
     }
-    // 新しい見た目（試作）。球団の見た目は球団名が変わったときだけ作り直す
+    // 新しい見た目（いつも入。2026-11-29 に入／切をやめた）。球団の見た目は球団名が変わったときだけ作り直す
     val teamLabels = model.view?.teamLabels
     val looks = remember(teamLabels) { teamLabels?.let { buildTeamLooks(it) }.orEmpty() }
-    val look = remember(model.lookOn, looks, model.view?.teamName) { LookState(model.lookOn, model.view?.teamName, looks) }
+    val look = remember(looks, model.view?.teamName) { LookState(true, model.view?.teamName, looks) }
     CompositionLocalProvider(LocalLook provides look) {
     LookTypography {
     Box(Modifier.fillMaxSize()) {
@@ -282,7 +282,7 @@ fun RenameDialog(model: AppViewModel, close: () -> Unit) {
     val view = model.view ?: return
     val me = model.raw?.at("members").list().firstOrNull { it.at("teamName").str() == view.teamName }
     // ⚠ 球団名は地域名とチーム名に分けて決める（Web と同じ欄。先方要望 #13）。略称は地域名がそのまま使われる。
-    //    分けた名前が載っていない古いサーバーでは、いまの球団名をまるごとチーム名の欄に入れる
+    //    分けた名前が無い球団（要望 #13 より前に名付けた球団）は、いまの球団名をまるごとチーム名の欄に入れる
     val labels = view.teamLabels[view.teamName.orEmpty()]
     val shownNow = me?.at("displayName").str() ?: view.teamLabel(view.teamName.orEmpty())
     var city by remember { mutableStateOf(labels?.city.orEmpty()) }

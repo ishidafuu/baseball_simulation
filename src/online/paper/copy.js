@@ -68,10 +68,15 @@ export class GameFacts {
     const h = game.winningHit;
     const hit =
       h && typeof h === 'object' && h.name != null
-        ? winningHit(String(h.team ?? ''), String(h.name), num0(h.inning), h.homerun === true, h.hit === true, h.rbis == null ? 1 : num0(h.rbis))
+        ? winningHit(String(h.team ?? ''), String(h.name), num0(h.inning), h.homerun === true, h.hit === true, h.rbis == null ? 1 : num0(h.rbis), null)
         : null;
     const sum = (list, g, k) => list.reduce((s, p) => s + num0(p?.[g]?.[k]), 0);
     const [oi, ti] = innings(game, ourHome);
+    if (hit) {
+      const us = hit.team === team;
+      const kind = goAheadKind(leadFromScoring(game.scoring, hit, game.home), hit.inning, us ? oi : ti, us ? ti : oi, us ? ourHome : !ourHome);
+      Object.assign(hit, winningHit(hit.team, hit.name, hit.inning, hit.homerun, hit.hit, hit.rbis, kind));
+    }
     return new GameFacts({
       ourHits: sum(ours, 'batting', 'hits'),
       theirHits: theirs ? sum(theirs, 'batting', 'hits') : null,
@@ -114,9 +119,58 @@ function innings(game, ourHome) {
   return ourHome ? [home, away] : [away, home];
 }
 
-/** 決勝打。`what` は「本塁打」「適時打」「勝ち越しの打点」 */
-export function winningHit(team, name, inning, homerun, hit, rbis) {
-  return { team, name, inning, homerun, hit, rbis, what: homerun ? '本塁打' : hit ? '適時打' : '勝ち越しの打点' };
+/** 決勝点の前の点の形と、文で使う言い方（`kind` が分からないときは null） */
+const GO_AHEAD = {
+  first: { verb: '先制', did: '先制した', done: '先制された' },
+  tie: { verb: '勝ち越し', did: '勝ち越した', done: '勝ち越された' },
+  reverse: { verb: '逆転', did: '逆転した', done: '逆転された' },
+};
+
+/**
+ * 得点経過（`scoring` の行。`away`/`home` はその行の後の点）から、決勝打の前の点の形を読む。
+ * 決勝打の打席は「その打者・その回・打った側の点が入った行」のうち、打つ前に勝っていなかった最後の行。無ければ null。
+ */
+export function leadFromScoring(scoring, hit, homeName) {
+  if (!Array.isArray(scoring) || !hit) return null;
+  const hitterSide = hit.team === homeName ? 'home' : 'away';
+  const otherSide = hitterSide === 'home' ? 'away' : 'home';
+  let found = null;
+  for (const r of scoring) {
+    if (!r || r.team !== hit.team || r.inning !== hit.inning || r.name !== hit.name) continue;
+    const mine = num0(r[hitterSide]) - num0(r.runs);
+    const theirs = num0(r[otherSide]);
+    if (mine > theirs || num0(r[hitterSide]) <= theirs) continue; // 打つ前から勝っていた・打っても勝ち越していない
+    found = mine < theirs ? 'reverse' : mine === 0 ? 'first' : 'tie';
+  }
+  return found;
+}
+
+/**
+ * 決勝打の前の点の形: 'first'（0-0 から先制）・'tie'（同点から勝ち越し）・'reverse'（負けていたのを逆転）。
+ * 記録の `lead`（サーバーの `winningHitOf` が打席の前の点から付ける）があればそれ、
+ * 無ければ回ごとの得点から決める（その半回の始まりが 0-0 なら先制、同点なら勝ち越し。負けていたときは
+ * 半回の中で先に追いついたかが分からないので null）。
+ */
+export function goAheadKind(lead, inning, hitterRuns, otherRuns, hitterHome) {
+  if (lead === 'first' || lead === 'tie' || lead === 'reverse') return lead;
+  if (!Array.isArray(hitterRuns) || !Array.isArray(otherRuns) || !(inning >= 1)) return null;
+  const total = (a, n) => a.slice(0, Math.max(0, n)).reduce((x, y) => x + y, 0);
+  const mine = total(hitterRuns, inning - 1);
+  const theirs = total(otherRuns, hitterHome ? inning : inning - 1);
+  if (mine === 0 && theirs === 0) return 'first';
+  if (mine === theirs) return 'tie';
+  return null;
+}
+
+/** 決勝打。`what` は「本塁打」「適時打」「〜の打点」。`kind` は `goAheadKind` の答え（null も可） */
+export function winningHit(team, name, inning, homerun, hit, rbis, kind = null) {
+  const go = GO_AHEAD[kind] ?? null;
+  return {
+    team, name, inning, homerun, hit, rbis, kind,
+    what: homerun ? '本塁打' : hit ? '適時打' : go ? `${go.verb}の打点` : '打点',
+    did: go ? go.did : '決勝点を挙げた',
+    done: go ? go.done : '決勝点を奪われた',
+  };
 }
 
 /** 1試合の場面（Situation） */
@@ -296,10 +350,10 @@ export function gameLead(s, dateText, tone, record, pen) {
     const h = f.winningHit;
     decisive = f.walkOff
       ? `${h.inning}回裏、${h.name}の${h.what}で試合を決めた。`
-      : pen.pick([`${h.inning}回に${h.name}の${h.what}で勝ち越した。`, `決勝点は${h.inning}回、${h.name}の${h.what}。`], 12);
+      : pen.pick([`${h.inning}回に${h.name}の${h.what}で${h.did}。`, `決勝点は${h.inning}回、${h.name}の${h.what}。`], 12);
   } else if (f != null && tone === TONE.Lose && f.theirWinningHit != null) {
     const h = f.theirWinningHit;
-    decisive = pen.pick([`${h.inning}回に${h.name}の${h.what}で勝ち越された。`, `${h.inning}回、${h.name}に決勝の${h.what}を許した。`], 12);
+    decisive = pen.pick([`${h.inning}回に${h.name}の${h.what}で${h.done}。`, `${h.inning}回、${h.name}に決勝の${h.what}を許した。`], 12);
   }
   let color = null;
   if (f != null) {

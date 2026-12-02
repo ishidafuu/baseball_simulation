@@ -16,6 +16,8 @@ import {
   isProLevel,
   PRO_DRAFT_MAX,
   PRO_DRAFT_THRESHOLD,
+  PRO_PITCHER_MIN_VELOCITY,
+  proWatchList,
   rankOf,
   rankLabel,
   TEAMMATE_DISCIPLINE,
@@ -84,6 +86,29 @@ assert.equal(isProLevel(PRO_DRAFT_THRESHOLD + 1000), true);
     !quiet(() => chooseProDraft(league, teams)).some((p) => p.player.id === base.id),
     '凄い32歳が指名された',
   );
+}
+
+// ①'' **投手は最速140km以上でないとプロの目に留まらない**（いしだ 2026-12-02「最速129kmの投手が
+//    プロから注目されています。最低でも140kmは投げられないと注目されない」）。
+//    点がどれだけ高くても、注目（`proWatchList`）にも指名（`chooseProDraft`）にも出ない。
+//    実測（初期セット40リーグ・門の前）: 注目の投手131人のうち140km未満が53人、指名41人のうち2人
+{
+  const league = make(12);
+  const teams = teamsOf(league);
+  const name = league.season.settings.teamNames[0];
+  const pitcher = teams[name].players.find((p) => p.position === 'pitcher');
+  Object.assign(pitcher, { age: 19, growthPotential: 1.4, fame: 100 });
+  Object.assign(pitcher.pitching, { control: 95, stamina: 95 });
+  for (const a of pitcher.pitching.arsenal || []) a.level = 95;
+  const totalGames = league.season.settings.gamesPerSeason || league.season.schedule.length;
+  const inList = () => quiet(() => proDraftCandidates(teams, new Set(), { totalGames })).some((c) => c.player.id === pitcher.id);
+  pitcher.pitching.velocity = PRO_PITCHER_MIN_VELOCITY - 1;
+  assert.ok(!inList(), `最速${pitcher.pitching.velocity}kmの投手が候補に入っている`);
+  assert.ok(!quiet(() => chooseProDraft(league, teams)).some((p) => p.player.id === pitcher.id), '140km未満の投手が指名された');
+  league.season.currentDate = { year: league.season.year, month: 7, day: 31 };
+  assert.ok(!quiet(() => proWatchList(league, teams)).some((w) => w.id === pitcher.id), '140km未満の投手が注目されている');
+  pitcher.pitching.velocity = PRO_PITCHER_MIN_VELOCITY;
+  assert.ok(inList(), '140kmの投手が候補から外れている');
 }
 
 // ② 人数と、**達した選手を飛ばさないこと**（初期セットの名簿、成績の加点なし）。
@@ -268,9 +293,11 @@ assert.ok(mean >= 0.5 && mean <= 2.0, `年平均${mean.toFixed(2)}人（0.5〜2.
   // ⚠ **30歳未満から選ぶ**。指名の候補は30歳以上を外すので（`proDraftCandidates`）、
   //    30歳の投手を「防御率王」に仕立てると、加点を確かめる前に候補から消える。
   //    名簿の並びは選手の作り方を変えると動くので（出身の抽選を足したときに動いた）、
-  //    並びに頼らず**条件で選ぶ**こと
+  //    並びに頼らず**条件で選ぶ**こと。⚠ 140km未満の投手も候補から消えるので、球速も条件に入れる
   const pitchers = Object.values(teams).flatMap((t) =>
-    t.players.filter((p) => p.position === 'pitcher' && (p.age || 0) < 30),
+    t.players.filter(
+      (p) => p.position === 'pitcher' && (p.age || 0) < 30 && (p.pitching?.velocity || 0) >= PRO_PITCHER_MIN_VELOCITY,
+    ),
   );
   assert.ok(pitchers.length >= 3, '投手が足りない');
   for (const p of pitchers) {

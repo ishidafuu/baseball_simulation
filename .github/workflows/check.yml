@@ -42,6 +42,27 @@ jobs:
       - name: Simulation checks
         run: npm run check -- --shard ${{ matrix.shard }}/2
 
+  # 固定の種で回した結果を、ice-north の main との分かれ目のコミットと比べる（replay-hash-check。約1分半）。
+  # ⚠ 記録のファイル（replay-hashes.json）はやめた。動きを変える PR が毎回書き直してぶつかっていた。
+  #    整理の PR（題かブランチ名に「整理」「tidy」「refactor」）だけ違いで落とし、ほかは知らせる（notice）だけ
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: ice-north の main を取る（比べる相手を決めるため）
+        run: git fetch --no-tags https://github.com/ice-north/baseball_simulation main:refs/remotes/upstream/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Replay hash check
+        env:
+          REPLAY_STRICT: ${{ (contains(github.event.pull_request.title, '整理') || contains(github.head_ref || github.ref_name, 'tidy') || contains(github.head_ref || github.ref_name, 'refactor')) && '1' || '' }}
+        run: npm run check:replay
+
   # progression-check（多年次の人口保存・年齢ピラミッド・ポジション均衡）
   progression:
     runs-on: ubuntu-24.04

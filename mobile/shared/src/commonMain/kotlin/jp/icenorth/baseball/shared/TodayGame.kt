@@ -3,7 +3,7 @@ package jp.icenorth.baseball.shared
 import kotlin.math.floor
 
 // ============================================================
-// 新しい見た目（試作）段3: 試合タブの頭の「今日の一戦」の札の中身。
+// 新しい見た目段3: 試合タブの頭の「今日の一戦」の札の中身。
 // Web 版 `src/online/look/todayGame.js` の写し。答え合わせは `LookTest`
 // （期待値は mobile/tools/expect-look.mjs が書き出す）。文を変えたら両方を直し、期待値を書き出し直す。
 //
@@ -100,6 +100,12 @@ private fun streakValue(s: TeamStreak?): Int = when (s?.kind) {
     "W" -> s.count
     "L" -> -s.count
     else -> 0
+}
+
+/** その球団の本拠地の客の入り（順位と連勝。ほかの試合の札の球場の絵）。Web 版 `homeCrowd` */
+fun homeCrowd(view: LeagueView, home: String): Double {
+    val standing = view.standingOf(home)
+    return crowdLevel(standing.rank, standing.rows.size, streakValue(view.teamStreaks[home]))
 }
 
 /** 札の中身。自球団の試合が無ければ null。Web 版 `todayGameCard` */

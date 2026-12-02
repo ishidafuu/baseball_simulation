@@ -30,6 +30,7 @@ import {
   slotStrength,
   squadStrength,
   STRENGTH_GAP_LIMIT,
+  tradeSlot,
 } from '../src/online/tradeSearch.js';
 
 /** CPU同士の交換を試す間隔（日。平均） */
@@ -47,7 +48,13 @@ export const CPU_TRADE_MIN_GAIN = 0.5;
  * ⚠ 以前は「同じCPUが同じ選手を」だけ避けていたので、別のCPUが人の同じ主力を続けて欲しがれた。
  *    覚えも全球団共用の30件で、人が多いと早く消えた（判断7、いしだ 2026-11-20）
  */
-export const CPU_OFFER_MEMO_DAYS = 30;
+export const CPU_OFFER_MEMO_DAYS = 120;
+/**
+ * 人の球団への提案で、人の戦力（`squadStrength`）がこれだけは伸びること。
+ * ⚠ いしだ 2026-12-02「敵チームからのトレードが全然魅力的でないので、ほぼキャンセルする邪魔なもの」。
+ *    以前は人の伸び 0 以上なら出したので、似た力の選手の入れ替え（人の値段順2〜4位を求める）ばかりだった
+ */
+export const CPU_OFFER_MIN_HUMAN_GAIN = 2;
 /** 覚えの件数の上限（日数で消えるので普段は届かない。壊れた状態で膨らまないための線） */
 export const CPU_OFFER_MEMO_MAX = 200;
 
@@ -120,6 +127,20 @@ export function rosterUsage(players) {
   return { fielders, starters, closer, ids };
 }
 
+/**
+ * `ids` の選手が起用 `usage`（`rosterUsage`）のどこに入るか（最初の1人。入らなければ null）。
+ * 守備位置なら `TRADE_SLOTS` の名前、先発ローテなら「先発」、抑えなら「抑え」
+ */
+export function usageRole(usage, ids) {
+  for (const id of ids) {
+    const pos = Object.keys(usage.fielders).find((k) => String(usage.fielders[k]) === String(id));
+    if (pos) return tradeSlot(pos)?.label || pos;
+    if (usage.starters.some((s) => String(s) === String(id))) return '先発';
+    if (String(usage.closer) === String(id)) return '抑え';
+  }
+  return null;
+}
+
 /** 交換したあとの名簿（並びは `rostersAfterTrade` と同じ: 残った選手のあとに来た選手） */
 const after = (mine, theirs, give, get) => [
   ...mine.filter((p) => !give.includes(p.id)),
@@ -138,9 +159,23 @@ const after = (mine, theirs, give, get) => [
  *        相手の弱い持ち場を埋める選手も出す候補に入れ、両方の伸びの合計が大きい案を選ぶ
  * @param fair `(partner, give, get) => boolean` 相手から見て値段が見合うか（省略なら見ない）
  * @param avoid もらう候補から外す選手のid（人の球団への提案で、期間内にどのCPUかが求めた選手）
- * @returns `{ partner, give, get, gain, partnerGain }`（`give` は `from` が出す選手のid）
+ * @param wantPool もらってよい選手のid（省略なら誰でも）。人の球団への提案では人の余り（`counterAddPool`）
+ * @param minPartnerGain 相手の伸びの下限（人の球団への提案で、受けて得のある案だけにする）
+ * @returns `{ partner, give, get, gain, partnerGain, need, fills }`（`give` は `from` が出す選手のid、
+ *          `need` はもらう選手で埋める `from` の持ち場、`fills` は出す選手が相手で入る役（`balanced` のとき））
  */
-export function planCpuTrade({ from, teams, partners, accept, valueOf, balanced = false, fair = null, avoid = null }) {
+export function planCpuTrade({
+  from,
+  teams,
+  partners,
+  accept,
+  valueOf,
+  balanced = false,
+  fair = null,
+  avoid = null,
+  wantPool = null,
+  minPartnerGain = 0,
+}) {
   const mine = teams[from] || [];
   if (!mine.length) return null;
   const usage = rosterUsage(mine);
@@ -178,7 +213,13 @@ export function planCpuTrade({ from, teams, partners, accept, valueOf, balanced 
       const holder = need.holder;
       const floor = (holder ? slotStrength(holder, need.slot.key) : 0) ?? 0;
       const targets = theirs
-        .filter((p) => p.isActive !== false && !avoid?.has(p.id) && (slotStrength(p, need.slot.key) ?? -1) > floor)
+        .filter(
+          (p) =>
+            p.isActive !== false &&
+            !avoid?.has(p.id) &&
+            (!wantPool || wantPool.has(p.id)) &&
+            (slotStrength(p, need.slot.key) ?? -1) > floor,
+        )
         .sort((a, b) => slotStrength(b, need.slot.key) - slotStrength(a, need.slot.key) || a.id - b.id)
         .slice(0, TARGETS * wide);
       const gives = [
@@ -195,16 +236,24 @@ export function planCpuTrade({ from, teams, partners, accept, valueOf, balanced 
           if (gain < CPU_TRADE_MIN_GAIN) continue;
           const partnerGain = squadStrength(after(theirs, mine, get, give)) - theirBase;
           // ⚠ 人の球団へは、人の戦力が下がる案を出さない（0 は可。判断7、いしだ 2026-11-20）
-          if (balanced && partnerGain < 0) continue;
+          if (balanced && partnerGain < Math.max(0, minPartnerGain)) continue;
           // ⚠ 相手ばかり伸びる交換もしない（受ける側の判断は「言い出した側ばかり伸びる」しか見ない）
           if (partnerGain - gain > STRENGTH_GAP_LIMIT) continue;
           // ⚠ 人の球団へは、こちらばかり伸びる案も出さない（主力を控え1人で取る案になる）
           if (balanced && gain - partnerGain > STRENGTH_GAP_LIMIT) continue;
-          const score = balanced ? gain + partnerGain : gain;
+          // ⚠ 人の球団へは、人の伸びを2倍に数える（「受けたくなる」案を先に。開きの線は上で引いてある）
+          const score = balanced ? gain + 2 * partnerGain : gain;
           if (best && score <= best.score) continue;
+          // ⚠ 人の球団へは、出す選手が人の打順・ローテ・抑えに入る案だけ（控えや中継ぎの入れ替えは
+          //    戦力の点が少し伸びても受ける気にならない。中継ぎは勝ちにもほとんど効かない）
+          let fills = null;
+          if (balanced) {
+            fills = usageRole(rosterUsage(after(theirs, mine, get, give)), give);
+            if (!fills) continue;
+          }
           if (fair && !fair(partner, give, get)) continue;
           if (!accept(partner, give, get)) continue;
-          best = { partner, give, get, gain, partnerGain, score };
+          best = { partner, give, get, gain, partnerGain, score, need: need.slot, fills };
         }
     }
   }
@@ -228,3 +277,14 @@ export function offerExpiry(date, days = CPU_OFFER_DAYS) {
   return (d.getUTCFullYear() - 2000) * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 }
 export const dateKey = (date) => (date?.year || 0) * 10000 + (date?.month || 0) * 100 + (date?.day || 0);
+
+/**
+ * CPUからの提案に添えるひとこと（なぜこの交換なのか）。人の控えを欲しがる理由と、出す選手の持ち場。
+ * ⚠ 文は `TRADE_NOTE_MAX`（100字）に収まる長さにする（人のひとことと同じ欄に出る）
+ */
+export function offerPitch({ give, get, need, fills }) {
+  const names = (ps) => ps.map((p) => `${p.name}選手`).join('と');
+  const head = `控えの${names(get)}なら、うちでは${need?.label || '主力'}で出番があります。`;
+  const tail = fills ? `代わりに${names(give)}を。そちらでは${fills}に入れるはずです。` : `代わりに${names(give)}でどうでしょう。`;
+  return head + tail;
+}

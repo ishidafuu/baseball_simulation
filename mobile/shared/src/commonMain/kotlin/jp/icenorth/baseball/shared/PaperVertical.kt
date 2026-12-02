@@ -79,3 +79,18 @@ fun verticalColumns(cells: List<VCell>, per: Int): List<List<VCell>> {
     if (cur.isNotEmpty()) cols += cur
     return cols
 }
+
+/**
+ * 縦の見出しの1列のマス数を、最後の列に1〜2字だけ余らないように選ぶ（[per] はふだんのマス数）。
+ * - [per]＋1 マスに収まるなら1列にする（描く側は [per]＋1 マスの高さを取っているので、高さは変わらない）
+ * - そうでなければ、列の数はそのままで、マス数を均す（9字を8マスで「8字＋1字」にせず「5字＋4字」）
+ * ⚠ 以前は8マス固定で「次戦は敵地で阿波／と」のように「と」だけ次の列に出ていた（毎晩チェック 12-01）
+ */
+fun balancedPer(cells: List<VCell>, per: Int): Int {
+    val n = cells.size
+    if (n <= per + 1) return maxOf(n, 1)
+    val cols = verticalColumns(cells, per).size
+    val even = (n + cols - 1) / cols
+    // 均したマス数でも列の数が増えないときだけ（追い出し・ぶら下げで列が増えることがある）
+    return if (even < per && verticalColumns(cells, even).size == cols) even else per
+}

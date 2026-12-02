@@ -71,7 +71,7 @@ export function CoachCard({ coach, roleLabel, actions = null }) {
   return (
     <article className="online-staff-card">
       <header>
-        {/* 新しい見た目（試作）: 顔（帽子は所属球団。浪人中は無地） */}
+        {/* 新しい見た目: 顔（帽子は所属球団。浪人中は無地） */}
         <CoachFace coach={coach} size={60} className="online-staff-face" />
         <span className="online-eyebrow">{roleLabel || coach.roleLabel}</span>
         <strong>
@@ -570,45 +570,106 @@ export function TacticsLines({ lines, title = '試合中の采配（実際の動
   );
 }
 
-function Market({ staff, busy, act, ask, setAsk }) {
+/**
+ * 市場（呼べる指導者）。PC は**1人1行の表**で、行を押すとその人のカード（呼ぶボタンつき）を開く。
+ * スマホは今までどおりカードを並べる。
+ * ⚠ PC で8人ぶんのカードを並べるとページが画面6.5枚ぶんになっていた（毎晩チェック 2026-11-30）
+ */
+function Market({ staff, busy, act, ask, setAsk, mobile = false }) {
   const empty = staff.seats.filter((s) => !s.coach).map((s) => s.role);
+  const [open, setOpen] = useState(null);
+  const kindOf = (coach) => (coach.fromPlayer ? '引退したばかり' : '浪人中');
+  const actionsOf = (coach) =>
+    ask?.action === 'hire' && ask.coachId === coach.id ? (
+      <StaffConfirm ask={ask} busy={busy} act={act} onBack={() => setAsk(null)} />
+    ) : (
+      <div className="online-actions online-staff-actions">
+        {ROLE_ORDER.map((role) => (
+          <button
+            key={role}
+            disabled={busy || !empty.includes(role)}
+            onClick={() => setAsk({ action: 'hire', role, coachId: coach.id, name: coach.name })}
+          >
+            {ROLE_LABELS[role]}に呼ぶ
+          </button>
+        ))}
+      </div>
+    );
   return (
     <section className="online-card">
       <h2>市場（呼べる指導者）</h2>
       <p className="online-muted">
         キャンプの間だけ入れ替えられます。空いた席に呼べます（先に解任して席を空けてください）。CPU球団はキャンプの終わりに市場から埋めるので、早い者勝ちです。
+        {!mobile && staff.market.length ? '行を押すと、その人の詳しい紹介と呼ぶボタンが開きます。' : ''}
       </p>
-      {staff.market.length ? (
+      {!staff.market.length ? (
+        <p>いま市場にいる人はいません。</p>
+      ) : mobile ? (
         <div className="online-staff-grid">
           {staff.market.map((coach) => (
-            <CoachCard
-              key={coach.id}
-              coach={coach}
-              roleLabel={coach.fromPlayer ? '引退したばかり' : '浪人中'}
-              actions={
-                ask?.action === 'hire' && ask.coachId === coach.id ? (
-                  <StaffConfirm ask={ask} busy={busy} act={act} onBack={() => setAsk(null)} />
-                ) : (
-                  <div className="online-actions online-staff-actions">
-                    {ROLE_ORDER.map((role) => (
-                      <button
-                        key={role}
-                        disabled={busy || !empty.includes(role)}
-                        onClick={() =>
-                          setAsk({ action: 'hire', role, coachId: coach.id, name: coach.name })
-                        }
-                      >
-                        {ROLE_LABELS[role]}に呼ぶ
-                      </button>
-                    ))}
-                  </div>
-                )
-              }
-            />
+            <CoachCard key={coach.id} coach={coach} roleLabel={kindOf(coach)} actions={actionsOf(coach)} />
           ))}
         </div>
       ) : (
-        <p>いま市場にいる人はいません。</p>
+        <table className="online-standings online-staff-table online-staff-market">
+          <thead>
+            <tr>
+              <th>名前</th>
+              <th>年齢</th>
+              <th>経歴</th>
+              <th>型</th>
+              <th>育成観</th>
+              <th>性格</th>
+              <th aria-label="開く" />
+            </tr>
+          </thead>
+          <tbody>
+            {staff.market.map((coach) => {
+              // ⚠ 呼ぶの確認を出している人は開いたままにする
+              const isOpen = open === coach.id || (ask?.action === 'hire' && ask.coachId === coach.id);
+              const toggle = () => setOpen(isOpen ? null : coach.id);
+              return (
+                <React.Fragment key={coach.id}>
+                  <tr className={`online-staff-market-row${isOpen ? ' is-open' : ''}`} onClick={toggle}>
+                    <th>
+                      <CoachFace coach={coach} size={26} className="online-staff-row-face" />
+                      <button
+                        type="button"
+                        className="online-staff-market-name"
+                        aria-expanded={isOpen}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggle();
+                        }}
+                      >
+                        {coach.name}
+                      </button>
+                      <small>
+                        {kindOf(coach)}
+                        {coach.legend ? ' · 名選手' : ''}
+                      </small>
+                    </th>
+                    <td>{coach.age}歳</td>
+                    <td>{coach.origin}</td>
+                    <td className="online-staff-market-text">{coach.headline}</td>
+                    <td className="online-staff-market-text">{coach.growth}</td>
+                    <td className="online-staff-market-text">{coach.personality}</td>
+                    <td className="online-staff-market-open-mark" aria-hidden="true">
+                      {isOpen ? '▲' : '▼'}
+                    </td>
+                  </tr>
+                  {isOpen && (
+                    <tr className="online-staff-market-detail">
+                      <td colSpan={7}>
+                        <CoachCard coach={coach} roleLabel={kindOf(coach)} actions={actionsOf(coach)} />
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
       )}
     </section>
   );
@@ -673,7 +734,7 @@ function LeagueStaff({ leagueStaff, view }) {
 }
 
 /** 自分の球団の指導者（席・任せ方・采配の内訳・市場） */
-function OwnStaff({ view, busy, run, command }) {
+function OwnStaff({ view, busy, run, command, mobile = false }) {
   const staff = view.staff;
   // 確かめている操作（解任・市場から呼ぶ。1つだけ）。`name` は知らせの文に使うだけで送らない
   const [ask, setAsk] = useState(null);
@@ -713,7 +774,7 @@ function OwnStaff({ view, busy, run, command }) {
       <Modes view={view} staff={staff} busy={busy} run={run} command={command} />
       <TacticsLines lines={staff.tactics} />
       {staff.canEditSeats && (
-        <Market staff={staff} busy={busy} act={act} ask={ask} setAsk={setAsk} />
+        <Market staff={staff} busy={busy} act={act} ask={ask} setAsk={setAsk} mobile={mobile} />
       )}
       {/* 年度更新で動く人事（契約更改で決めた異動・コーチ打診。サーバーの `scheduledStaffLines`） */}
       {staff.scheduled?.length > 0 && (
@@ -777,7 +838,7 @@ export function StaffBody({ view, busy, run, command, mobile = false, children }
             shown,
             selector,
             shown.teamName === view.teamName ? (
-              <OwnStaff view={view} busy={busy} run={run} command={command} />
+              <OwnStaff view={view} busy={busy} run={run} command={command} mobile={mobile} />
             ) : (
               <OtherStaff shown={shown} />
             ),
@@ -786,7 +847,7 @@ export function StaffBody({ view, busy, run, command, mobile = false, children }
           <>
             {mobile && <div className="online-team-selector">{selector}</div>}
             {shown.teamName === view.teamName ? (
-              <OwnStaff view={view} busy={busy} run={run} command={command} />
+              <OwnStaff view={view} busy={busy} run={run} command={command} mobile={mobile} />
             ) : (
               <OtherStaff shown={shown} />
             )}

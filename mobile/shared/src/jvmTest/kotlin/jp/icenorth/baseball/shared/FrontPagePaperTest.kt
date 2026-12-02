@@ -312,6 +312,20 @@ class VerticalColumnsTest {
     private fun cols(text: String, per: Int) = verticalColumns(verticalCells(text), per).map { c -> c.joinToString("") { it.text } }
 
     @Test
+    fun balancedPerLeavesNoLoneCharacter() {
+        fun per(text: String) = balancedPer(verticalCells(text), 8)
+        // 9字は1列に（8マス＋ぶら下げの1マスの高さに収まる）
+        assertEquals(9, per("次戦は敵地で阿波と"))
+        assertEquals(listOf("次戦は敵地で阿波と"), cols("次戦は敵地で阿波と", per("次戦は敵地で阿波と")))
+        // 10字は5字ずつ
+        assertEquals(listOf("あいうえお", "かきくけこ"), cols("あいうえおかきくけこ", per("あいうえおかきくけこ")))
+        // 割り切れるときは前のまま
+        assertEquals(8, per("あいうえおかきくけこさしすせそた"))
+        // 短いものはそのまま1列
+        assertEquals(4, per("試作版の"))
+    }
+
+    @Test
     fun hangsOnlyCommaAndPeriod() {
         // 「、。」だけは前の列にぶら下げる（per＋1 マス）
         assertEquals(listOf("あいう。", "えお"), cols("あいう。えお", 3))
@@ -347,5 +361,31 @@ class VerticalColumnsTest {
                 if (c.size == per + 1) assertTrue(c.last().text in listOf("、", "。"), c.joinToString("") { it.text })
             }
         }
+    }
+
+    @Test
+    fun goAheadKindSaysFirstTieOrReverse() {
+        // 決勝点の前が0-0なら先制、同点なら勝ち越し、負けていたら逆転（毎晩チェック 2026-11-30: 先制でも「勝ち越した」と書いていた）
+        // 先攻（hitterHome=false）が3回に2点: 0-0 から
+        assertEquals("first", goAheadKind(null, 3, listOf(0, 0, 2), listOf(0, 0, 0), false))
+        // 後攻が3回裏: 表に相手が1点、それまで1-1 → 同点ではない（1-2 から）＝ 分からない
+        assertNull(goAheadKind(null, 3, listOf(1, 0, 3), listOf(1, 0, 1), true))
+        // 1-1 の同点から
+        assertEquals("tie", goAheadKind(null, 5, listOf(1, 0, 0, 0, 1), listOf(0, 1, 0, 0), false))
+        // 得点経過があればそれが先
+        assertEquals("reverse", goAheadKind("reverse", 3, listOf(0, 0, 2), listOf(0, 0, 0), false))
+        val hit = WinningHit("A", "山田", 4, homerun = false, hit = true, rbis = 2)
+        fun row(team: String, inning: Int, name: String?, runs: Int, away: Int, home: Int) = OnlineJson.decodeFromString<JsonObject>(
+            "{\"team\":\"$team\",\"inning\":$inning,\"name\":${if (name == null) "null" else "\"$name\""},\"runs\":$runs,\"away\":$away,\"home\":$home}",
+        )
+        // A は先攻。0-1 から4回に同点の打点（別の人）→ 山田の2点で勝ち越し
+        val tied = listOf(row("B", 1, "x", 1, 0, 1), row("A", 4, "y", 1, 1, 1), row("A", 4, "山田", 2, 3, 1))
+        assertEquals("tie", leadFromScoring(tied, hit, "B"))
+        // 0-1 から山田の2点で逆転
+        val reverse = listOf(row("B", 1, "x", 1, 0, 1), row("A", 4, "山田", 2, 2, 1))
+        assertEquals("reverse", leadFromScoring(reverse, hit, "B"))
+        assertEquals("逆転した", hit.copy(kind = "reverse").did)
+        assertEquals("先制の打点", hit.copy(hit = false, kind = "first").what)
+        assertEquals("決勝点を挙げた", hit.did)
     }
 }

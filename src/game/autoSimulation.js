@@ -1272,6 +1272,8 @@ const simulateGame = (homeTeamName, awayTeamName, isCupGame = false, observer = 
       observed.resultScore = { ...gameState.score };
       // 最後の1球の前の塁（一塁＝1・二塁＝2・三塁＝4 の和）。打席の途中に暴投などで点が入った後の塁
       observed.resultBases = basesMask(gameState.bases);
+      // 最後の1球の前のカウント（ボール×10＋ストライク）。オンラインの「動きで見る」が出す。記録するだけ
+      observed.resultCount = gameState.count.balls * 10 + gameState.count.strikes;
     };
 
     let atBatOver = false;

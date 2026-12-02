@@ -14,6 +14,12 @@ export default function TeamDiagnosis({ diagnosis, open, pages = Object.keys(PAG
     <section className="online-card online-diagnosis" aria-label="チーム診断">
       <h2>チーム診断（{diagnosis.games}試合）</h2>
       <p className="online-muted">{diagnosis.summary}</p>
+      {/* 運の分と部の中の戦力の順位（見せるだけ。古いサーバーは送らない） */}
+      {(diagnosis.outlook || []).map((line) => (
+        <p key={line} className="online-diagnosis-outlook">
+          {line}
+        </p>
+      ))}
       <div className="online-news-list">
         {diagnosis.items.map((item) => (
           <article key={item.kind}>

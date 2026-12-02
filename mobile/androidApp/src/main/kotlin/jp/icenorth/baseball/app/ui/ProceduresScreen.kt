@@ -269,8 +269,10 @@ fun ProcedureNotice(procedure: PendingProcedure, onOpen: () -> Unit, modifier: M
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${procedure.label}を決めてください", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            // ⚠ 締め切りを先に、クールは短い形で（以前は「第2クール / 全4クール · …」で、いちばん大事な締め切りが
+            //    どの画面でも「…」で切れていた。毎晩チェック 12-01）
             Text(
-                listOfNotNull(procedure.progress, due?.let { "〜$it" }).joinToString(" · "),
+                listOfNotNull(due?.let { "〜$it" }, procedure.shortProgress ?: procedure.progress).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -334,20 +336,23 @@ private fun PhasePanel(model: AppViewModel, raw: JsonObject, phase: JsonObject, 
             }
             members.forEach { m ->
                 val ready = m.at("ready").bool() == true
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // ⚠ 決定前は印を出さない（以前は「…」で、何の印か分からなかった）。右の「検討中」で分かる。
+                val teamName = m.at("teamName").str().orEmpty()
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // ⚠ 以前は名前の左に「✓」の欄（幅20）を取り、決定前は空けていた。名前も字の大きさの指定が無く
+                    //    上の説明より大きな字になり、空きの右に名前だけが浮いて見えた（毎晩チェック 12-01）。
+                    //    左は球団マーク（新しい見た目のときだけ）、名前は説明と同じ字、決定の印は右の言葉の頭に付ける
+                    TeamMark(teamName, 18.dp, Modifier.padding(end = 6.dp))
+                    Text(view.teamLabel(teamName), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    // ⚠ 指導者に任せた球団は待たない（Web 版の `phaseStatusLabel` と同じ言葉）。
                     //    「未提出」とは書かない（下書きを保存した球団もここに入る。Web 版も「検討中」）
-                    Text(if (ready) "✓" else "", color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(20.dp))
-                    Text(view.teamLabel(m.at("teamName").str().orEmpty()), modifier = Modifier.weight(1f))
-                    // ⚠ 指導者に任せた球団は待たない（Web 版の `phaseStatusLabel` と同じ言葉）
-                    Muted(
-                        when {
-                            m.at("cpu").bool() == true -> "CPUが決定（初期メンバー待ち）"
-                            m.at("delegated").bool() == true -> "指導者に任せています"
-                            ready -> "決定済み"
-                            else -> "検討中"
-                        },
-                    )
+                    val status = when {
+                        m.at("cpu").bool() == true -> "CPUが決定（初期メンバー待ち）"
+                        m.at("delegated").bool() == true -> "指導者に任せています"
+                        ready -> "✓ 決定済み"
+                        else -> "検討中"
+                    }
+                    if (ready) Text(status, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    else Muted(status)
                 }
             }
         }

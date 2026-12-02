@@ -188,7 +188,7 @@ export function abilityRows(player, group) {
       ['前所属', player.origin?.previousTeam ? teamLabel(player.origin.previousTeam) : null],
     ],
     // ⚠ チェンジアップは「Cアップ」、スプリッターは「スプリット」と畳む（いしだ 2026-11-29。6〜7文字だと項目名の欄（`online.css` の
-    //    `min-width: 4.8em`）からはみ出し、その行だけバーと段位の札が右へずれていた）
+    //    `min-width`。いまは 5.4em）からはみ出し、その行だけバーと段位の札が右へずれていた）
     arsenal: (p.arsenal || []).map((pitch) => [
       ARSENAL_SHORT_NAMES[pitch.type] || BALL_EFFECTS[pitch.type]?.name || pitch.type,
       n(pitch.level),

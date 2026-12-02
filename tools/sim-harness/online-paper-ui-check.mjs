@@ -4,6 +4,7 @@
 // 見ること:
 //  - ホームのリーグ順位の見出しの右に「スポーツ新聞」ボタンがあり、見出しの高さが変わらない
 //    （PC のホームは 1000px に収める）
+//  - ホームの個人成績ランキングで名前が「…」で欠けない
 //  - 押すと紙面が開く。地元紙の1面（見出し・得点板・記事）、2面（チーム面）、3面（記録面。成績表）
 //  - 全国紙に切り替えられる（題字が NEXT STAGE、1部戦線・2部戦線）
 //  - 紙面の文に「null」「undefined」「NaN」が出ない
@@ -36,6 +37,15 @@ try {
   assert.ok(box.height <= 34, `見出しの行が高くなった（${box.height}px）`);
   const pageHeight = await p.evaluate(() => document.documentElement.scrollHeight);
   if (shots) await p.screenshot({ path: join(shots, 'paper-home.png') });
+  // ホームの個人成績ランキングで名前が「…」で欠けない（5文字の名前＋3文字の球団＋率が1行に入る。
+  // 毎晩チェック 2026-11-30: 打率・防御率の欄だけ「山下 真…」と欠けた）
+  const cut = await p.evaluate(() =>
+    [...document.querySelectorAll('.online-leaders li .online-leader-name')]
+      .map((n) => n.querySelector('.online-player-name') || n)
+      .filter((n) => n.scrollWidth > n.clientWidth + 0.5)
+      .map((n) => n.textContent),
+  );
+  assert.deepEqual(cut, [], `ホームの個人成績ランキングで名前が欠ける: ${cut.join('、')}`);
 
   await button.click();
   const dialog = p.locator('.online-paper-dialog');

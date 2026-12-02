@@ -137,6 +137,9 @@ private val INBOX_TITLES = mapOf(
     "starterAvoided" to "予告先発を回避しました",
     "awayStarted" to "おるすばんになりました",
     "rotationFilled" to "先発ローテを補いました",
+    // 自由契約の選手の申し込みの結果（申し込むのは Web。先方要望 #18）
+    "freeAgentSigned" to "自由契約の選手を獲得しました",
+    "freeAgentMissed" to "自由契約の選手を獲得できませんでした",
 )
 
 /**

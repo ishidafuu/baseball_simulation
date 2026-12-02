@@ -45,9 +45,23 @@ export const PRO_DRAFT_MAX = 5;
  *     **278 … 年平均1.13人・0人31%・1人39%・2人20%・3人8%・4人以上2%** ←いま
  *     285 … 年平均0.66人・0人49%
  *    確率で決めていたときの釣り合い（平均1.13人・0人36%）をそのまま引き継いでいる。
+ *    投手の球速の門（`PRO_PITCHER_MIN_VELOCITY`、2026-12-02）を足して、30リーグで年平均0.97人になった
+ *    （線を越えていた140km未満の投手が抜けた分。線は動かしていない）。
  *    変えたら `online-pro-draft-check` で測り直すこと。
  */
 export const PRO_DRAFT_THRESHOLD = 278;
+/**
+ * **投手は最速140km以上でないとプロの目に留まらない**（いしだ 2026-12-02「最速129kmの投手が
+ * プロから注目されています。普通はありません。最低でも140kmは投げられないと注目されない」）。
+ * ⚠ 点（`checkNPBDraftEligibility`）は制球・変化球・スタミナも足すので、球の遅い技巧派でも
+ *    線の近くまで来ていた。これは点ではなく**門**なので、候補を作るところ（`proDraftCandidates`）で
+ *    外す。注目（`proWatchList`）・指名（`chooseProDraft`）の両方がここを通る。
+ * ⚠ 一人用の NPB ドラフト（`src/season/npbDraft.js`）には入れていない（指名の人数が多く、別に釣り合わせてある）。
+ */
+export const PRO_PITCHER_MIN_VELOCITY = 140;
+/** プロの目に留まる球速か（投手だけ。野手は問わない） */
+export const fastEnoughForPro = (player) =>
+  player?.position !== 'pitcher' || (player.pitching?.velocity || 0) >= PRO_PITCHER_MIN_VELOCITY;
 /** タイトル（1位+10・2位+5、`computeSeasonAwardBonuses`）に掛ける倍率。顕著な成績を重く見る */
 const AWARD_WEIGHT = 1.5;
 /** ご褒美: チームメイトのプロ意識 */
@@ -128,7 +142,7 @@ export const npbTeamFor = (league, playerId) =>
  *
  * - 線より `PRO_WATCH_MARGIN` 下から「注目」（`watch`）、`PRO_HOT_MARGIN` 下から「接触」（`hot`）。
  *   指名そのものは `PRO_DRAFT_THRESHOLD` だけで決まる（ここは見え方だけで、指名に効かない）。
- *   実測（初期セット30リーグ・開幕時・成績の加点なし）: 線−25 以上はリーグに平均4.7人、
+ *   実測（初期セット30リーグ・開幕時・成績の加点なし）: 線−25 以上はリーグに平均4.7人（球速の門を足して約3.6人。注目の投手の4割が140km未満だった）、
  *   線−8 以上は約1.6人、線以上は1.0人。シーズンが進むとタイトルの加点で少し増える。
  * - 噂が出る日は選手ごとに決まっている（5月1日〜7月31日。リーグの種×年×選手）。
  *   その日より前は出さない。指名の日（`_draftDone`）を過ぎたら消える（指名された人は球団史へ）。
@@ -209,6 +223,7 @@ export function proDraftCandidates(teams, skip = new Set(), { totalGames } = {})
     if (skip.has(teamName)) continue;
     for (const player of team?.players || []) {
       if ((player.age || 20) >= 30) continue;
+      if (!fastEnoughForPro(player)) continue;
       const award = awards[player.id];
       const { totalScore } = checkNPBDraftEligibility(player, (award?.bonus || 0) * AWARD_WEIGHT);
       list.push({ teamName, player, score: totalScore, awards: award?.awards || [] });

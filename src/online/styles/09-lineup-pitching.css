@@ -1,0 +1,616 @@
+/* --- スタメン設定（PC。`LineupBoard.jsx`） --------------------------------
+   スタメン9行と控え野手を**1枚の表**に並べる（列がそろうことが目的）。
+   ⚠ 行は40pxにそろえる（選手成績の表と同じ）。行の中のボタンで行を高くしない。 */
+.online-lineup-board {
+  padding: 12px 16px 16px;
+}
+.online-lineup-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.online-lineup-next-label {
+  color: #cbd5e1;
+}
+.online-lineup-next-game {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #ffffff0c;
+}
+.online-lineup-next-game small:not(:where(.online-sp *)) {
+  color: #94a3b8;
+}
+.online-lineup-next-game em:not(:where(.online-sp *)) {
+  font-style: normal;
+  font-weight: 700;
+  margin-left: 4px;
+}
+.online-lineup-next-game em.is-left:not(:where(.online-sp *)) {
+  color: #fca5a5;
+}
+.online-lineup-next-game em.is-right:not(:where(.online-sp *)) {
+  color: #93c5fd;
+}
+.online-lineup-help {
+  margin: 0 0 8px;
+  min-height: 20px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-lineup-scroll {
+  overflow-x: auto;
+}
+/* 一人用の投手起用の警告の帯（`SoloPitchingBoard.jsx`。S1）。紺のカードの上に明るい帯を敷き、
+   濃い字で読ませる（以前は紺の地に濃い赤の字で、ほぼ見えなかった）。
+   字 #7f1d1d / 地 #fde8e3 で 8.6:1。注意（崩れてはいない）は黄の帯 #713f12 / #fef3c7 で 8.5:1 */
+.solo-pitch-warning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid #e8a798;
+  border-radius: 6px;
+  background: #fde8e3;
+  color: #7f1d1d;
+  font-size: 13px;
+  font-weight: 700;
+}
+.solo-pitch-warning.is-note {
+  border-color: #e6c96b;
+  background: #fef3c7;
+  color: #713f12;
+}
+.solo-pitch-warning > span {
+  flex: 1;
+}
+
+.online-desktop .online-lineup-table {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.online-desktop .online-lineup-table th:not(:where(.online-sp *)),
+.online-desktop .online-lineup-table td:not(:where(.online-sp *)) {
+  height: 40px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+.online-desktop .online-lineup-table thead th:not(:where(.online-sp *)) {
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.online-lineup-table .is-sep {
+  border-left: 1px solid #ffffff1f;
+}
+.online-desktop .online-lineup-table .online-lineup-person {
+  text-align: left;
+  min-width: 132px;
+}
+.online-lineup-person .online-player-name {
+  font-weight: 600;
+  margin-right: 4px;
+}
+.online-lineup-person small:not(:where(.online-sp *)) {
+  margin-left: 10px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.online-lineup-table .is-stat {
+  text-align: right;
+}
+.online-desktop .online-lineup-table th.online-lineup-slot:not(:where(.online-sp *)),
+.online-desktop .online-lineup-table td.online-lineup-slot:not(:where(.online-sp *)) {
+  width: 52px;
+  text-align: left;
+}
+.online-desktop .online-lineup-slot button:not(:where(.online-sp *)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 0;
+  height: 28px;
+  padding: 0 6px;
+  font-weight: 700;
+  border-color: transparent;
+  background: transparent;
+  cursor: grab;
+}
+.online-lineup-grip {
+  color: #64748b;
+  font-weight: 400;
+}
+.online-desktop .online-lineup-pos {
+  min-width: 0;
+  min-height: 0;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: #0e7490;
+  border: 1px solid #22d3ee66;
+  border-radius: 6px;
+  cursor: grab;
+}
+.online-desktop .online-lineup-pos.is-selected,
+.online-desktop .online-lineup-pos:hover:enabled {
+  background: #0891b2;
+  border-color: var(--accent);
+}
+.online-lineup-pos.is-fixed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  background: #ffffff14;
+  border-color: transparent;
+  cursor: default;
+}
+.online-lineup-row {
+  cursor: pointer;
+}
+.online-lineup-row:hover {
+  background: #ffffff0d;
+}
+.online-lineup-row.is-selected {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.online-lineup-row.is-fit {
+  box-shadow: inset 3px 0 0 #4ade80;
+}
+.online-lineup-row.is-unfit {
+  opacity: 0.55;
+}
+.online-lineup-row.is-dragging {
+  opacity: 0.4;
+}
+.online-lineup-row.is-drop {
+  background: #22d3ee26;
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+.online-lineup-row.is-pitcher {
+  cursor: default;
+  color: #cbd5e1;
+}
+.online-lineup-row.is-pitcher:hover {
+  background: transparent;
+}
+/* ⚠ `!important` は外さない。`.online td`（0,1,1）の中央寄せに負ける */
+.online-lineup-missing {
+  text-align: left !important;
+  color: #fca5a5;
+}
+.online-lineup-bench-head th:not(:where(.online-sp *)),
+.online-lineup-group th:not(:where(.online-sp *)) {
+  text-align: left;
+}
+.online-desktop .online-lineup-bench-head th:not(:where(.online-sp *)) {
+  height: 44px;
+  padding-top: 14px;
+  font-size: 14px;
+  color: #f1f5f9;
+  border-bottom: 1px solid #ffffff33;
+}
+.online-lineup-bench-head small:not(:where(.online-sp *)),
+.online-lineup-group small:not(:where(.online-sp *)) {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+}
+.online-desktop .online-lineup-group th:not(:where(.online-sp *)) {
+  height: 28px;
+  font-size: 12px;
+  color: #a5f3fc;
+  background: #ffffff08;
+}
+.online-lineup-bench.is-target .online-lineup-row:not(.is-drop) {
+  background: #ffffff06;
+}
+.online-lineup-playable {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.online-lineup-fatigue.is-tired {
+  color: #fb923c;
+}
+.online-lineup-fatigue.is-rest {
+  color: #f87171;
+  font-weight: 700;
+}
+/* 守備位置の変更（選手の詳細の中）。⚠ 詳細は1画面に収めたいので、
+   開くまでは1行（いまの登録＋ボタン）だけにする */
+.online-convert:not(:where(.online-sp *)) {
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.35);
+}
+.online-convert p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.online-convert .online-segments button small {
+  margin-left: 4px;
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+/* 疲労で名前に色を付ける（スタメン設定・投手起用）。
+   ⚠ **色だけに頼らないこと**。疲労の数字の列は残してあり、名前には
+      マウスオーバーの説明も付く。色は目を引くための補助。
+   ⚠ 段は `getFatigueTone`（＝摩耗の段）が決める。ここに数は書かない。 */
+/* フォームは4文字で揃っているので折り返させない */
+.online-pitch-form:not(:where(.online-sp *)) {
+  white-space: nowrap;
+  font-size: 11px;
+  color: #cbd5f5;
+}
+.online-fatigue-warn .online-player-name {
+  color: #facc15;
+}
+.online-fatigue-heavy .online-player-name {
+  color: #f87171;
+  font-weight: 700;
+}
+.online-lineup-fitness small:not(:where(.online-sp *)) {
+  font-size: 10px;
+  color: #94a3b8;
+}
+.online-lineup-fitness.is-good {
+  color: #86efac;
+}
+.online-lineup-fitness.is-low {
+  color: #f87171;
+  font-weight: 700;
+}
+.online-lineup-pos.is-bench {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  margin-right: 2px;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: transparent;
+  border: 1px solid #22d3ee66;
+  border-radius: 6px;
+}
+.online-desktop .online-lineup-slot button[aria-pressed='true']:not(:where(.online-sp *)),
+.online-desktop .online-lineup-slot button:hover:enabled:not(:where(.online-sp *)) {
+  background: transparent;
+  color: var(--accent);
+}
+/* 守備のバッジは左にそろえる（控えは本職のバッジの右に、ほかに守れる位置が続く） */
+.online-desktop .online-lineup-table .online-lineup-poscell {
+  text-align: left;
+  width: 96px;
+}
+
+/* --- 投手起用（PC。`PitchingBoard.jsx`） ----------------------------------
+   スタメン設定と同じ表（`.online-lineup-table`）。先発ローテ → 救援（役割で括る）。
+   役割は札（`.online-role-chip`）で見せ、押すと役割の一覧（`.online-role-menu`）が出る。 */
+.online-desktop .online-lineup-table .online-pitch-rolecell {
+  text-align: left;
+  width: 104px;
+}
+.online-desktop .online-role-chip {
+  min-width: 0;
+  min-height: 0;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: #0e7490;
+  border: 1px solid #22d3ee66;
+  border-radius: 6px;
+}
+.online-desktop .online-role-chip.is-relief {
+  color: #e0f2fe;
+  background: transparent;
+}
+.online-desktop .online-role-chip.is-closer {
+  color: #fde68a;
+  border-color: #f59e0b99;
+}
+.online-desktop .online-role-chip.is-auto {
+  color: #cbd5e1;
+  border-color: #ffffff2e;
+  background: transparent;
+  font-weight: 600;
+}
+/* 野手を投手起用に加える札（二刀流）。役割の札と同じ大きさで、点線にして「まだ入っていない」を示す */
+.online-desktop .online-role-chip.is-add {
+  color: #cbd5e1;
+  background: transparent;
+  border-style: dashed;
+  font-weight: 600;
+}
+.online-lineup-row.is-candidate {
+  cursor: default;
+}
+.online-desktop .online-role-chip:hover:enabled,
+.online-desktop .online-role-chip[aria-expanded='true'] {
+  background: #0891b2;
+  border-color: var(--accent);
+  color: #f0f9ff;
+}
+.online-pitch-next {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  color: #1f2937;
+  background: #fbbf24;
+  border-radius: 4px;
+}
+.online-desktop .online-pitch-table th.online-lineup-slot:not(:where(.online-sp *)),
+.online-desktop .online-pitch-table td.online-lineup-slot:not(:where(.online-sp *)) {
+  width: 64px;
+}
+/* 見出しの行は、移せる投手を選んでいる間だけ押せる */
+.online-pitch-table .online-lineup-bench-head.is-target {
+  cursor: pointer;
+}
+.online-pitch-table .online-lineup-bench-head.is-target th:not(:where(.online-sp *)) {
+  color: var(--accent);
+}
+.online-pitch-table .online-lineup-bench-head.is-target:hover th:not(:where(.online-sp *)) {
+  background: var(--accent-soft);
+}
+.online-pitch-table .online-lineup-bench-head.is-drop th:not(:where(.online-sp *)) {
+  background: #22d3ee26;
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+/* 救援は役割が替わるところに線を引く（同じ役割の投手が続くときの区切り） */
+.online-pitch-table .online-lineup-row.is-role-start td:not(:where(.online-sp *)) {
+  border-top: 1px solid #ffffff33;
+}
+.online-role-menu {
+  position: fixed;
+  z-index: 60;
+  width: 420px;
+  padding: 10px 12px 12px;
+  background: var(--surface-1);
+  border: 1px solid #ffffff2e;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px #00000080;
+}
+.online-role-menu p:not(:where(.online-sp *)) {
+  margin: 4px 0 6px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.online-role-menu p + div:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.online-desktop .online-role-menu button:not(:where(.online-sp *)) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: normal;
+}
+.online-role-menu button strong:not(:where(.online-sp *)) {
+  font-size: 13px;
+}
+.online-role-menu button small:not(:where(.online-sp *)) {
+  font-size: 11px;
+  color: #94a3b8;
+}
+.online-desktop .online-role-menu button[aria-pressed='true']:not(:where(.online-sp *)) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* --- スタメン設定の守備図（`FieldDiagram.jsx`）------------------------------
+   守備位置を選ぶと開き、表の今季成績の列の場所に出す（行の高さ・位置は動かさない）。 */
+.online-lineup-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.online-lineup-toolbar .online-lineup-help {
+  /* ⚠ 折り返せるように最小幅を持たせる（390px で説明文が約120px 幅の縦9行になっていた。監査 2026-11-30） */
+  flex: 1 1 240px;
+  margin: 0;
+}
+.online-desktop .online-lineup-field-toggle,
+.online-desktop .online-lineup-group-toggle {
+  min-width: 0;
+  min-height: 0;
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+}
+.online-desktop .online-lineup-group-toggle {
+  height: 22px;
+  margin-left: 10px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 400;
+}
+.online-desktop .online-lineup-field-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.online-lineup-split {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.online-lineup-split > .online-lineup-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.online-lineup-split.is-field .online-lineup-table .is-stat {
+  display: none;
+}
+.online-lineup-field {
+  flex: 0 0 340px;
+  position: sticky;
+  top: 96px;
+  padding: 8px 10px 10px;
+  border-radius: 10px;
+  background: #0f1c2b;
+  border: 1px solid #ffffff1a;
+}
+.online-lineup-field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.online-lineup-field-head strong:not(:where(.online-sp *)) {
+  color: #f1f5f9;
+}
+.online-lineup-field-head b:not(:where(.online-sp *)) {
+  font-size: 15px;
+}
+.online-lineup-field-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.online-lineup-field-pos {
+  cursor: pointer;
+}
+.online-lineup-field-pos.is-fixed {
+  cursor: default;
+}
+.online-lineup-field-pos:focus {
+  outline: none;
+}
+.online-lineup-field-pos:focus-visible
+  > circle:first-of-type:not(:where(.online-sp *)) {
+  stroke: var(--accent);
+}
+.online-lineup-field-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-height: 36px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-lineup-field-preview small:not(:where(.online-sp *)) {
+  margin-right: 2px;
+  color: #94a3b8;
+}
+.online-lineup-field-preview b:not(:where(.online-sp *)) {
+  color: #f1f5f9;
+}
+.online-lineup-field-preview b.is-low:not(:where(.online-sp *)) {
+  color: #f87171;
+}
+.online-lineup-field-preview b.is-good:not(:where(.online-sp *)) {
+  color: #86efac;
+}
+.online-lineup-field-swap {
+  color: #facc15;
+  font-weight: 700;
+}
+/* 途中参加でセットを選び終えた後の「開幕待ち」と、留守中のまとめ（`SocialPages.jsx`）。
+   手続きの帯と同じ形で、急ぎではない色にする */
+.online-procedure-banner.is-waiting,
+.online-procedure-banner.is-away {
+  border-color: #38bdf8;
+  background: linear-gradient(rgba(56, 189, 248, 0.12), rgba(56, 189, 248, 0.12)), var(--surface-2);
+  color: #bae6fd;
+}
+.online-procedure-banner.is-waiting strong:not(:where(.online-sp *)),
+.online-procedure-banner.is-away strong:not(:where(.online-sp *)) {
+  color: #f0f9ff;
+}
+.online-nav-waiting {
+  color: #7dd3fc;
+}
+/* はじめての1週間（参加してから7日。`SocialPages.jsx` の FirstWeekBanner）。急ぎではない緑 */
+.online-procedure-banner.is-first-week {
+  border-color: #34d399;
+  background: linear-gradient(rgba(52, 211, 153, 0.12), rgba(52, 211, 153, 0.12)), var(--surface-2);
+  color: #bbf7d0;
+}
+.online-procedure-banner.is-first-week strong:not(:where(.online-sp *)) {
+  color: #f0fdf4;
+}
+/* 参加の準備ができました: 選んだセットと、自分の球団になる日 */
+.online-join-ready {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.online-join-ready > div:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+.online-join-ready dt:not(:where(.online-sp *)) {
+  min-width: 10em;
+  color: #9fb0c4;
+  font-size: 13px;
+}
+.online-join-ready dd:not(:where(.online-sp *)) {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.online-join-ready dd small:not(:where(.online-sp *)) {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #9fb0c4;
+}
+/* 能力のかたまりの見出しの補足（「試合には効かない」） */
+.online-detail-block h4 small:not(:where(.online-sp *)) {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #9fb0c4;
+}
+

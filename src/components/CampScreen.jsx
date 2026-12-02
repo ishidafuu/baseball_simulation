@@ -12,6 +12,7 @@ import { campSubKey } from '../season/campTraining.js';
 import { getTeamStaffBonus } from '../corporate/staffData.js';
 import { SPECIALTY_LABELS, SPECIALTY_ICONS } from '../university/universityTeamsData.js';
 import { naturalGrowthOf, naturalGrowthText, naturalGrowthColor, naturalGrowthTitle } from '../utils/naturalGrowth.js';
+import { formatEra } from '../utils/pitchingRates.js';
 
 // MAX_CAMP_ROUNDS is now a prop (maxRounds)
 
@@ -926,8 +927,7 @@ const CampScreen = ({ onComplete, allTeams, seasonData, gameMode, maxRounds = 4,
                             if (isPitcher(player)) {
                               // ⚠ inningsPitched はアウト数なので防御率は「自責点×27÷アウト数」。以前は ×9 で割っていて
                               //    契約更改の画面の3分の1（2.89 が 0.96）に出ていた。数字だけでは何か分からないので「防」を付ける
-                              const ip = prev.pitching?.inningsPitched || 0;
-                              const era = ip > 0 ? ((prev.pitching?.earnedRuns || 0) * 27 / ip).toFixed(2) : '-';
+                              const era = formatEra(prev.pitching);
                               return <>防{era} {prev.pitching?.wins || 0}勝{prev.pitching?.saves || 0}S {prev.pitching?.strikeouts || 0}K</>;
                             } else {
                               const ab = prev.batting?.atBats || 0;

@@ -227,7 +227,7 @@ fun HomeScreen(
         if (showChronicle) ChronicleDialog(model, team, view.teamShort(team)) { showChronicle = false }
         var showInbox by remember { mutableStateOf(false) }
         if (showInbox) InboxDialog(view) { showInbox = false }
-        // 新しい見た目（試作）段4: 優勝・昇格などが決まったときの場面（1度だけ）と、社告の代わりの番記者のメモ。
+        // 新しい見た目段4: 優勝・昇格などが決まったときの場面（1度だけ）と、社告の代わりの番記者のメモ。
         // ⚠ 速報を伏せている間は場面を出さず、番記者も話さない（決着・連勝から結果が分かってしまう）
         if (!sealed) EventSceneDialog(model, view)
         val reporterNote = rememberReporterNote(view, sealed)
@@ -521,20 +521,13 @@ private fun HomeMenu(model: AppViewModel, style: HomeStyle, onRename: () -> Unit
                 )
             }
             HorizontalDivider()
-            // 新しい見た目（試作）: 球団マーク・選手の顔・調子の顔・段位の字（全部の画面）。切なら今までどおり
-            DropdownMenuItem(
-                text = { Text((if (model.lookOn) "● " else "○ ") + "新しい見た目（試作）") },
-                onClick = { open = false; model.changeLookOn(!model.lookOn) },
+            // ⚠ 球団ロゴの絵の作者の表示（絵の素材の利用条件）。消さない
+            Text(
+                LOGO_ICONS_CREDIT,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 6.dp).testTag("logo-credit"),
             )
-            // ⚠ 球団ロゴの絵の作者の表示（絵の素材の利用条件）。ロゴが見える「入」の間は出しておく。消さない
-            if (model.lookOn) {
-                Text(
-                    LOGO_ICONS_CREDIT,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp).testTag("logo-credit"),
-                )
-            }
             HorizontalDivider()
             // 試合結果の通知（裏でおよそ15分ごとに確かめる。ResultNotifier）。端末が許していなければ「○」
             DropdownMenuItem(

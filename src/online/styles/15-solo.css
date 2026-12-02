@@ -1,0 +1,119 @@
+/* --- 一人用のベンチ登録（大学。`RosterScreen.jsx`。#14） -------------------------------
+   オンラインのスタメン設定と同じ表（`.online-lineup-table`）を、登録選手・ベンチ外の2枚に並べる。
+   ⚠ 「変えられない」行（先発）を薄くしない（opacity で選手名が 2.87:1 まで落ちていた）。
+      カーソル・右端の「—」・「先発」の札で表す */
+.solo-bench-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+/* ⚠ 2枚を横に並べると、1400px 未満では表（約520px）が枠に収まらず右端の操作の列（外す・登録・⇄）が
+   隠れた（1280px で37px・1024px で165px。監査 2026-11-30）。狭いときは縦に積む */
+@media (max-width: 1399px) {
+  .solo-bench-split {
+    grid-template-columns: 1fr;
+  }
+}
+.online-desktop .online-card.solo-bench-card {
+  margin: 0;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.online .solo-bench-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #f1f5f9;
+}
+.solo-bench-title small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.solo-bench-full {
+  font-size: 12px;
+  color: #fca5a5;
+}
+.online-lineup-scroll.solo-bench-scroll {
+  max-height: 680px;
+  overflow: auto;
+}
+.solo-bench-row.is-blocked {
+  cursor: not-allowed;
+}
+.solo-bench-row.is-blocked:hover {
+  background: transparent;
+}
+.online-lineup-person small.solo-bench-starter:not(:where(.online-sp *)) {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #422006;
+  color: #fde047;
+}
+.online-desktop .online-lineup-table td.solo-bench-mark {
+  min-width: 52px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.online-desktop .online-lineup-table td.solo-bench-mark.is-out {
+  color: #fca5a5;
+}
+.online-desktop .online-lineup-table td.solo-bench-mark.is-in {
+  color: #86efac;
+}
+.online-desktop .online-lineup-table td.solo-bench-mark.is-swap {
+  color: var(--accent);
+}
+.solo-bench .online-lineup-toolbar .online-segments.solo-segments {
+  flex-shrink: 0;
+}
+/* 登録選手の内訳。地色（明るい紙）の上に置くので、ほかの切り替えと同じ不透明の濃い帯 */
+.solo-bench-counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.solo-bench-counts > div {
+  padding: 6px;
+  border-radius: 8px;
+  background: #1f2937;
+  border: 1px solid #374151;
+  text-align: center;
+  font-size: 12px;
+  color: #d1d5db;
+}
+.solo-bench-counts b {
+  display: block;
+  font-size: 16px;
+  color: #fff;
+}
+.solo-bench-name {
+  font-weight: 600;
+  color: #f1f5f9;
+}
+/* ⚠ 操作の説明は地色（明るい紙）の上に載る。オンラインの `.online-lineup-help` はカードの上の
+   明るい字なので、ここでは「文字色の決まり」の地色の補足（`--ink-sub` 4.51:1）にする */
+.solo-bench > .online-lineup-toolbar .online-lineup-help {
+  color: var(--ink-sub);
+  font-size: 13px;
+}
+
+/* --- 一人用のホームの順位表・個人成績ランキング（`home/SoloHomeBoards.jsx`。#14） ---------- */
+.online-desktop .online-card.solo-home-card {
+  margin: 0;
+}
+.solo-home-card h2 .solo-home-note {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #cbd5e1;
+}
+.solo-home-card > .online-segments.solo-segments {
+  margin: 0 0 8px;
+  width: fit-content;
+}

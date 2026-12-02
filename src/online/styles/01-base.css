@@ -1,0 +1,231 @@
+/* 既存PC版のsurface/accentを共用。カード上と地色上の文字色を分ける。
+   ⚠ **一人用の画面（Tailwind）を `.online` の中に持ち込むときは `.online-sp` で包み、
+      その画面に当たる要素名の指定（`.online button` など）に `:not(:where(.online-sp *))`
+      を付けてから入れる**。`.online button`（詳細度 0,1,1）は Tailwind の
+      `.bg-gray-700`（0,1,0）より強く、当たると一人用の小さなボタンが全部同じ高さ・
+      同じ色に潰れる。`:where()` は詳細度0なので、付けても今までの指定との強さの
+      関係は変わらない。いま `.online` の中に包んだ一人用の画面は無い（PC版の編成は
+      `LineupBoard.jsx` に置き換えた）ので、付いていない指定も多い。包まずに出すなら
+      ポータルで `.online` の**外**へ出す（スマホ版の全画面）。CLAUDE.md の
+      「変更時の不変条件」と同じ決まり。
+   ⚠ ボタン・入力欄の大きさと色は**変数で持つ**（`--online-control-h` など）。
+      PCは一人用と同じ語彙（高さ32px・`btn-secondary` の色）にするため、
+      「PC版の共通の見た目」の節で変数だけ差し替える。個別の指定（詳細度の高いもの）は
+      そのまま効く。 */
+.online {
+  min-height: 100dvh;
+  background: var(--surface-0);
+  color: var(--ink);
+  font:
+    15px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    'Hiragino Kaku Gothic ProN',
+    sans-serif;
+}
+/* 一人用の画面の中に、オンラインの部品をそのまま置く入れ物（`.online.online-desktop.online-embed`）。
+   画面全体の地色・高さ・文字の大きさは一人用のまま（一人用のスタメン設定 `SoloLineupBoard.jsx`）。
+   ⚠ 中に一人用（Tailwind）の部品を入れないこと（`.online button` などが上書きする） */
+.online.online-embed {
+  min-height: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.online *:not(:where(.online-sp *)),
+.online *:not(:where(.online-sp *))::before,
+.online *:not(:where(.online-sp *))::after {
+  box-sizing: border-box;
+}
+/* ⚠ 見出し・段落の土台は**詳細度を 0,0,1 に落とす**（`:where(.online)`）。
+   `.online p`（0,1,1）のままだと、`.online-career { margin: 0 0 10px }` のような
+   クラス1つの指定（0,1,0）がすべて負け、書いた余白が効かずに 0 0 12px になる
+   （`!important` で勝たせていた所もある）。土台は「何も書かなければこう」の役なので、
+   クラスで書いた指定には必ず負けるようにする */
+:where(.online) h1:not(:where(.online-sp *)),
+:where(.online) h2:not(:where(.online-sp *)),
+:where(.online) h3:not(:where(.online-sp *)),
+:where(.online) p:not(:where(.online-sp *)) {
+  margin: 0 0 12px;
+}
+:where(.online) h1:not(:where(.online-sp *)) {
+  font-size: var(--online-h1, 28px);
+  font-weight: 750;
+}
+:where(.online) h2:not(:where(.online-sp *)) {
+  font-size: var(--online-h2, 19px);
+  font-weight: 700;
+}
+:where(.online) h3:not(:where(.online-sp *)) {
+  margin-top: 18px;
+  font-weight: 700;
+}
+.online button:not(:where(.online-sp *)),
+.online input:not(:where(.online-sp *)),
+.online select:not(:where(.online-sp *)) {
+  font: inherit;
+  font-size: var(--online-control-font, inherit);
+}
+.online button:not(:where(.online-sp *)) {
+  min-height: var(--online-control-h, 44px);
+  border: 1px solid var(--online-btn-border, #5b7188);
+  background: var(--online-btn-bg, var(--surface-1));
+  color: var(--online-btn-ink, #f1f5f9);
+  border-radius: 8px;
+  padding: var(--online-btn-pad, 8px 14px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.online button:hover:enabled:not(:where(.online-sp *)) {
+  background: var(--online-btn-hover, #3c526b);
+}
+.online button:disabled:not(:where(.online-sp *)) {
+  opacity: var(--online-disabled-opacity, 0.45);
+  cursor: default;
+}
+.online button:focus-visible:not(:where(.online-sp *)),
+.online a:focus-visible:not(:where(.online-sp *)),
+.online input:focus-visible:not(:where(.online-sp *)),
+.online select:focus-visible:not(:where(.online-sp *)) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.online button.online-primary:not(:where(.online-sp *)) {
+  background: var(--accent-strong);
+  color: #06232b;
+  border-color: var(--accent-strong);
+  font-weight: 700;
+}
+.online button.online-primary:hover:enabled:not(:where(.online-sp *)) {
+  background: var(--accent);
+}
+.online a:not(:where(.online-sp *)) {
+  color: inherit;
+  text-decoration: none;
+}
+.online a:hover:not(:where(.online-sp *)) {
+  text-decoration: underline;
+}
+.online-header {
+  background: var(--surface-1);
+  color: #f1f5f9;
+  padding: 18px max(22px, calc((100vw - 1200px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.online-header nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.online-brand {
+  font-size: 24px;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+}
+.online-brand span {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: #cad5e2;
+}
+.online main:not(:where(.online-sp *)) {
+  max-width: 1240px;
+  padding: 20px 22px 50px;
+  margin: auto;
+}
+.online-card {
+  background: var(--surface-2);
+  color: #f1f5f9;
+  border: 1px solid #4f6984;
+  border-radius: 12px;
+  padding: var(--online-card-pad, 22px);
+  margin-bottom: var(--online-card-gap, 20px);
+  box-shadow: 0 3px 9px #10203912;
+  min-width: 0;
+}
+.online-eyebrow {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-sub);
+}
+.online-card .online-eyebrow,
+.online-player-dialog .online-eyebrow {
+  color: var(--accent);
+}
+.online-muted {
+  font-size: 13px;
+  color: var(--ink-sub);
+}
+/* ⚠ 小窓（`.online-player-dialog`）もカードと同じ濃い面なので、明るい色にする。
+   地色用の `--ink-sub` のままだと濃い面に濃い文字で読めない（名前を変える小窓の説明）。
+   選手の詳細・試合の小窓は `.online` の直下に出す（`dialogPortal.js`）ので、
+   カードの中で開いていたときに当たっていた指定をここで当て直す */
+.online-card .online-muted,
+.online-player-dialog .online-muted {
+  color: #d0d9e5;
+}
+.online-dev {
+  color: var(--ink-sub);
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.online-alert {
+  background: #5b3028;
+  color: #ffded2;
+  padding: 12px 16px;
+  border: 1px solid #b67863;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.online-alert button {
+  margin-left: 12px;
+}
+.online-success {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  padding: 9px 16px;
+  background: #1f453a;
+  color: #c7f2dc;
+  border: 1px solid #6aa08d;
+  border-radius: 8px;
+  z-index: 30;
+  box-shadow: 0 3px 12px #0003;
+}
+.online table:not(:where(.online-sp *)) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.online td:not(:where(.online-sp *)),
+.online th:not(:where(.online-sp *)) {
+  padding: 11px 6px;
+  text-align: center;
+  border-bottom: 1px solid #536b85;
+}
+.online th:first-child:not(:where(.online-sp *)) {
+  text-align: left;
+}
+.online thead:not(:where(.online-sp *)) {
+  color: #d0d9e5;
+}
+/* ⚠ 順位表は**7列**（勝・敗・分・勝率・打率・防）になるので、数字の列を
+   詰める。既定の padding のままだと、自球団の行（持ち主の名前＋昇格圏の
+   印が付く）だけ2行に折り返した。 */
+.online-standings td,
+.online-standings thead th {
+  padding: 9px 3px;
+  font-variant-numeric: tabular-nums;
+}
+.online-standings th:first-child {
+  padding-right: 6px;
+}
+/* ⚠ 見出しも折り返さない。スマホ 360px で自球団の行が長いと「打率」が
+   「打／率」の2行に割れた */
+.online-standings thead th,
+.online-standings .online-owner,
+.online-standings .online-move {
+  white-space: nowrap;
+}

@@ -9,6 +9,7 @@ import { repairLeagueConfig } from '../season/nextSeasonRegulations.js';
 import { getTransferCandidates, transferManagerTo, CATEGORY_LABEL, getTeamCategory } from '../game/managerTransfer.js';
 import { slimHonors, slimMilestones } from '../season/soloChronicle.js';
 import SoloHonors from './SoloHonors.jsx';
+import { formatEra } from '../utils/pitchingRates.js';
 
 const RANK_TEXT = { S: 'text-yellow-400', A: 'text-orange-400', B: 'text-green-400', C: 'text-blue-400', D: 'text-gray-300' };
 
@@ -142,7 +143,7 @@ const OffSeasonScreen = ({ seasonData, setSeasonData, onSave, onStartNextSeason,
                   wins: mvpPitcher.seasonStats.pitching.wins || 0,
                   losses: mvpPitcher.seasonStats.pitching.losses || 0,
                   saves: mvpPitcher.seasonStats.pitching.saves || 0,
-                  era: ip > 0 ? ((mvpPitcher.seasonStats.pitching.earnedRuns || 0) * 27 / ip).toFixed(2) : '-.--',
+                  era: formatEra(mvpPitcher.seasonStats.pitching, '-.--'),
                   strikeouts: mvpPitcher.seasonStats.pitching.strikeouts || 0
                 };
               }

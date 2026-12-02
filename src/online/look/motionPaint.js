@@ -1,5 +1,5 @@
 // ============================================================
-// 新しい見た目（試作）「動きで見る」: 1コマを描く。
+// 新しい見た目「動きで見る」: 1コマを描く。
 //
 // `makeStage` で場面の用意（動き・カメラ・ユニフォームの色）をし、`paintFrame` が時間 t の絵を描く。
 // 重ねる順: 球場（描き置き）→ スコアボードの字 → 客席のフラッシュ → 土ぼこり → 球の影 →
@@ -12,8 +12,8 @@
 import { hash, rng } from './rng.js';
 import { shade } from './art.js';
 import { motionOf, sample, BASES, CONTACT, PITCH_RELEASE } from './playMotion.js';
-import { cameraTrack, cameraAt, project, figureM, WORLD_W, WORLD_H, VIEW_W, VIEW_H, FIGURE_M } from './motionCamera.js';
-import { actorsAt, holderAt, BATTER_BOX } from './motionPose.js';
+import { cameraTrack, cameraAt, replayTrack, project, figureM, WORLD_W, WORLD_H, VIEW_W, VIEW_H, FIGURE_M } from './motionCamera.js';
+import { actorsAt, holderAt, batterBoxOf } from './motionPose.js';
 import { drawFigure, kitOf } from './motionFigure.js';
 import { paintStadium, scoreboardRect } from './motionStadium.js';
 
@@ -183,6 +183,35 @@ function paintFlashes(ctx, stage, spots, t) {
   ctx.restore();
 }
 
+/**
+ * 客席の応援（点が入った・本塁打のあと）。攻める側の色のタオルが上下に揺れる（先方 Issue #17 の3段目「得点の瞬間に客席を揺らす」）。
+ * ⚠ 客席の一部（決まった並び）だけ。乱数は場面の種から（開き直しても同じ）
+ */
+function paintCheer(ctx, stage, spots, t) {
+  const { motion } = stage;
+  let power = 0;
+  for (const e of motion.events) {
+    if (e.kind === 'homer' && t >= e.t) power = Math.max(power, clamp01((t - e.t) / 0.4) * (1 - clamp01((t - e.t - 3.2) / 1.2)));
+    if (e.kind === 'score' && t >= e.t) power = Math.max(power, 0.75 * clamp01((t - e.t) / 0.3) * (1 - clamp01((t - e.t - 1.4) / 0.9)));
+  }
+  if (power <= 0 || !spots.length) return;
+  const r = rng(stage.seed + 104729);
+  const colors = [stage.off.c1, stage.off.c2, '#ffffff'];
+  const n = Math.min(spots.length, 160);
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const [x, y] = spots[Math.floor(r() * spots.length)];
+    const phase = r() * Math.PI * 2;
+    const c = colors[Math.floor(r() * colors.length)];
+    const lift = Math.abs(Math.sin(t * 9 + phase)) * 2.2 * power;
+    const sway = Math.sin(t * 6 + phase) * 0.8 * power;
+    ctx.globalAlpha = 0.85 * power;
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 1 + sway, y - 1.6 - lift, 2, 1.2);
+  }
+  ctx.restore();
+}
+
 /** 土ぼこり（弾んだ所・滑りこんだ塁） */
 function paintDust(ctx, stage, t) {
   for (const e of stage.motion.events) {
@@ -243,15 +272,31 @@ function paintBall(ctx, stage, t, zoom) {
   ctx.beginPath();
   ctx.arc(bx, by, rad, 0, Math.PI * 2);
   ctx.fill();
-  if (rad * zoom > 2.4) {
-    // 縫い目
+  if (rad * zoom > 1.6) {
+    // 縫い目（飛んでいる間は回す。向きは時刻だけで決めるので、同じ時刻なら同じ絵）
+    const spin = t * BALL_SPIN;
+    const tilt = Math.cos(t * BALL_SPIN * 0.37);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.translate(bx, by);
+    ctx.rotate(spin);
+    ctx.scale(1, 0.55 + 0.45 * Math.abs(tilt));
     ctx.strokeStyle = '#dc2626';
     ctx.lineWidth = rad * 0.22;
     ctx.beginPath();
-    ctx.arc(bx - rad * 0.9, by, rad * 0.8, -0.8, 0.8);
+    ctx.arc(-rad * 0.9, 0, rad * 0.8, -0.8, 0.8);
     ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rad * 0.9, 0, rad * 0.8, Math.PI - 0.8, Math.PI + 0.8);
+    ctx.stroke();
+    ctx.restore();
   }
 }
+
+/** 球の回る速さ（ラジアン／秒。本物ほど速いと目で追えないので、回って見える程度に落とす） */
+const BALL_SPIN = 26;
 
 /** 打った瞬間の光・捕った輪 */
 function paintSparks(ctx, stage, t) {
@@ -416,7 +461,12 @@ function paintMarks(ctx, stage, t) {
   const out = clamp01((age - 1.25) / 0.25);
   ctx.globalAlpha = clamp01(age / 0.1) * (1 - out);
   ctx.font = `900 25px ${HEAD_FONT}`;
-  const w = Math.max(150, ctx.measureText(m.text).width + 76);
+  // 添え書き（三振の「空振り三振」など）は大きな字の右に小さく
+  const mainW = ctx.measureText(m.text).width;
+  ctx.font = `900 15px ${HEAD_FONT}`;
+  const subW = m.sub ? ctx.measureText(m.sub).width + 12 : 0;
+  ctx.font = `900 25px ${HEAD_FONT}`;
+  const w = Math.max(150, mainW + subW + 76);
   const h = 42;
   const cx = VIEW_W / 2 - (1 - slide) * 120 + out * 60;
   const cy = VIEW_H - 62;
@@ -457,7 +507,20 @@ function paintMarks(ctx, stage, t) {
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.fillStyle = c.text;
-  ctx.fillText(m.text, cx + 8, cy + 1.5);
+  const x0 = cx + 8 - subW / 2;
+  if (m.flip) {
+    // 逆 K（見逃し三振）: 字を左右に返す
+    ctx.save();
+    ctx.translate(x0, 0);
+    ctx.scale(-1, 1);
+    ctx.fillText(m.text, 0, cy + 1.5);
+    ctx.restore();
+  } else ctx.fillText(m.text, x0, cy + 1.5);
+  if (m.sub) {
+    ctx.font = `900 15px ${HEAD_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(m.sub, x0 + mainW / 2 + 12, cy + 2.5);
+  }
   ctx.restore();
 }
 
@@ -467,7 +530,8 @@ function paintNameTag(ctx, stage, cam, t) {
   if (!name || !stage.motion.batter) return;
   const alpha = clamp01(t / 0.25) * (1 - clamp01((t - (CONTACT - 0.15)) / 0.2));
   if (alpha <= 0) return;
-  const p = project(BATTER_BOX[0], BATTER_BOX[1], FIGURE_M + 0.5);
+  const box = batterBoxOf(stage.motion);
+  const p = project(box[0], box[1], FIGURE_M + 0.5);
   const [vx, vy] = toView(cam, p);
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -598,10 +662,48 @@ function vignetteOf(ctx) {
  * @param ctx 画面の canvas（幅 `width` 画素。縦は 9/16）
  * @param stadium `stadiumOf` の返り値
  */
-export function paintFrame(ctx, stage, stadium, t, width) {
+/**
+ * リプレイのときの帯（左上の「REPLAY」と理由）と、絵の縁の暗い帯
+ */
+function paintReplayBadge(ctx, reason, t) {
+  ctx.save();
+  // 上下の帯（映画のような黒い縁）
+  ctx.fillStyle = 'rgba(2,6,23,0.55)';
+  ctx.fillRect(0, 0, VIEW_W, 22);
+  ctx.fillRect(0, VIEW_H - 22, VIEW_W, 22);
+  // 「REPLAY」の札（点滅する赤い丸）
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = Math.floor(t * 2) % 2 ? 'rgba(239,68,68,0.45)' : '#ef4444';
+  ctx.beginPath();
+  ctx.arc(16, 11, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 13px LookHead, sans-serif';
+  ctx.fillText('REPLAY', 26, 11.5);
+  if (reason) {
+    ctx.font = '700 11px LookJP, sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(reason, 88, 11.5);
+  }
+  // ⚠ 下の帯は窓の下の釦（もう一度・×2）と重なるので、字は上の帯の右に置く
+  ctx.textAlign = 'right';
+  ctx.font = '700 11px LookJP, sans-serif';
+  ctx.fillStyle = 'rgba(248,250,252,0.8)';
+  ctx.fillText('スロー', VIEW_W - 12, 11.5);
+  ctx.restore();
+}
+
+/**
+ * 時間 t の1コマを描く。
+ * @param replay リプレイ（スロー）で描くなら理由の文字（`playCall.js` の `replayReasonOf`）。カメラを寄せ、帯を出す
+ */
+export function paintFrame(ctx, stage, stadium, t, width, { replay = null } = {}) {
   const { motion } = stage;
   const S = width / VIEW_W;
-  const cam = cameraAt(stage.camera, t);
+  // ⚠ リプレイのカメラは流すときに1度だけ作る（ふだんは作らない）
+  if (replay && !stage.replayCamera) stage.replayCamera = replayTrack(motion);
+  const cam = cameraAt(replay ? stage.replayCamera : stage.camera, t);
   // 強い当たりで画面が少しゆれる
   let shakeX = 0;
   let shakeY = 0;
@@ -615,6 +717,7 @@ export function paintFrame(ctx, stage, stadium, t, width) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(stadium.canvas, 0, 0, WORLD_W, WORLD_H);
   paintBoardText(ctx, stage, t);
+  paintCheer(ctx, stage, stadium.spots, t);
   paintFlashes(ctx, stage, stadium.spots, t);
   paintDust(ctx, stage, t);
   // 打者が置いたバット
@@ -639,7 +742,7 @@ export function paintFrame(ctx, stage, stadium, t, width) {
     const [sx, sy, s] = project(a.pos[0], a.pos[1], 0);
     const h = s * figureM(a.pos[1]);
     const kit = a.kit === 'ump' ? stage.kits.umpire : a.kit === 'coach' ? stage.kits.coach : a.kit === 'off' ? stage.kits.runner : stage.kits[a.role] || stage.kits.fielder;
-    drawFigure(ctx, sx, sy, h, kit, a.pose, { alpha: a.alpha, px: h * cam.zoom * S });
+    drawFigure(ctx, sx, sy, h, kit, a.pose, { alpha: a.alpha, px: h * cam.zoom * S, mirror: !!a.pose?.mirror });
   }
   paintBall(ctx, stage, t, cam.zoom);
   paintSparks(ctx, stage, t);
@@ -659,4 +762,5 @@ export function paintFrame(ctx, stage, stadium, t, width) {
   paintNameTag(ctx, stage, cam, t);
   paintScorePops(ctx, stage, cam, t);
   paintMarks(ctx, stage, t);
+  if (replay) paintReplayBadge(ctx, replay, t);
 }

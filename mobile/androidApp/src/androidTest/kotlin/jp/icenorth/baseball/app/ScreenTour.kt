@@ -122,8 +122,7 @@ class ScreenTour {
     @Test
     fun tour() {
         model = ViewModelProvider(rule.activity)[AppViewModel::class.java]
-        // ⚠ 新しい見た目（試作）は端末に覚えるので、前の場面で入にしたままにならないよう先に切る
-        rule.runOnUiThread { model.logout(); model.changeLookOn(false) }
+        rule.runOnUiThread { model.logout() }
         pause()
         if (stage == "pack") shot("login")
         rule.runOnUiThread {
@@ -385,9 +384,9 @@ class ScreenTour {
             shot("home-chronicle")
             back()
         }
-        // 新しい見た目（試作）: 球団マーク・選手と指導者の顔・調子の顔・段位の字・今日の一戦・打席速報。入にして主な画面を撮り、切に戻す
+        // 新しい見た目（いつも入）: 球団マーク・選手と指導者の顔・調子の顔・段位の字・今日の一戦・打席速報。主な画面を撮る
         if (stage == "running") step("look") {
-            rule.runOnUiThread { model.changeLookOn(true); model.changeHomeStyle("Paper") }
+            rule.runOnUiThread { model.changeHomeStyle("Paper") }
             tab("Home")
             toTop()
             shot("look-home")
@@ -423,7 +422,6 @@ class ScreenTour {
             step("look order") { toTop(); page("look-plan-order", scrolls = 1) }
             step("look pitching") { toTop(); click("投手起用"); shot("look-plan-pitching") }
             step("look staff") { chip("Staff"); pause(2000); page("look-plan-staff", scrolls = 1) }
-            rule.runOnUiThread { model.changeLookOn(false) }
             pause()
         }
         Log.i("ScreenTour", "done $stage: $count shots")

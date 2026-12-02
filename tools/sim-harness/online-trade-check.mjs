@@ -29,6 +29,7 @@ import {
   submitPhase,
   tradeValueOf,
   cpuDecisionFor,
+  counterAddPool,
 } from '../../server/leagueEngine.mjs';
 import {
   createTradeJudge,
@@ -1485,6 +1486,26 @@ try {
   assert.ok(r.added > 0, '控えを1人足してもらう逆提案が1件も出ない');
   assert.deepEqual(r.addedBroken, [], '足してもらう逆提案が、足した形で受けない／もらう選手が変わっている');
   assert.ok(r.cpuLosesAccepted / r.cpuLoses < 0.1, `CPUの戦力が下がる交換を ${r.cpuLosesAccepted}/${r.cpuLoses} 受ける`);
+  // 案B で足してもらう控えに、人が実際に起用している選手（打順・先発ローテ・抑え）を入れない（監査 2026-11-29）。
+  // 推定（`rosterRoles`）では控えでも、人が打順に入れた野手・ローテに入れた投手は足す候補にしない
+  {
+    const team = { players: Object.values(TEAMS_DATA)[0].players };
+    const pool = counterAddPool(team);
+    const [bat, arm, close] = [
+      pool.find((p) => p.position !== 'pitcher'),
+      pool.find((p) => p.position === 'pitcher'),
+      pool.filter((p) => p.position === 'pitcher')[1],
+    ];
+    assert.ok(bat && arm && close, '前提: 推定で控えの野手・投手が居ない');
+    const used = {
+      ...team,
+      lineupSettings: { battingOrder: [{ playerId: bat.id, battingOrder: 1, position: bat.position }] },
+      pitchingRotation: { starters: [arm.id], closer: close.id },
+    };
+    const ids = new Set(counterAddPool(used).map((p) => p.id));
+    for (const p of [bat, arm, close]) assert.ok(!ids.has(p.id), `実際に起用している選手（${p.id}）を足してもらう候補に入れた`);
+    assert.equal(ids.size, pool.length - 3, '実際の起用に居ない控えまで候補から外れた');
+  }
   // 入ってくる選手が無ければ、穴の測り方は前と同じ
   const roster = Object.values(TEAMS_DATA)[0].players;
   const two = roster.slice(0, 2);

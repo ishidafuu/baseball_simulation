@@ -1,12 +1,11 @@
 // ============================================================
-// 新しい見た目（試作）段4: 番記者のメモ（ホームの頭、今日の一戦の下）と、球団の出来事の場面
+// 新しい見た目段4: 番記者のメモ（ホームの頭、今日の一戦の下）と、球団の出来事の場面
 // （優勝・昇格・残留・降格が決まったとき、ホームを開くと1度だけ出る）。中身は `story.js`。
 //
 // ⚠ **切のときは何も出さない**。表示専用（見た場面の印だけ、この端末のブラウザに覚える）。
 // ⚠ アプリにも同じ部品がある（`mobile/androidApp/.../LookStoryParts.kt`。番記者のメモは新聞の社告の代わり）。
 // ============================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useLook } from './LookContext.jsx';
 import { StadiumBackdrop, StoryFace } from './Art.jsx';
 import { reporterOf, reporterChat, eventScene } from './story.js';
 
@@ -30,10 +29,9 @@ const markSeen = (key) => {
 
 /** 番記者のメモ。言うことが無ければ出さない */
 export function ReporterMemo({ view }) {
-  const { on } = useLook();
   const me = view?.teamName;
-  const reporter = useMemo(() => (on && me ? reporterOf(me, view.teamLabels) : null), [on, me, view?.teamLabels]);
-  const lines = useMemo(() => (on ? reporterChat(view) : []), [on, view]);
+  const reporter = useMemo(() => (me ? reporterOf(me, view.teamLabels) : null), [me, view?.teamLabels]);
+  const lines = useMemo(() => reporterChat(view), [view]);
   if (!reporter || !lines.length) return null;
   return (
     <section className="online-reporter-memo" aria-label="番記者メモ">
@@ -53,8 +51,7 @@ export function ReporterMemo({ view }) {
 
 /** 球団の出来事の場面（1度見たら出さない） */
 export function EventScene({ view }) {
-  const { on } = useLook();
-  const scene = useMemo(() => (on ? eventScene(view) : null), [on, view]);
+  const scene = useMemo(() => eventScene(view), [view]);
   const [seen, setSeen] = useState(readSeen);
   const open = !!scene && !seen.includes(scene.key);
   // ⚠ 閉じたことは画面の状態にも持つ（端末に覚えられなくても、開いている間はもう出さない）

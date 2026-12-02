@@ -321,11 +321,11 @@ export class SupabaseStore {
     //    参加者の操作を「処理中」で弾いていた。進行時刻が来ていても同じ
     //    （定期処理は移行に失敗した時点で止まる）なので、ここで答えを決める。
     //    `migratable` の無い古い `_meta` は版の範囲で判定する
-    // ⚠ 版が同じでも**計算方法が違えば**直せない。サーバーの計算方法だけ上がった直後は、
-    //    前のサーバーが書いた `_meta` の版がいまの版と同じなので、版だけでは区別できない
-    //    （`engineVersion` の無い古い `_meta` は従来どおり）
+    // ⚠ 計算の版だけ違うとき: 古い番号なら移行で直せる（`migratable`）、新しい番号・読めない名前は
+    //    直せない。サーバーの計算方法だけ上がった直後は、前のサーバーが書いた `_meta` の形の版が
+    //    いまと同じなので、形の版だけでは区別できない（`engineVersion` の無い古い `_meta` は従来どおり）
     if (row.snapshot_path && view?.engineVersion != null && view.engineVersion !== ONLINE_ENGINE_VERSION)
-      return false;
+      return !!view.migratable;
     if (row.snapshot_path && view && view.schema !== ONLINE_SCHEMA)
       return !!(
         view.migratable ??

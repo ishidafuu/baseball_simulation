@@ -675,6 +675,9 @@ assert.equal(
     '計算方法だけ違う版で毎回起こしている',
   );
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: ONLINE_ENGINE_VERSION, nextAdvanceAt: '2025-01-01T00:00:00.000Z' }), true, '同じ計算方法の進行時刻で起こしていない');
+  // 計算の版が古い番号で直せる（`migratable`）なら起こす。直せない印なら起こさない
+  assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: 'online-0', migratable: true }), true, '直せる計算の版を起こしていない');
+  assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: 'online-999', migratable: false }), false, '新しい計算の版で毎回起こしている');
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA + 1 }), false, '以前の _meta で新しすぎる版を起こしている');
   row = { ...row, views: { ...row.views, _meta: liveMeta } };
   // ⚠ 世代の近道（`since`）でも版の門番を飛ばさない。保存の形が古いまま

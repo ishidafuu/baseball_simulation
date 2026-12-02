@@ -3,6 +3,7 @@ import { SEASON_TURNS } from './pyramidLeague.js';
 // ⚠ **保存された世界の形を変えたら上げること**。上げないと、古い形のリーグが
 //    `assertLeagueVersion` を素通りして読み込まれ、どこか遠くで落ちる。
 //    上げれば「ゲームのバージョンが対応していません」で止まるので原因が分かる。
+//    24 = 自由契約の選手（シーズン中の獲得）の申し込みと印・自主トレの印、
 //    23 = 育成の的（選手の campAim）・時間軸の外れた年数（指導者の horizonMiss）、
 //    22 = 球団のロゴと色（人が作ったもの）、
 //    21 = 打撃フォーム（オープン/スクエア/クローズ）、
@@ -26,8 +27,22 @@ import { SEASON_TURNS } from './pyramidLeague.js';
 //    1 = 固定4球団・2人・1日7枠）。
 // ⚠ 上げてもリーグは**作り直せない**（`create` は既存リーグがあると拒む）。
 //    `docs/online/PRODUCTION_SETUP.md` の作り直し手順で制御行を空にすること。
-export const ONLINE_SCHEMA = 23;
+export const ONLINE_SCHEMA = 24;
+/**
+ * 試合の計算方法の版（`online-N`）。
+ * ⚠ 前は**上げると「リーグを作り直してください」で止まる**作りだったので、計算をこの1か月で何度も
+ *    変えたのに一度も上げられなかった（2026-12-01 の負債の洗い出し）。いまは N が小さい保存は
+ *    移行で `engineVersion` を書き換えるだけで読める（`leagueMigration.js`）。上げると、次の定期処理
+ *    （5分以内）で移り、全員のビューが作り直される。N が大きい保存（新しいサーバーが書いたもの）は
+ *    古いサーバーでは触らない。
+ * ⚠ 上げるときは数を1つ上げる（`online-1` → `online-2`）。名前の形を変えると比べられない（`engineRank`）
+ */
 export const ONLINE_ENGINE_VERSION = 'online-1';
+/** 計算の版の番号（`online-N` の N）。形が違えば NaN（比べられない＝移行しない） */
+export const engineRank = (version) => {
+  const m = /^online-(\d+)$/.exec(version ?? '');
+  return m ? Number(m[1]) : NaN;
+};
 
 // ---- ターンの長さ
 /**
@@ -659,6 +674,8 @@ export const RETRY_ON_REVISION = ['lineup', 'submit', 'campRound'];
  *    肩力は 0.5 未満になって消えた方針がある）。
  *    2026-11-29 に球速集中の直し（要望 #10）の後でもう一度測り直した。変わったのは
  *    `sharpen:physique` の体幹だけ（野手 +12→+10.5、投手 +12→+9.9）。
+ *    2026-11-30 に制球の集中のゼロ点を 72 にした後（四球の減少の対策）でもう一度測り直した。変わったのは
+ *    `sharpen:skill` の投手の制球だけ（+2→+0.9。いまの初期セットの制球は高い帯に多いので伸びにくい）。
  *    練習の式を変えたら測り直して書き直すこと。
  * ⚠ 体力・体幹は数字が大きく出るが、試合への効き方は打撃・制球より緩い
  *    （`ABILITY_HELP` の説明どおり）。合計の大きさで方針を選ばせないこと。
@@ -674,7 +691,7 @@ export const CAMP_POLICY_GUIDE = {
   },
   'sharpen:skill': {
     fielder: 'ミート+2 選球眼+1 守備+1（いちばん高い能力に集中）',
-    pitcher: '制球+2 守備+2',
+    pitcher: '守備+2 制球+1',
   },
   'sharpen:physique': {
     fielder: '体幹+11 パワー+2 肩力+2 盗塁+2',

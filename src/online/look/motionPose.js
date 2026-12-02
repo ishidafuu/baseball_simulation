@@ -1,5 +1,5 @@
 // ============================================================
-// 新しい見た目（試作）「動きで見る」: 時間 t に、だれが・どこで・どんな姿勢か。
+// 新しい見た目「動きで見る」: 時間 t に、だれが・どこで・どんな姿勢か。
 //
 // `playMotion.js` の軌跡としぐさ（`acts`）から、守備9人・打者と走者・審判・ベースコーチ・
 // 次の打者の姿勢を決める。描くのは `motionFigure.js`（ここは canvas を触らない）。
@@ -14,6 +14,12 @@ import { project } from './motionCamera.js';
 
 /** 打席（右打者。本塁の三塁側） */
 export const BATTER_BOX = [-1.25, 0.2];
+/**
+ * 打者の立つ所。右打者は三塁側（画面の左）、左打者は一塁側（`motion.hands.bats`）。
+ * ⚠ 2026-12-01 いしだ「試合を見るとき、打者全員が右打席、投手全員が左投げになっています」。
+ *    利き手を見ずに、打者はいつも三塁側に立ち、投手はいつも同じ形（投げる手が画面の右＝左手）で描いていた
+ */
+export const batterBoxOf = (motion) => (motion?.hands?.bats === 'L' ? [-BATTER_BOX[0], BATTER_BOX[1]] : BATTER_BOX);
 /** 球審と塁審の定位置（動く先は `playMotion.js` の `umpires`） */
 const UMPIRE_HOME = UMPIRE_SPOTS[0];
 const UMPIRES = [null, UMPIRE_SPOTS[1], UMPIRE_SPOTS[2], UMPIRE_SPOTS[3]];
@@ -83,7 +89,8 @@ function fielderPose(motion, n, t, ball) {
     return { pos, pose: { kind: act.kind, u, face, dir, t0: act.t, squat: n === 2 && act.kind === 'receive' } };
   }
   if (v.speed > 0.9) return { pos, pose: { kind: 'run', phase: t * 13 + n, face: screenDir(v.from, v.to) } };
-  if (n === 1 && t < PITCH_RELEASE + 0.5) return { pos, pose: { kind: 'pitch', t, face: [0, 1] } };
+  // ⚠ 投げる形は左投げで作ってある（こちらを向いて投げる手が画面の右）。右投げは左右を返す
+  if (n === 1 && t < PITCH_RELEASE + 0.5) return { pos, pose: { kind: 'pitch', t, face: [0, 1], mirror: motion.hands?.throws !== 'L' } };
   // 本塁打を打たれた投手はうなだれる
   if (n === 1 && motion.code === '本') {
     const gone = motion.events.find((e) => e.kind === 'homer');
@@ -119,14 +126,18 @@ function runnerPose(motion, r, t, ball) {
   if (batter && t < leave + 0.3) {
     // 打席の中 → 走りだすまでに本塁の線へ寄る
     const out = clamp01((t - leave) / 0.3);
-    if (out <= 0) pos = [BATTER_BOX[0], BATTER_BOX[1], 0];
-    else pos = [BATTER_BOX[0] + (pos[0] - BATTER_BOX[0]) * out, BATTER_BOX[1] + (pos[1] - BATTER_BOX[1]) * out, 0];
+    const box = batterBoxOf(motion);
+    if (out <= 0) pos = [box[0], box[1], 0];
+    else pos = [box[0] + (pos[0] - box[0]) * out, box[1] + (pos[1] - box[1]) * out, 0];
     if (out <= 0) {
       const b = motion.batter;
-      if (b.bunt) return { pos, alpha, pose: { kind: 'bunt', u: clamp01((t - (PITCH_RELEASE - 0.3)) / 0.3), face: [0.2, -1] } };
-      if (b.hbp && t >= CONTACT) return { pos, alpha, pose: { kind: 'flinch', u: clamp01((t - CONTACT) / 0.3), face: [-0.6, 0.6] } };
-      if (r.outAt != null && r.track.length < 2 && t > r.outAt + 0.45) return { pos, alpha, pose: { kind: 'slump', face: [0.5, 0.6], bat: true } };
-      return { pos, alpha, pose: { kind: 'bat', t, swingAt: b.swingAt, face: [0.85, -0.4] } };
+      // ⚠ 左打者は打席の中の姿勢だけ左右を返す（`mirror`。人形の形は右打者で作ってある）。
+      //    走りだした後は向きを動きから決めるので返さない
+      const mirror = motion.hands?.bats === 'L';
+      if (b.bunt) return { pos, alpha, pose: { kind: 'bunt', u: clamp01((t - (PITCH_RELEASE - 0.3)) / 0.3), face: [0.2, -1], mirror } };
+      if (b.hbp && t >= CONTACT) return { pos, alpha, pose: { kind: 'flinch', u: clamp01((t - CONTACT) / 0.3), face: [-0.6, 0.6], mirror } };
+      if (r.outAt != null && r.track.length < 2 && t > r.outAt + 0.45) return { pos, alpha, pose: { kind: 'slump', face: [0.5, 0.6], bat: true, mirror } };
+      return { pos, alpha, pose: { kind: 'bat', t, swingAt: b.swingAt, whiff: !!b.whiff, face: [0.85, -0.4], mirror } };
     }
   }
   const face = v.speed > 0.6 ? screenDir(v.from, v.to) : null;

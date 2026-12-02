@@ -146,7 +146,7 @@ export function ListedBy({ listed }) {
 }
 
 /** 選手1人の1行（名前・年齢・位置・主な能力）。交渉する選手の欄と、スマホの受験者で使う */
-function Line({ player, score, fit, extra = [] }) {
+export function Line({ player, score, fit, extra = [] }) {
   if (!player) return null;
   return (
     <>
@@ -275,7 +275,16 @@ const hasStats = (players, kind) => {
  * 受験者の表（PC）。⚠ **スタメン設定・トレードと同じ表**（`.online-lineup-table`）。
  * 列は `playerColumns.js`（投手と野手で違う）＋ 交渉・評価・出身。
  */
-function PoolTable({
+/** 表の先頭の押す欄の文言（トライアウトは「交渉」。自由契約の選手は「申し込む」。`FreeAgentPanel`） */
+const NEGOTIATE = {
+  header: '交渉',
+  add: '交渉',
+  added: (rank) => `交渉中 ${rank + 1}位`,
+  addAria: (name) => `${name}と交渉する`,
+  dropAria: (name) => `${name}との交渉をやめる`,
+};
+
+export function PoolTable({
   kind,
   players,
   withStats,
@@ -288,6 +297,14 @@ function PoolTable({
   onDrop,
   // 能力で絞り込んでいる能力のうち、この表にふだん無いもの（投手の表のミートなど）。列を足して見せる
   extra = [],
+  // 押す欄の文言（既定はトライアウトの交渉）
+  pick = NEGOTIATE,
+  // 押せないときの理由（満員の理由より先に見る）。押せる選手は null
+  blockedOf = () => null,
+  // 押せないときの理由を差し替える（既定はトライアウトの交渉の人数）
+  fullReason: fullReasonOverride = null,
+  // 出身の後ろに足す列 `[{ key, label, title, get(p) }]`（自由契約の年数など）
+  tail = [],
 }) {
   const k = PLAYER_KINDS[kind];
   const stats = withStats ? k.stats : [];
@@ -295,15 +312,16 @@ function PoolTable({
   //    押した場所からは何も起きないように見えた
   const full = limit === 0 || wanted.length >= limit;
   const fullReason =
-    limit === 0
+    fullReasonOverride ||
+    (limit === 0
       ? '名簿に空きがないので、交渉できません'
-      : `交渉できるのは${limit}人までです。誰かの交渉をやめてから選んでください`;
+      : `交渉できるのは${limit}人までです。誰かの交渉をやめてから選んでください`);
   return (
     <table className="online-lineup-table online-tryout-table" data-kind={kind}>
       <caption>{k.label}</caption>
       <thead>
         <tr>
-          <th className="online-tryout-pick">交渉</th>
+          <th className="online-tryout-pick">{pick.header}</th>
           <th className="online-lineup-person">選手</th>
           <th className="online-tryout-poscell">
             {kind === 'pitcher' ? '投' : '守備'}
@@ -345,11 +363,17 @@ function PoolTable({
           <th className="is-sep online-tryout-origin" title="高校・大学・元の球団">
             出身
           </th>
+          {tail.map((c) => (
+            <th key={c.key} className="is-sep online-tryout-tail" title={c.title}>
+              {c.label}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
         {players.map((p) => {
           const rank = wanted.indexOf(p.id);
+          const blocked = blockedOf(p);
           return (
             <tr key={p.id} data-player={p.id} data-wanted={rank >= 0 || undefined}>
               <td className="online-tryout-pick">
@@ -360,22 +384,22 @@ function PoolTable({
                   <button
                     type="button"
                     className="online-tryout-negotiating"
-                    aria-label={`${p.name}との交渉をやめる`}
+                    aria-label={pick.dropAria(p.name)}
                     disabled={busy}
                     onClick={() => onDrop(p.id)}
                   >
-                    交渉中 {rank + 1}位
+                    {pick.added(rank)}
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="online-primary online-tryout-negotiate"
-                    aria-label={`${p.name}と交渉する`}
-                    disabled={busy || full}
-                    title={full ? fullReason : undefined}
+                    aria-label={pick.addAria(p.name)}
+                    disabled={busy || full || !!blocked}
+                    title={blocked || (full ? fullReason : undefined)}
                     onClick={() => onNegotiate(p.id)}
                   >
-                    交渉
+                    {pick.add}
                   </button>
                 )}
               </td>
@@ -450,6 +474,11 @@ function PoolTable({
               >
                 {originOf(p) || '—'}
               </td>
+              {tail.map((c) => (
+                <td key={c.key} className="is-sep online-tryout-tail">
+                  {c.get(p)}
+                </td>
+              ))}
             </tr>
           );
         })}

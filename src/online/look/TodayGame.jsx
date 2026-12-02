@@ -15,15 +15,15 @@
 //    予告先発が被ってますよね。自分の試合のところを切り替わってほしい」）。
 //    前は札の下に、ほかの試合を小さい札で重ねてめくっていた（先方要望 #8）が、球団と先発を2回並べていた。
 //    - 球場の絵もその試合の本拠地に替わる（客の入りは `homeCrowd`）
-//    - 顔つきの先発・成績・ひとこと・「スタメンを見る」は自分の試合だけ。ほかの試合は先発の名前だけ
-//      （ほかの試合のデータは名前しか無い。名前から顔を作ると、同じ投手がほかの画面と違う顔になる）
+//    - 先発は顔と今季成績まで、ほかの試合も出す（2026-12-01 いしだ「自チーム以外の対戦カードの先発投手成績も表示して」。
+//      成績はビューの `upcoming` に重ねてある）。ひとこと・「スタメンを見る」は自分の試合だけ
 //    - 乗せている間（マウス・フォーカス）は止める。下の点を押すとその試合へ
+//    - 切り替わるときは前の1枚を上に重ねて上へめくる（2026-12-01 いしだ「もっとカードをめくったような挙動に」。`Page` の `leaving`）
 // ⚠ 球団（マーク・名前）は**中央の VS に寄せる**（2026-11-28「中心のVSから離れて見ずらい」。`look.css`）。
 // ============================================================
-import React, { useEffect, useMemo, useState } from 'react';
-import { useLook } from './LookContext.jsx';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PlayerFace, StadiumBackdrop, TeamMark } from './Art.jsx';
-import { homeCrowd, otherGameCards, todayGameCard } from './todayGame.js';
+import { homeCrowd, otherGameCards, otherStarters, todayGameCard } from './todayGame.js';
 import { teamLook } from './teamLook.js';
 import { teamLabel } from '../gameText.js';
 
@@ -47,8 +47,9 @@ function StarterCard({ side, right }) {
   const s = side.starter;
   return (
     <div className={`online-today-starter${right ? ' is-right' : ''}`} style={{ '--side-c': side.color }}>
-      {/* ⚠ 顔は自分の試合だけ（`face`）。ほかの試合は名前しか無いので出さない（冒頭の注） */}
-      {s && side.face !== false ? <PlayerFace player={s} team={side.team} size={40} /> : null}
+      {/* ⚠ 顔は選手が分かるときだけ（`id`）。古いサーバーのほかの試合は名前しか無いので出さない
+          （名前から顔を作ると、同じ投手がほかの画面と違う顔になる） */}
+      {s?.id != null ? <PlayerFace player={s} team={side.team} size={40} /> : null}
       <div>
         <small>{s?.mark || '先発'}</small>
         <strong>{s?.name || '未定'}</strong>
@@ -62,12 +63,13 @@ function StarterCard({ side, right }) {
 
 /** ほかの試合の1枚を、札の形（左がビジター・右が本拠地）にそろえる */
 function otherSlide(view, card, g) {
+  // ⚠ 先発は顔と今季成績まで（`otherStarters`。2026-12-01 いしだ「自チーム以外の対戦カードの先発投手成績も表示して」）
+  const starters = otherStarters(view, g);
   const side = (team, record, starter) => ({
     team,
     record,
     color: teamLook(team)?.c2 || '#94a3b8',
-    face: false,
-    starter: starter ? { name: starter, mark: '先発予定' } : null,
+    starter,
   });
   return {
     key: g.id ?? `${g.away}-${g.home}`,
@@ -79,15 +81,76 @@ function otherSlide(view, card, g) {
     city: g.city,
     crowd: homeCrowd(view, g.home),
     note: '',
-    left: side(g.away, g.awayRecord, g.awayStarter),
-    right: side(g.home, g.homeRecord, g.homeStarter),
+    left: side(g.away, g.awayRecord, starters.away),
+    right: side(g.home, g.homeRecord, starters.home),
     label: `${teamLabel(g.away)}対${teamLabel(g.home)}`,
   };
 }
 
+/**
+ * 札の1枚（球場の絵・見出し・球団・先発）。切り替えのときは、前の1枚を上に重ねてめくる（`leaving`）。
+ * ⚠ めくっている1枚は飾り（`aria-hidden`・押せない）。下の今の1枚が本物
+ */
+function Page({ slide, onLineup, leaving = false, onLeft, children }) {
+  return (
+    <div
+      className={`online-today-page${leaving ? ' is-leaving' : ''}`}
+      aria-hidden={leaving || undefined}
+      inert={leaving ? '' : undefined}
+      onAnimationEnd={leaving ? (e) => e.target === e.currentTarget && onLeft?.() : undefined}
+    >
+      <StadiumBackdrop team={slide.home} city={slide.city} crowd={slide.crowd} />
+      <header>
+        <strong>
+          {slide.title}　{slide.when}
+        </strong>
+        <span>{slide.place}</span>
+        {onLineup &&
+          (slide.own && !leaving ? (
+            <button type="button" className="online-today-cta" onClick={onLineup}>
+              スタメンを見る ›
+            </button>
+          ) : (
+            // ほかの試合では押せない形で場所だけ取る（見出しの高さをそろえる。成績の行と同じ理由）
+            <button
+              type="button"
+              className={`online-today-cta${slide.own ? '' : ' is-empty'}`}
+              tabIndex={-1}
+              aria-hidden="true"
+              disabled
+            >
+              スタメンを見る ›
+            </button>
+          ))}
+      </header>
+      <div className="online-today-vs">
+        <Side side={slide.left} />
+        <div className="online-today-mid">
+          <b aria-hidden="true">VS</b>
+          {/* ひとことも無いときは場所だけ取る（高さをそろえる。上の成績の行と同じ理由） */}
+          {slide.note ? (
+            <p className="online-today-note">{slide.note}</p>
+          ) : (
+            <p className="online-today-note is-empty" aria-hidden="true">
+              {'\u00a0'}
+            </p>
+          )}
+        </div>
+        <Side side={slide.right} right />
+      </div>
+      <div className="online-today-starters">
+        <StarterCard side={slide.left} />
+        <StarterCard side={slide.right} right />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 export default function TodayGame({ view, onLineup }) {
-  const { on } = useLook();
-  const card = useMemo(() => (on ? todayGameCard(view) : null), [on, view]);
+  const card = useMemo(() => todayGameCard(view), [view]);
   // 1枚目は自分の試合、続けて同じ日のほかの試合
   const slides = useMemo(() => {
     if (!card) return [];
@@ -111,74 +174,59 @@ export default function TodayGame({ view, onLineup }) {
   const [paused, setPaused] = useState(false);
   const count = slides.length;
   const at = count ? index % count : 0;
+  // ⚠ **札をめくる**（2026-12-01 いしだ「もっとカードをめくったような挙動にしてほしい」）。前は中身が薄く入れ替わる
+  //    だけだった。切り替わったら、前の1枚を上に重ねて上へめくり上げ（`look.css` の `online-today-flip`）、下から次の1枚を見せる。
+  //    ⚠ 描いた直後（`useLayoutEffect`）に重ねる。後（`useEffect`）だと次の1枚が一瞬見えてからめくれる
+  const [leaving, setLeaving] = useState(null);
+  const shown = useRef(null);
+  const current = slides[at] || null;
+  useLayoutEffect(() => {
+    const prev = shown.current;
+    shown.current = current;
+    if (prev && current && prev.key !== current.key && !reducedMotion()) setLeaving({ ...prev, flipKey: `${prev.key}>${current.key}` });
+  }, [current?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ⚠ 自分の試合が替わったら（日が進んだ）1枚目＝自分の試合から見せる。前の日の続きの番号のまま
+  //    ほかの試合が出た状態で始まっていた（監査18）
+  const gameKey = card ? `${card.when}|${card.title}` : '';
+  useEffect(() => setIndex(0), [gameKey]);
+  // ⚠ 1枚ごとに数え直す（点を押したら、そこから OTHER_GAMES_MS 待つ。間隔の途中で押すとすぐ次へ進んでいた）
   useEffect(() => {
     if (paused || count < 2) return undefined;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % count), OTHER_GAMES_MS);
-    return () => clearInterval(timer);
-  }, [paused, count]);
+    const timer = setTimeout(() => setIndex((i) => (i + 1) % count), OTHER_GAMES_MS);
+    return () => clearTimeout(timer);
+  }, [paused, count, index]);
   if (!card) return null;
   const slide = slides[at];
   return (
     <section
-      className={`online-today-game${slide.own ? '' : ' is-other'}`}
+      className={`online-today-game${slide.own ? '' : ' is-other'}${count > 1 ? ' is-stack' : ''}`}
       aria-label={slide.label}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <StadiumBackdrop team={slide.home} city={slide.city} crowd={slide.crowd} />
-      <header>
-        <strong>
-          {slide.title}　{slide.when}
-        </strong>
-        <span>{slide.place}</span>
-        {onLineup &&
-          (slide.own ? (
-            <button type="button" className="online-today-cta" onClick={onLineup}>
-              スタメンを見る ›
-            </button>
-          ) : (
-            // ほかの試合では押せない形で場所だけ取る（見出しの高さをそろえる。成績の行と同じ理由）
-            <button type="button" className="online-today-cta is-empty" tabIndex={-1} aria-hidden="true" disabled>
-              スタメンを見る ›
-            </button>
-          ))}
-      </header>
-      {/* ⚠ `key` で切り替わるたびに入れ直す（`look.css` の薄く出す動き。動きを減らす設定では出さない） */}
-      <div className="online-today-vs" key={`vs-${slide.key}`}>
-        <Side side={slide.left} />
-        <div className="online-today-mid">
-          <b aria-hidden="true">VS</b>
-          {/* ひとことも無いときは場所だけ取る（高さをそろえる。上の成績の行と同じ理由） */}
-          {slide.note ? (
-            <p className="online-today-note">{slide.note}</p>
-          ) : (
-            <p className="online-today-note is-empty" aria-hidden="true">
-              {'\u00a0'}
-            </p>
-          )}
-        </div>
-        <Side side={slide.right} right />
-      </div>
-      <div className="online-today-starters" key={`st-${slide.key}`}>
-        <StarterCard side={slide.left} />
-        <StarterCard side={slide.right} right />
-      </div>
-      {count > 1 && (
-        <div className="online-today-dots" role="tablist" aria-label="試合を選ぶ">
-          {slides.map((sl, i) => (
-            <button
-              key={sl.key}
-              type="button"
-              role="tab"
-              aria-selected={i === at}
-              aria-label={sl.label}
-              className={i === at ? 'is-on' : ''}
-              onClick={() => setIndex(i)}
-            />
-          ))}
-        </div>
+      <Page slide={slide} onLineup={onLineup}>
+        {count > 1 && (
+          <div className="online-today-dots" role="tablist" aria-label="試合を選ぶ">
+            {slides.map((sl, i) => (
+              <button
+                key={sl.key}
+                type="button"
+                role="tab"
+                aria-selected={i === at}
+                aria-label={sl.label}
+                className={i === at ? 'is-on' : ''}
+                onClick={() => setIndex(i)}
+              />
+            ))}
+          </div>
+        )}
+      </Page>
+      {leaving && (
+        <Page key={leaving.flipKey} slide={leaving} onLineup={onLineup} leaving onLeft={() => setLeaving(null)}>
+          {count > 1 && <div className="online-today-dots" aria-hidden="true" />}
+        </Page>
       )}
     </section>
   );

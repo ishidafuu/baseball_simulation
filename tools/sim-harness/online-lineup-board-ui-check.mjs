@@ -579,6 +579,28 @@ try {
     .getByRole('button', { name: 'スタメン設定', exact: true })
     .getByLabel('保存していない変更')
     .waitFor({ state: 'detached' });
+  // 「編成を保存しました」は見出しの保存ボタンの左に出し、表に重ねない
+  //    （毎晩チェック 2026-11-30: 右下に浮いて最後の行の打点・出塁率・OPS を隠していた）
+  {
+    const note = p.getByRole('status').filter({ hasText: '編成を保存しました' });
+    await note.waitFor();
+    const at = await note.boundingBox();
+    const save = await p
+      .locator('.online-page:visible')
+      .getByRole('button', { name: '保存', exact: true })
+      .boundingBox();
+    // ⚠ 表の上端とは比べない。見出し（`.online-page-head`）は貼り付き（sticky）で地を塗ってあり、表はその下に
+    //    送られて隠れる。表の上端の位置は送り具合で変わり（実測 y=61 と 97）、検査がときどき落ちていた（2026-12-01）。
+    //    「表の行に重ならない」＝知らせが見出しの中に収まること、で確かめる
+    const head = await p.evaluate(() => {
+      const el = [...document.querySelectorAll('.online-page-head')].find((e) => e.offsetParent !== null);
+      const r = el.getBoundingClientRect();
+      return { y: r.y, bottom: r.bottom, sticky: getComputedStyle(el).position === 'sticky' };
+    });
+    assert.ok(at.x + at.width <= save.x, '保存の知らせが保存ボタンの左に無い');
+    assert.ok(head.sticky, '前提: 見出しが貼り付き（sticky）でない（表の上に重ならないことを見出しの中で確かめている）');
+    assert.ok(at.y >= head.y && at.y + at.height <= head.bottom + 0.5, '保存の知らせが編成の表に重なる（見出しの外にはみ出す）');
+  }
   await p.screenshot({
     path: '/tmp/baseball-online-lineup-board.png',
     fullPage: true,
@@ -1074,9 +1096,15 @@ try {
       '直近・今後で字が切れている',
     );
     // ⚠ **縦に詰める**。1画面（1000px）に収まること
-    const height = await p
-      .locator('.online-page:visible')
-      .evaluate((el) => el.scrollHeight);
+    // ⚠ 上の今日の一戦の札と番記者メモ（新しい見た目。いしだ 2026-11-28「そのまま採用」）は
+    //    目安の外に置く。それより下の表の並びで 1画面に収める
+    const height = await p.locator('.online-page:visible').evaluate((el) => {
+      const extra = [...el.querySelectorAll('.online-today-game, .online-reporter-memo')].reduce(
+        (sum, n) => sum + n.getBoundingClientRect().height + parseFloat(getComputedStyle(n).marginBottom || 0),
+        0,
+      );
+      return Math.round(el.scrollHeight - extra);
+    });
     // ⚠ 目安は**1画面（1000px）**。字の形（選手名）で行が1pxずつ動くので、
   //    数pxの端数は許す（選手の作り方を変えるたびに落ちていた。実測1001px）。
   //    ここが大きく超えるときは、ホームに何かを足しすぎている

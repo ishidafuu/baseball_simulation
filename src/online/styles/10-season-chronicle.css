@@ -1,0 +1,1189 @@
+/* --- 1年の流れの帯（SeasonFlow） ---------------------------------------
+   いまの段階を光らせる。済んだ段階は緑、次に開く段階は点線。
+   ⚠ スマホでは7つが横に入らないので、横にスクロールさせる（折り返すと
+      流れの順番が読めなくなる） */
+.online-season-flow {
+  margin: 0 0 16px;
+}
+.online-season-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.online-season-steps li {
+  flex: 1 0 auto;
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ffffff0d;
+  color: #94a3b8;
+  border: 1px solid transparent;
+  position: relative;
+}
+.online-season-steps li b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.online-season-steps li small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.online-season-steps li[data-state='done'] {
+  background: #15803d33;
+  color: #bbf7d0;
+}
+.online-season-steps li[data-state='now'] {
+  background: var(--accent-strong, #22d3ee);
+  color: #04222b;
+}
+.online-season-steps li[data-state='next'] {
+  border: 1px dashed var(--accent-strong, #22d3ee);
+  color: #e2e8f0;
+}
+.online-season-flow .online-season-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0 0;
+}
+.online-season-flow .online-season-now strong {
+  font-size: 15px;
+}
+.online-season-flow .online-season-now span {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.online-season-flow.is-compact .online-season-steps li {
+  min-width: 60px;
+  padding: 4px 6px;
+}
+.online-season-flow.is-compact .online-season-steps li small {
+  display: none;
+}
+
+/* トライアウト候補: いまの名簿で何番手か（上位2番手までは目立たせる） */
+.online-tryout-fit {
+  display: inline-block;
+  margin: 0 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: #ffffff14;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.online-tryout-fit[data-top] {
+  background: #15803d55;
+  color: #dcfce7;
+  font-weight: 700;
+}
+
+/* 契約更改: 指導者の異動（`ContractPlanner.jsx` の `StaffMoves`。先方要望 2026-11-23） */
+.online-contract-staff {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+}
+.online-contract-staff h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.online-contract-staff h4 small {
+  margin-left: 8px;
+  font-weight: 400;
+  color: #9fb0c4;
+}
+.online-contract-staff ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.online-contract-staff li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.online-contract-staff-seat {
+  display: inline-flex;
+  gap: 6px;
+  min-width: 13em;
+  color: #9fb0c4;
+}
+.online-contract-staff-seat b {
+  color: #e2e8f0;
+}
+.online-contract-staff-note {
+  font-size: 12px;
+  color: #fcd34d;
+}
+.online-contract-staff-plan {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #fcd34d;
+}
+
+/* 契約更改: 退団後の人数・標準案の理由・今季の成績 */
+.online-contract-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+}
+.online-contract-summary > span {
+  display: inline-flex;
+  gap: 10px;
+}
+.online-contract-summary [data-short] {
+  color: #fca5a5;
+  font-weight: 700;
+}
+.online-contract-summary small {
+  flex-basis: 100%;
+  color: #9fb0c4;
+}
+.online-contract-season {
+  display: block;
+  color: #9fb0c4;
+}
+/* 標準案で退団になる理由。名前・能力・成績の下の段（`ContractPlanner.jsx`） */
+.online-contract-reason {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+/* キャンプ: 方針ごとの伸びの目安 */
+/* 決め方の説明・伸びの目安・噛み合いの人数を**1行**に並べる。
+   ⚠ 折り返しは禁じない（狭い窓では2行になる）。詰めるのは余白だけ */
+.online-camp-guide:not(:where(.online-sp *)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+/* ⚠ 決め方の説明は**PCでも全文を出す**（… で止めない）。以前は1行に収めるため幅の
+   46% で止めて全文を title に入れていて、「…『短所を埋める』を望むとき…」と肝心の
+   ところで切れていた（再監査 F18。スマホは af00aee で先に全文にした）。長いときは
+   噛み合いの人数が次の行へ回る（実測: 1440px は1行のまま、1280px は 16px 高くなる） */
+
+/* --- 年代記（球団史・マジック・ペース） --------------------------------- */
+.online-move.is-race {
+  color: #f2d27a;
+}
+.online-chronicle-sub {
+  margin: 6px 0 2px;
+  font-size: 11px;
+  color: #9fb0c4;
+}
+.online-chronicle-table td:last-child {
+  text-align: left;
+}
+
+/* ============================================================
+   指導者（監督・コーチ）のページ（`StaffPage.jsx`）。PC とスマホで共用
+   ============================================================ */
+.online-staff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.online-staff-card {
+  border: 1px solid #4f6984;
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--surface-1);
+  min-width: 0;
+}
+.online-staff-card.is-empty {
+  border-style: dashed;
+  opacity: 0.85;
+}
+.online-staff-card header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.online-staff-card header strong {
+  font-size: 18px;
+}
+.online-staff-card header small {
+  color: #9fb0c4;
+}
+/* カードの中の p は `.online-staff-card` を付けて当てる（ほかの指定と同じ形）。
+   以前は `.online p`（0,1,1）の余白に勝つためだったが、土台を 0,0,1 に落としたので
+   いまは1クラスでも勝つ */
+.online-staff-card .online-staff-color {
+  font-weight: 650;
+  color: var(--accent);
+  margin: 0 0 8px;
+}
+/* 称号（通算の記録から。最大2つ） */
+.online-staff-titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.online-staff-titles b {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+}
+/* 売り込みの文（本人の言葉）。⚠ カードは暗い地色なので明るい補足色（`--ink-sub` は明るい地色用） */
+.online-staff-card .online-staff-pitch {
+  margin: -2px 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d0d9e5;
+}
+/* ⚠ 好む選手・表の値は**区切り（空白・読点・「・」）で折る**。字の途中で
+   折ると「…先発で押す・中／間」「…ある先／発」と1〜2文字だけ次の行に
+   落ちた。区切りの無い長い値は `overflow-wrap` でどこでも折れる */
+.online-staff-card .online-staff-prefs {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.online-staff-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+.online-staff-facts div {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: 6px;
+}
+.online-staff-facts dt {
+  color: #9fb0c4;
+}
+.online-staff-facts dd {
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.online-staff-more {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.online-staff-more summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.online-staff-scales,
+.online-staff-history,
+.online-staff-tactics,
+.online-staff-events {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 4px;
+}
+/* 考え方・性格の1行。⚠ **目盛りと両端の言葉は下の段に置く**。1段に
+   「見出し 7em・目盛り・言い表し 6em」と並べていて、カード（PC 1440 で約310px）に
+   入らず、両端の言葉（「打たせて取る」など）が言い表しの欄に重なり、見出しも
+   「代打・守備固／め」と1文字だけ折り返していた。上の段は見出しと言い表し */
+.online-staff-scale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label text'
+    'ends ends';
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 3px 0;
+}
+.online-staff-scale-label {
+  grid-area: label;
+}
+.online-staff-scale > b {
+  grid-area: text;
+  text-align: right;
+}
+.online-staff-scale-ends {
+  grid-area: ends;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.online-staff-scale-ends small {
+  color: #9fb0c4;
+  white-space: nowrap;
+}
+.online-staff-scale-bar {
+  display: inline-flex;
+  gap: 3px;
+}
+.online-staff-scale-bar i {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: #4f6984;
+}
+.online-staff-scale-bar i.is-on {
+  background: var(--accent);
+}
+.online-staff-scale-bar i.is-off {
+  opacity: 0.3;
+}
+.online-staff-actions {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.online-staff-tactics li.is-coached {
+  font-weight: 600;
+}
+.online-staff-table small {
+  display: block;
+  color: #9fb0c4;
+  font-size: 11px;
+}
+/* 市場（PC）: 1人1行の表。行を押すとカードを開く（`StaffPage.jsx` の `Market`） */
+.online-staff-market-row {
+  cursor: pointer;
+}
+.online-staff-market-row:hover,
+.online-staff-market-row.is-open {
+  background: #ffffff0d;
+}
+.online-staff-market th,
+.online-staff-market td.online-staff-market-text {
+  text-align: left;
+}
+.online-staff-market td.online-staff-market-text {
+  font-size: 12px;
+}
+.online .online-staff-market-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.online-staff-market-open-mark {
+  width: 24px;
+  color: #9fb0c4;
+}
+.online-staff-market-detail > td {
+  padding: 4px 0 12px;
+  text-align: left;
+}
+.online-staff-market-detail .online-staff-card {
+  max-width: 560px;
+}
+.online-staff-note {
+  border-left: 3px solid var(--accent);
+  padding: 6px 10px;
+  background: rgba(103, 232, 249, 0.08);
+  border-radius: 4px;
+  margin: 8px 0;
+}
+.online-staff-choice {
+  display: flex;
+  flex-direction: column;
+}
+/* 方針の効き目（能力の増減と効き方。`strategyEffectText`） */
+.online-strategy-effect {
+  display: block;
+  color: #9fb0c4;
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.online-staff-actual {
+  display: block;
+  color: var(--accent);
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.online-choice-label small {
+  display: block;
+  color: #9fb0c4;
+  font-size: 11px;
+  font-weight: 400;
+}
+/* 任せ方は6つの分野を並べる（PC は3列、狭ければ1列） */
+.online-choices.online-staff-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px 18px;
+}
+/* 任せ方は「任せ方を保存」でまとめて送る。保存していない分野に印 */
+.online-staff-modes .online-choice.is-changed .online-choice-label {
+  color: var(--accent);
+}
+.online-staff-unsaved {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 400;
+  margin-left: 6px;
+}
+.online-actions.online-staff-save {
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.online-actions.online-staff-save > span {
+  margin-right: auto;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  /* スマホは「保存していない変更があります」を1行に、ボタンをその下に並べる */
+  .online-actions.online-staff-save > span {
+    flex-basis: 100%;
+  }
+}
+
+/* --- 取り消せない操作の前の確認と、その結果（2026-11-10 総合監査 u1 高3・高4） -------------
+   ⚠ トレードの成立につながる操作（`TradeScreen` の `DealConfirm`）は、出す・もらう選手と
+      「取り消せない」ことを見せてから送る。結果（相手の答え・断られた理由）は次の操作まで残す
+      （右下の「保存しました」の帯はすぐ消える）。 */
+.online-trade-confirm {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #fbbf2499;
+  border-radius: 8px;
+  background: #fbbf2414;
+  font-size: 12px;
+}
+.online-trade-confirm p:not(:where(.online-sp *)) {
+  margin: 6px 0 0;
+}
+.online-trade-confirm .online-trade-confirm-head:not(:where(.online-sp *)) {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+.online-trade-confirm dl:not(:where(.online-sp *)) {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.online-trade-confirm dl div:not(:where(.online-sp *)) {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr);
+  gap: 6px;
+}
+.online-trade-confirm dt:not(:where(.online-sp *)) {
+  font-weight: 700;
+}
+.online-trade-confirm .is-give dt:not(:where(.online-sp *)) {
+  color: #fdba74;
+}
+.online-trade-confirm .is-get dt:not(:where(.online-sp *)) {
+  color: #86efac;
+}
+.online-trade-confirm dd:not(:where(.online-sp *)) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.online-trade-confirm .online-trade-warn:not(:where(.online-sp *)) {
+  color: #fbbf24;
+}
+.online-trade-confirm .online-actions {
+  margin-top: 10px;
+}
+.online-trade-result:not(:where(.online-sp *)) {
+  margin: 10px 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #6aa08d;
+  background: #1f453a;
+  color: #c7f2dc;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.online-trade-result.is-bad:not(:where(.online-sp *)) {
+  border-color: #b67863;
+  background: #5b3028;
+  color: #ffded2;
+}
+
+/* スマホの手続き（`PhasePanel` の `mobile`）: 決める中身と、決定の前の確認（u1 高4）。
+   ⚠ 以前は「退団予定 3人」の1行だけで、誰を出すのかを見ないまま決定できた。
+   ⚠ 確認は下に固定した操作の帯（`.online-decision .online-actions`）の中に1行足す。
+      帯が高くなるぶん、本文の下の余白も広げる（中身の最後が帯に隠れないように） */
+.online-phase-contents {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid #63778f;
+  border-radius: 8px;
+}
+.online-phase-contents > p:not(:where(.online-sp *)) {
+  margin: 0;
+}
+.online-phase-contents > p small {
+  display: block;
+  margin-top: 2px;
+  color: #cbd5e1;
+}
+.online-phase-contents ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.online-phase-contents li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.online-phase-contents li small {
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+/* 指導者に任せた手続き（`PhasePanel` の `delegated`）: 案は読むだけ。自分で決めるときの入口を添える */
+.online-phase-delegated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: rgba(103, 232, 249, 0.08);
+}
+.online-phase-delegated > p:not(:where(.online-sp *)) {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.online-decision .online-actions.online-phase-confirm {
+  border-top-color: #fbbf24;
+}
+.online-decision .online-phase-confirm > p:not(:where(.online-sp *)) {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #fde68a;
+  font-size: 12px;
+}
+/* 初期メンバー選択で別のセットを見ているときの添え書き（帯の上の1行。確認の文と同じ置き方） */
+.online-decision .online-actions > p.online-phase-chosen:not(:where(.online-sp *)) {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #fde68a;
+  font-size: 12px;
+}
+.online:has(.online-phase-confirm, .online-phase-chosen) main:not(:where(.online-sp *)),
+.online-compact-shell:has(.online-phase-confirm, .online-phase-chosen) main {
+  padding-bottom: calc(190px + env(safe-area-inset-bottom));
+}
+
+/* ============================================================
+   スマホの手続きの編集（`PhasePanel` の `mobile`。オーナーの判断1・案B）
+   ------------------------------------------------------------
+   ⚠ 以前は「変えるときはPCで」と書くだけで、スマホでは標準案のまま決めるしかなかった。
+      PCの部品（`PackSelect`・`ContractPlanner`・`TryoutPlanner`）をそのまま開き、
+      ここでは狭い幅（320px〜）に収める指定だけを足す。
+   ⚠ スマホの本体は `.online-mobile`（`.online-sp` ではない）。`.online button` などの
+      要素名の指定が効くので、打ち消すときは詳細度を揃える
+   ============================================================ */
+.online-mobile .online-phase-edit-toggle {
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+.online-mobile .online-phase-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+/* 初期メンバー: セットのカードは2列（150px の列だと 320px で1列になり、20枚が縦に長く続く）。
+   途中参加のセット選び（`PendingPackPanel`）も同じ部品なので同じ形にする */
+.online-mobile .online-pack-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.online-mobile .online-pack-card {
+  min-width: 0;
+  white-space: normal;
+}
+/* 初期メンバー: 選んだセットの見出しと「このセットにする」。⚠ 横に並べると 320px でボタンが
+   40px 幅に潰れて「選択／中」と割れた。スマホではボタンを見出しの下に幅いっぱいで置く */
+.online-mobile .online-pack-detail .online-card-heading {
+  flex-wrap: wrap;
+}
+.online-mobile .online-pack-detail .online-card-heading h3 {
+  margin: 0;
+}
+.online-mobile .online-pack-detail .online-card-heading button {
+  flex: 1 0 100%;
+  font-size: 14px;
+  padding: 8px 14px;
+}
+/* 契約更改の表（スマホ）。⚠ 表は横に送る。解雇ボタンは指で押せる高さに */
+.online-mobile .online-contract-release {
+  min-height: 44px;
+}
+/* 並べ替えの見出しも指で押せる大きさに（列が少し広がるが、表は横に送るので構わない） */
+.online-mobile .online-contract-table thead button {
+  min-height: 40px;
+  min-width: 36px;
+}
+/* トライアウトの選手の1行（`TryoutPlanner` の `.online-tryout-person`）。能力の並びは空白でだけ折り返す
+   （「球速D 制球B」を「制／球」と割らない）。名前などのボタンは指で押せる高さに */
+.online-mobile .online-phase-editor .online-tryout-person small {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.online-mobile .online-phase-editor .online-tryout-list button {
+  min-height: 44px;
+}
+/* トライアウト: 獲得の希望（`TryoutPlanner`）。⚠ PCの1行（順位・名前・↑↓・控えへ）のままだと
+   320px で名前の欄が100px ほどに削られ、「うちの内野手で3番手」の札がボタンに重なり、
+   ↑↓ は28px幅で押しにくかった。スマホは1人を2段にする（上: 順位と名前、下: ボタンを等分）。
+   ⚠ ドラッグでの並べ替えは指では動かない（HTMLのドラッグはタッチに無い）ので取っ手を隠し、↑↓で動かす。
+   ⚠ 一覧の中だけ動く枠（PCの `max-height`）は二重の送りになるので、スマホはページごと送る */
+.online-mobile .online-tryout .online-tryout-list {
+  max-height: none;
+  overflow: visible;
+}
+.online-mobile .online-tryout .online-tryout-list li {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.online-mobile .online-tryout .online-tryout-person {
+  flex: 1 1 calc(100% - 40px);
+}
+.online-mobile .online-tryout .online-tryout-list li > button {
+  flex: 1 1 0;
+  min-width: 44px;
+}
+.online-mobile .online-tryout .online-tryout-mark {
+  margin-left: auto;
+}
+.online-mobile .online-tryout .online-drag-handle {
+  display: none;
+}
+.online-mobile .online-tryout > section {
+  padding: 10px 8px;
+}
+/* 守備位置の5つの切り替えは等分（横に並べたままだと 320px で「外野」が外へ出た） */
+.online-mobile .online-tryout .online-segments {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.online-mobile .online-tryout .online-segments button {
+  min-width: 0;
+  padding: 8px 2px;
+}
+/* 人数の見出し・獲得する人数・「標準案に戻す」を1段に（320px では折り返す） */
+.online-mobile .online-tryout-head {
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.online-mobile .online-tryout-head .online-tryout-wanted-title {
+  flex: 1 1 100%;
+}
+/* 目標の構成（「投11・捕2・内6・外7」）と獲得後の内訳は語の途中で割らない（390px で「・／内」と割れた） */
+/* ⚠ **目標の構成と、短い強調（「交渉した選手しか取りません」13字）だけに当てること**。同じ段落の
+   長い `strong`（競合の決まり方の文）にも当たると、320px で画面の外へ出る（実測 R415px / 幅320px） */
+.online-mobile .online-tryout .online-tryout-targets {
+  white-space: nowrap;
+}
+/* 短いまとまりを1行に保つ（スマホのトレードの帯「提案が2件あります」。先方要望 #10-1） */
+.online-keep {
+  white-space: nowrap;
+}
+.online-mobile .online-tryout h3 small {
+  word-break: keep-all;
+}
+
+/* === スマホの編成（2タップ） ================================================
+   `TapLineup.jsx`（スマホの「打順」）。先発9人と控えを縦1列に並べ、1回目に押したもので
+   「何を入れ替えるか」（名前＝打順、守備位置の札＝守備）、2回目に押した相手で「誰と」を決める。
+   ⚠ 320〜767px で横にはみ出さないこと・数字を1字ずつ折り返さないこと。2行目の項目は
+      丸ごと次の行へ送り（`white-space: nowrap` の塊）、名前は1行で切る。
+   ⚠ 押す的は44px（守備位置の札・名前の行）。行のどこを押しても行を押したことになる。
+   ⚠ ボタンは `.online button`（0,1,1）に負けないよう `.online` を前に付けて書く。
+      押した後に `:hover` が残る端末で色が変わらないよう、hover も書き直す。
+   ⚠ 保存の帯は本文の下に `sticky` で貼り付ける（下の「← ⌂ ☰」の上）。`fixed` と違い、
+      いちばん下まで送ると本文の後ろに収まるので、最後の行が帯に隠れない */
+.online-tap {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.online-tap-help:not(:where(.online-sp *)) {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.online-tap-notes {
+  padding: 6px 10px;
+  border: 1px solid #b4530999;
+  border-radius: 10px;
+  background: #78350f40;
+  font-size: 12px;
+}
+.online-tap-notes strong {
+  display: block;
+  color: #fde68a;
+}
+.online-tap-notes ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.online-tap-notes li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-wrap: balance;
+}
+.online .online-tap-modes {
+  margin: 0;
+  gap: 6px;
+}
+.online .online-tap-modes button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 13px;
+}
+.online-tap-fields {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.online-tap-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 1行目: 打順・守備位置の札・名前・疲労。2行目: 適性（札の下）・能力／成績／守備適性 */
+.online-tap-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 44px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'order pos name fatigue'
+    'order line2 line2 line2';
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border: 1px solid #4f6984;
+  border-radius: 10px;
+  background: #ffffff0a;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.online-tap-order {
+  grid-area: order;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+}
+.online-tap-pos {
+  grid-area: pos;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #22d3ee66;
+  border-radius: 8px;
+  background: #0e7490;
+  color: #e0f2fe;
+  font-size: 16px;
+  font-weight: 800;
+}
+.online button.online-tap-pos,
+.online button.online-tap-pos:hover:enabled {
+  min-height: 44px;
+  padding: 0;
+  border-color: #22d3ee66;
+  background: #0e7490;
+  color: #e0f2fe;
+}
+.online button.online-tap-pos.is-selected,
+.online button.online-tap-pos.is-selected:hover:enabled {
+  border-color: #ecfeff;
+  background: var(--accent);
+  color: #06232b;
+  box-shadow: 0 0 0 3px #22d3ee66;
+}
+.online-tap-pos.is-bench {
+  border-color: #64748b;
+  background: transparent;
+  color: #cbd5e1;
+}
+.online-tap-pos.is-fixed {
+  border-color: transparent;
+  background: #ffffff14;
+  color: #cbd5e1;
+}
+.online-tap-pos.is-note {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.online-tap-fit {
+  flex: 0 0 44px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.online-tap-fit small {
+  margin-right: 1px;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 400;
+}
+.online-tap-fit.is-low {
+  color: #f87171;
+}
+.online-tap-fit.is-good {
+  color: #86efac;
+}
+.online .online-tap-main,
+.online .online-tap-main:hover:enabled {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.online-tap-row.is-pitcher .online-tap-main {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+}
+.online-tap-line1 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 600;
+}
+.online-tap-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-tap-line1.online-fatigue-warn .online-tap-name {
+  color: #facc15;
+}
+.online-tap-line1.online-fatigue-heavy .online-tap-name {
+  color: #f87171;
+  font-weight: 700;
+}
+.online-tap-fatigue {
+  grid-area: fatigue;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #cbd5e1;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.online-tap-fatigue.is-tired {
+  background: #facc1526;
+  color: #fde68a;
+}
+.online-tap-fatigue.is-rest {
+  background: #f8717133;
+  color: #fecaca;
+  font-weight: 700;
+}
+.online-tap-line2 {
+  grid-area: line2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+  min-width: 0;
+  font-size: 12px;
+}
+.online-tap-cell {
+  white-space: nowrap;
+}
+.online-tap-cell small {
+  margin-right: 2px;
+  color: #94a3b8;
+  font-size: 10px;
+}
+.online-tap-cell.is-low {
+  color: #f87171;
+}
+.online-tap-sep {
+  align-self: center;
+  width: 1px;
+  height: 12px;
+  background: #64748b;
+}
+.online-tap-missing {
+  color: #fca5a5;
+}
+/* 選んでいる行は、枠・地の色・右上の「選択中」の札の3つで示す（色だけに頼らない） */
+.online-tap-row.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.online-tap-row.is-picking {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.online-tap-row.is-fit {
+  box-shadow: inset 4px 0 0 #4ade80;
+}
+.online-tap-row.is-unfit {
+  opacity: 0.6;
+}
+.online-tap-row.is-pitcher {
+  border-style: dashed;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: default;
+}
+.online-tap-row.is-pitcher .online-tap-line2 {
+  display: block;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+.online-tap-picked {
+  position: absolute;
+  top: -9px;
+  right: 10px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #06232b;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+}
+.online-tap-bench {
+  display: grid;
+  gap: 6px;
+}
+.online .online-tap-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+.online .online-tap-group button {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.online-tap-bar {
+  position: sticky;
+  /* ⚠ 0 のままでよい。貼り付く位置は本文（`main`）の下の余白の内側で、余白は下の
+     「← ⌂ ☰」（`.online-mobile-controls`）の高さぶん取ってある */
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  border-top: 1px solid #63778f;
+  background: var(--surface-1);
+}
+.online-tap-warning:not(:where(.online-sp *)) {
+  margin: 0;
+  color: #fecaca;
+  font-size: 12px;
+}
+.online-tap-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.online-tap-status > p:not(:where(.online-sp *)) {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.online-tap-status strong {
+  display: block;
+  color: #67e8f9;
+}
+.online-tap-status small {
+  display: block;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+.online-tap-status-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.online .online-tap-status-actions button,
+.online .online-tap-status-actions button.online-player-name {
+  padding: 6px 10px;
+  border: 1px solid var(--online-btn-border, #5b7188);
+  background: var(--online-btn-bg, var(--surface-1));
+  font-size: 12px;
+  text-decoration: none;
+}
+.online-tap-actions {
+  display: flex;
+  gap: 6px;
+}
+.online .online-tap-actions button {
+  flex: 1 1 auto;
+  padding: 8px 10px;
+}
+/* 横向き（幅に余裕がある）なら、知らせと操作を1段に並べて帯を低くする */
+@media (min-width: 560px) {
+  .online-tap-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .online-tap-warning:not(:where(.online-sp *)) {
+    grid-column: 1 / -1;
+  }
+}
+/* 帯は本文の後ろに収まるので、固定の操作の帯（旧カード）のための下の余白は要らない */
+.online.online-compact-shell:has(.online-tap-bar) main {
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+
+/* 投手×捕手の組み合わせ（BatteryStats.jsx）。回数が少ない組は薄く出す */
+.online-battery h3 {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.online-battery h3 small {
+  font-weight: 400;
+  color: #9fb0c4;
+}
+.online-battery-table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.online-battery-table tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+.online-battery-table tbody th small {
+  margin-left: 2px;
+  color: #9fb0c4;
+}
+.online-battery-table tr[data-few] td,
+.online-battery-table tr[data-few] th {
+  opacity: 0.55;
+}
+
+/* --- 順位表の球団名（押すとスタメンと投手陣） ---------------------------------
+   ⚠ 選手名のボタン（`.online-player-name`）と同じく、下線の文字にする。
+      ボタンの高さ（44px）を取ると順位表の行だけ高くなる */
+.online .online-team-name {
+  color: inherit;
+  font-weight: inherit;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+.online .online-team-name:hover:enabled {
+  background: transparent;
+  text-decoration-thickness: 2px;
+}
+/* 球団のスタメンと投手陣の小窓。⚠ 成績の列が入るので選手の小窓より広くする */
+.online-team-dialog {
+  width: min(560px, calc(100% - 24px));
+}
+.online-team-dialog h3 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+}
+.online-team-lineup {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.online-team-lineup th,
+.online-team-lineup td {
+  padding: 5px 4px;
+  border-bottom: 1px solid #47607a;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.online-team-lineup th {
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 12px;
+}
+.online-team-lineup .is-num {
+  text-align: right;
+}
+.online-team-lineup .is-name {
+  white-space: normal;
+}
+.online-team-lineup .online-player-name {
+  min-height: 0;
+}
+.online-team-lineup .online-team-role {
+  display: block;
+  font-size: 11px;
+}
+

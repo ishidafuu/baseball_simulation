@@ -1254,8 +1254,8 @@ const ManualContent = ({ category }) => {
                   <tr><td className="py-0.5 px-2 text-purple-300">覚醒</td><td className="text-right px-2">10%</td><td className="text-right px-2 text-purple-400">Lv61〜80</td></tr>
                   <tr><td className="py-0.5 px-2 text-yellow-300">大成功</td><td className="text-right px-2">15%</td><td className="text-right px-2 text-green-400">Lv41〜60</td></tr>
                   <tr><td className="py-0.5 px-2 text-blue-300">成功</td><td className="text-right px-2">20%</td><td className="text-right px-2">Lv21〜40</td></tr>
-                  <tr><td className="py-0.5 px-2 text-gray-300">習得</td><td className="text-right px-2">25%</td><td className="text-right px-2">Lv1〜20</td></tr>
-                  <tr><td className="py-0.5 px-2 text-red-400">失敗</td><td className="text-right px-2">30%</td><td className="text-right px-2 text-gray-400">習得不可</td></tr>
+                  <tr><td className="py-0.5 px-2 text-gray-300">習得</td><td className="text-right px-2">33%</td><td className="text-right px-2">Lv1〜20</td></tr>
+                  <tr><td className="py-0.5 px-2 text-red-400">失敗</td><td className="text-right px-2">22%</td><td className="text-right px-2 text-gray-400">習得不可</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1296,7 +1296,7 @@ const ManualContent = ({ category }) => {
           </Entry>
           <h3 className="text-red-300 font-bold text-sm border-b border-red-800 pb-1 mt-6">ハイリスクメニュー</h3>
           <Entry title="新球種習得 ✨" range="投手のみ">
-            成功率12%でランダムな球種を習得（成功時Lv20〜39）。メイン練習版より低確率だが、サブ枠で挑戦可能。
+            成功率32%（フォーム適性で上がり、器用さで上下。上限50%）で新しい球種を習得。覚えたときの出来は 覚醒（Lv61〜80）5%・大成功（Lv41〜60）15%・成功（Lv21〜40）35%・習得（Lv1〜20）45%。狙う球種を選べる（選んでも成功率は変わらない）。
           </Entry>
           <Entry title="フォーム改造 🔄" range="投手のみ">
             投球フォームの変更に挑戦する。失敗リスクあり。
@@ -1412,7 +1412,8 @@ const ManualContent = ({ category }) => {
             </div>
             <ul className="list-disc list-inside text-sm space-y-1 mt-2">
               <li>技術系は60で70%、70で40%、79で15%（下限）まで落ちる。守備は80で50%、87で15%（下限）</li>
-              <li>球速は<b>肩力による上限</b>の10km手前から1kmごとに20%ずつ伸びにくくなり、上限を超えることはできない（1クールの伸びは4kmまで）</li>
+              <li>球速は<b>肩力による上限</b>の10km手前から1kmごとに20%ずつ伸びにくくなり、上限を超えることはできない（1クールの伸びは4kmまで）。球速集中は上限の3.5km手前まで減らずに伸びる</li>
+              <li>ウエイトの体幹は60から伸びにくくなり、85で止まる</li>
               <li>集中練習は別の形の天井：しばらく減らずに伸び、そのあと0まで落ちる（技術系は70から減って86で0、守備・走力などは79から減って95で0）</li>
             </ul>
           </Entry>

@@ -1,5 +1,6 @@
 package jp.icenorth.baseball.shared
 
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -55,6 +56,17 @@ class TipsTest {
         assertEquals(listOf("元気（捕・適性30）"), byId["offPosition"])
         assertEquals(listOf("やや疲れ（絶不調）"), byId["condition"])
         assertEquals(listOf("やや疲れ（疲労50）"), byId["growthWear"], "80以上は自動で休むほうで知らせるので重ねない")
+    }
+
+    @Test
+    fun restTipFollowsTheTeamsRestLine() {
+        // 休ませる目安を40にした球団では、疲労50の野手も「自動で休む」のほうで知らせる（成長の鈍りと重ねない）
+        val roster = listOf(Player(2, "やや疲れ", position = "first", fatigue = 50))
+        val base = lineup(listOf(2L to "first"), emptyList())
+        val withLine = JsonObject(base + ("tactics" to buildJsonObject { put("restLine", "rest40") }))
+        val byId = situationTips(roster, withLine).associate { it.tip.id to it.who }
+        assertEquals(listOf("やや疲れ（疲労50）"), byId["fielderRest"])
+        assertEquals(null, byId["growthWear"])
     }
 
     @Test

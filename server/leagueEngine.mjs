@@ -123,6 +123,8 @@ import { tradeStrengthGap, givingTradeValues,
 import {
   planCpuTrade,
   CPU_OFFER_VALUE_FLOOR,
+  CPU_OFFER_MIN_HUMAN_GAIN,
+  offerPitch,
   liveOfferMemo,
   rememberOffer,
   partnerOrder,
@@ -135,8 +137,17 @@ import {
   CPU_OFFER_DAYS,
   CPU_TRADE_LAST_MONTH,
 } from './cpuTrades.mjs';
-import { setPlayerIdCounter } from '../src/state/playerIds.js';
+import { renumberClashingIds, setPlayerIdCounter } from '../src/state/playerIds.js';
 import { captureWorld, restoreWorld } from './worldSnapshot.mjs';
+import {
+  resolveFreeAgents,
+  refreshFreeAgentList,
+  signPooledPlayer,
+  catcherScore,
+  applySelfTraining,
+  freeAgentWindowOpen,
+} from './freeAgents.mjs';
+import { refreshStaffReports } from './staffReport.mjs';
 import { createRecorder, freezeComparison, keyFor } from './recordedStats.mjs';
 import { chooseProDraft, applyProDraft } from './proDraft.mjs';
 import {
@@ -235,6 +246,7 @@ import {
   waitsFor,
   staffOf,
 } from './coachEngine.mjs';
+import { aimShapeOk } from '../src/online/coaches.js';
 import { tradeEagerness } from '../src/online/teamPolicy.js';
 
 export const ENGINE_VERSION = ONLINE_ENGINE_VERSION;
@@ -336,6 +348,8 @@ function applyPendingPacks(league) {
         ...(player.careerHistory || []),
         { type: 'independent', year: league.season.year, label: member.teamName },
       ];
+    // ⚠ セットの id が世界のほかの選手と重なったら付け替える（`resolvePackSelect` と同じ）
+    renumberClashingIds([member.teamName]);
     refreshTeamPlan(league, member.teamName);
     delete member.packSeed;
     delete member.packStyle;
@@ -536,6 +550,15 @@ export function runCampRound(
       //    （一塁手を捕手に変えても1クールで一塁に戻り、捕手が0人になることもあった）。
       //    CPU球団は一人用と同じく適性に合わせる
       if (keepPosition) player.position = position;
+      // ⚠ CPU球団でも**最後の捕手**は捕手のまま残す。適性への合わせで唯一の捕手が別の位置へ移ると、
+      //    その球団は1年ずっと捕手なし（野手がマスクをかぶる）になっていた（毎晩の10年シミュで
+      //    年の終わりに「捕手なし」が出ていた。年度更新の後の `fillMissingCatchers` は引退の分しか補わない）
+      else if (
+        position === 'catcher' &&
+        player.position !== 'catcher' &&
+        !updatedTeam.players.some((p) => p !== player && p.position === 'catcher')
+      )
+        player.position = position;
     }
   }
   if (staff) {
@@ -607,6 +630,8 @@ function assertNoPendingPack(league, teamNames) {
 
 // 素質だけの値段（検査用）。CPU球団の判断と画面の値段は `tradeJudge.mjs` の `valueOf`
 export { tradeValueOf };
+// 自由契約の選手の申し込み（`leagueService` の `freeAgentClaim`）
+export { claimFreeAgent } from './freeAgents.mjs';
 
 /**
  * CPU球団 `to` の返事（`cpuTradeDecision`）。提案のときと、CPUの逆提案を受けるときに使う。
@@ -631,10 +656,25 @@ export function cpuDecisionFor(league, fromTeam, to, offerIds, wantIds, judge = 
   return decision;
 }
 
+/**
+ * 案B（要望 #12）で足してもらう候補: 提案した側の、名簿から推定した主力でない選手（`rosterRoles`）。
+ * ⚠ 人の球団は自分で打順・ローテ・抑えを組む。推定の一番手と実際の起用が違うと、いま先発させている
+ *    選手が「控え」に見えて足す候補に入るので、実際の起用（打順・先発ローテ・抑え）に居る選手も除く
+ *    （2026-11-29 監査）
+ */
+export function counterAddPool(team) {
+  const roles = rosterRoles(team.players);
+  const inUse = new Set([
+    ...(team.lineupSettings?.battingOrder || []).map((e) => e.playerId),
+    ...(team.pitchingRotation?.starters || []),
+    team.pitchingRotation?.closer,
+  ]);
+  return team.players.filter((p) => p.isActive !== false && roles.get(p.id) !== 'main' && !inUse.has(p.id));
+}
+
 function cpuDecisionCore(league, fromTeam, to, offerIds, wantIds, judge, theirs, factor, addCounter) {
-  // 案B（要望 #12）で足してもらう候補: 提案した側の、名簿から推定した主力でない選手（`rosterRoles`。
-  // CPUの値段と同じ推定）。⚠ 人の提案への最初の返事だけ（逆提案は1回だけ）
-  const roles = addCounter ? rosterRoles(fromTeam.players) : null;
+  // 案B（要望 #12）で足してもらう候補（`counterAddPool`）。⚠ 人の提案への最初の返事だけ（逆提案は1回だけ）
+  const addPool = addCounter ? counterAddPool(fromTeam) : null;
   // ⚠ 値段は**画面に出すものと同じ関数**（`tradeJudge`。素質・いまの力・成績・
   //    その球団の事情）。ここだけ変えると、見込みメーターが「受けるはず」と
   //    出したのに断られる
@@ -667,9 +707,7 @@ function cpuDecisionCore(league, fromTeam, to, offerIds, wantIds, judge, theirs,
       judge
         .setValuesOf(players, to, fromTeam.players.filter((p) => inIds.includes(p.id)))
         .map((v, i) => v * factor(players[i])),
-    addPool: roles
-      ? fromTeam.players.filter((p) => p.isActive !== false && roles.get(p.id) !== 'main')
-      : null,
+    addPool,
     fromPlayers: fromTeam.players,
     toPlayers: theirs.players,
     offerIds,
@@ -993,10 +1031,16 @@ function runCpuTrades(league, now) {
     //    その選手を求める提案を出さない（以前は同じCPUだけを避けたので、別のCPUが人の同じ主力を
     //    続けて欲しがれた。判断7、いしだ 2026-11-20）。覚えは `league.cpuOfferMemo`（日付つき）
     const avoid = new Set(liveOfferMemo(league).filter((m) => m.team === teamName).map((m) => m.id));
+    // ⚠ 求めるのは**人の余り**（打順・ローテ・抑えに居ない、名簿から見ても主力でない選手）だけ。
+    //    人の主力を求める提案は、釣り合っていても受ける理由が無い（いしだ 2026-12-02「全然魅力的でない」。
+    //    直前は人の値段順2〜4位を求める案が7件中5件）。余りなら人は痛くなく、CPUでは出番がある
+    const wantPool = new Set(counterAddPool(TEAMS_DATA[teamName]).map((p) => p.id));
     for (const cpu of order) {
       plan = planCpuTrade({
         from: cpu,
         avoid,
+        wantPool,
+        minPartnerGain: CPU_OFFER_MIN_HUMAN_GAIN,
         teams,
         partners: [teamName],
         valueOf: (p) => judge.valueOf(p),
@@ -1024,6 +1068,8 @@ function runCpuTrades(league, now) {
     }
     if (!plan) continue;
     rememberOffer(league, teamName, plan.get);
+    const pickIds = (team, ids) => ids.map((id) => TEAMS_DATA[team].players.find((p) => p.id === id)).filter(Boolean);
+    const note = offerPitch({ give: pickIds(from, plan.give), get: pickIds(teamName, plan.get), need: plan.need, fills: plan.fills });
     const id = `trade-${(league.tradeSeq = (league.tradeSeq || 0) + 1)}`;
     league.trades.push({
       id,
@@ -1039,6 +1085,8 @@ function runCpuTrades(league, now) {
       createdAt: now,
       updatedAt: now,
       expires: offerExpiry(season.currentDate),
+      // なぜこの交換か（人の提案のひとことと同じ欄に出る）
+      ...(note ? { note: note.slice(0, TRADE_NOTE_MAX) } : {}),
     });
     pushInbox(
       league,
@@ -1668,9 +1716,8 @@ function validatePhasePlan(league, teamName, plan) {
       const aims = {};
       for (const [id, aim] of Object.entries(plan.aims || {})) {
         const playerId = Number(id);
-        if (!own.has(playerId) || !aim || typeof aim.stat !== 'string' || typeof aim.mode !== 'string')
-          continue;
-        if (!Number.isFinite(aim.since)) continue;
+        // ⚠ 的の種類と能力の名前も見る（`aimShapeOk`。読む側 `aimStillGood` と同じ線。監査 2026-11-29）
+        if (!own.has(playerId) || !aimShapeOk(own.get(playerId), aim)) continue;
         aims[playerId] = { stat: aim.stat, mode: aim.mode, since: aim.since };
       }
       return {
@@ -2022,6 +2069,9 @@ function resolvePackSelect(league, plans) {
       ];
     }
   }
+  // ⚠ セットの選手の id は種から振るので、企業・クラブなど世界のほかの選手と重なることがある。
+  //    重なった人は付け替える（打順・投手起用を作る前に）
+  renumberClashingIds(names);
   // ⚠ **打順と投手起用を作ること**。渡した名簿だけでは試合が組めない。
   //    付け忘れると、打順が空のまま開幕して画面も壊れる（実測で
   //    `battingOrder` に2番が無く、打順の入れ替えが例外になった）。
@@ -2214,6 +2264,8 @@ function resolveTryout(league, plans, now) {
       now,
     );
   for (const { team, player, round } of allPicked) {
+    // 自主トレ明けの印はプールの間だけ（`freeAgents.mjs` の `applySelfTraining`）
+    delete player.selfTrained;
     player.draftInfo = { year: league.season.year, round };
     player.careerHistory = [
       ...(player.careerHistory || []),
@@ -2357,8 +2409,8 @@ const ROTATION_DEFAULT = 5;
  */
 export function fillMissingCatchers(league, now) {
   const isCatcher = (p) => p.position === 'catcher';
-  const score = (p) =>
-    (p.fielding?.defense || 0) + (p.catching?.lead ?? 30) + (p.batting?.meet || 0) * 0.5;
+  // ⚠ 物差しと入れ方はシーズン中の自由契約の補充と同じ（`freeAgents.mjs` の `catcherScore`・`signPooledPlayer`）
+  const score = catcherScore;
   const inLeague = new Set(league.season.settings.teamNames);
   const added = [];
   for (const name of league.season.settings.teamNames) {
@@ -2386,18 +2438,8 @@ export function fillMissingCatchers(league, now) {
     if (from) {
       cleanupPlayerReferences(TEAMS_DATA[from], p.id);
       TEAMS_DATA[from].players = TEAMS_DATA[from].players.filter((x) => x.id !== p.id);
-    } else releasedPlayersPool.splice(releasedPlayersPool.indexOf(p), 1);
-    const player = { ...p, isStarter: false, battingOrder: 0 };
-    player.careerHistory = [
-      ...(player.careerHistory || []),
-      { type: 'independent', year: league.season.year, label: name },
-    ];
-    team.players.push(player);
-    recordTransaction(
-      league,
-      { kind: 'signing', teams: [name], moves: [moveOf(player, from || player.previousTeam || null, name)] },
-      now,
-    );
+    }
+    const player = signPooledPlayer(league, name, p, now, { from });
     added.push({ team: name, player });
   }
   return added;
@@ -2661,6 +2703,13 @@ function resolvePhase(league, now) {
     league.season = result.newSeasonData;
     // 引退で捕手が居なくなった球団に1人補う（`fillMissingCatchers`）
     fillMissingCatchers(league, now);
+    // 自由契約の選手の年度替わりの自主トレ（オンラインだけ。先方要望 #18。`freeAgents.mjs`）
+    applySelfTraining(releasedPlayersPool, league.season.year);
+    // 前の年に自由契約で獲った印は外す（トレードの価値が戻る。`tradeJudge.mjs` は年が違えば見ないが、残すと保存が太る）
+    for (const name of league.season.settings.teamNames)
+      for (const p of TEAMS_DATA[name]?.players || []) delete p.freeSignedYear;
+    delete league.freeAgentClaims;
+    delete league.freeAgentSigned;
     // 年齢の変化の一覧は一人用のキャンプ画面向け（オンラインは使わない。6MB ある）
     delete league.season.ageReports;
     WORLD_DATA.year = league.season.year;
@@ -2933,6 +2982,8 @@ export function advanceLeagueDay(league, operationId, now) {
     keepAwayPlan(member, TEAMS_DATA[member.teamName]);
     refreshTeamPlan(league, member.teamName);
   }
+  // 自由契約の選手（シーズン中の獲得。先方要望 #18）。申し込みと CPU の補充をその日の試合の前に決める
+  resolveFreeAgents(league, now, { onSigned: (name) => refreshTeamPlan(league, name) });
   advanceOneDay(league, `day:${operationId}`, now);
   for (let n = 1; n <= IDLE_DAYS_PER_TICK && idleDay(league); n++)
     advanceOneDay(league, `day:${operationId}:${n}`, now);
@@ -2941,6 +2992,18 @@ export function advanceLeagueDay(league, operationId, now) {
   league.notices = league.notices.slice(0, 20);
   // 背番号（足りない人・重なった人だけ。トレード・トライアウトで来た人もここで付く）
   numberLeagueTeams(league.season.settings.teamNames, TEAMS_DATA);
+  // 画面と申し込みの確かめに使う一覧（芯に置く。期間の外は消す）
+  refreshFreeAgentList(league);
+  // 編成会議（もしもの作戦・トレード調査。`staffReport.mjs`）。人の球団ごとに数試合に1回。
+  // ⚠ 写しで戦わせ、乱数も包むので、本物の試合・成績・順位には何も残さない
+  {
+    let judge = null;
+    refreshStaffReports(league, now, {
+      open: freeAgentWindowOpen(league),
+      decide: (from, to, offerIds, wantIds) =>
+        cpuDecisionFor(league, from, to, offerIds, wantIds, (judge ||= tradeJudgeForLeague(league))),
+    });
+  }
   // 戻すときも持ち主ごと渡した（`take`）ので、写しも複製せずに作る（`captureWorld` の注）
   league.game = captureWorld({ take: true });
 }

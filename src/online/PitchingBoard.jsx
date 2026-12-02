@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ConditionMark, PlayerStatsButton } from './PlayerPerformance.jsx';
-import { overviewGroup, formatStat } from './statsView.js';
+import { statColumnsById, formatStat } from './statsView.js';
 import { BoardPage } from './BoardParts.jsx';
 import { useBoardHistory } from './useBoardHistory.js';
 import {
@@ -65,11 +65,11 @@ const STAT_IDS = [
   'holds',
   'saves',
   'whip',
+  // 先方 Issue #19「WHIP の右に K/9・BB/9」
+  'k9',
+  'bb9',
 ];
-const STAT_COLUMNS = (() => {
-  const columns = overviewGroup('pitching').columns;
-  return STAT_IDS.map((id) => columns.find((c) => c.id === id)).filter(Boolean);
-})();
+const STAT_COLUMNS = statColumnsById('pitching', STAT_IDS);
 const SHORT_LABEL = { games: '登板', holds: 'H', saves: 'S' };
 const STAT_HEADS = STAT_COLUMNS.map((c) => ({ id: c.id, label: SHORT_LABEL[c.id] || c.label, title: c.label }));
 const COLUMN_COUNT = pitchingColumnCount(STAT_HEADS);

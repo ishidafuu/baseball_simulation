@@ -145,11 +145,13 @@ export const factorText = (factor) =>
 // 補強から探す（PC）の候補に付ける「その球団での立場」と「相手が欲しい持ち場」（要望 #11）。
 //
 // ⚠ **画面用に別の式を作らないこと**。立場は CPU の値段（`server/tradeJudge.mjs`）も見ている
-//    名簿からの推定（`fielderAssignment`・`pitchingStaff`）、出し渋りは CPU が値段に掛けている
-//    倍率そのもの（`playerDrops` → `needOfDrop`。`isSpareDrop` と同じ線）、欲しい持ち場は
+//    名簿からの推定（`fielderAssignment`・`pitchingStaff`）、出し渋りは CPU が値段に掛ける倍率の
+//    上限（その選手だけが抜けて何も入らないとき。`playerDrops` → `needOfDrop`。`isSpareDrop` と同じ線。
+//    実際の交換では、もらう選手が入った後の名簿で測るので小さくなりうる。要望 #12 案A）、欲しい持ち場は
 //    `teamThoughts` の弱い持ち場と同じ順位（`rankSlots`）で出す。
 // ⚠ 他球団の起用（打順）は読めないので、**名簿から推定する**（CPU の値段と同じ見方）。
-// ⚠ アプリの `TradeSearch.kt` には写していない（PC の Web だけの表示）。`tradeSearch.js` の式は変えていない。
+// ⚠ アプリの `TradeSearch.kt` には写していない（PC の Web だけの表示）。ここでは `tradeSearch.js` の式を変えない
+//    （#11 のとき。その後 #12 で `needFactors` に交換の後の名簿 `incoming` が足された）。
 // ============================================================
 
 /** 候補の立場 */
@@ -186,7 +188,7 @@ const memo = (cache, roster, make) => {
 };
 
 /**
- * CPU 球団がその選手を出すときの出し渋り（CPU が値段に掛けている倍率そのもの）。
+ * CPU 球団がその選手を出すときの出し渋り（その選手だけが抜けて何も入らないときの倍率＝実際の上乗せの上限）。
  * @returns `{ spare: boolean, factor: number }`（`spare` は上乗せが等倍＝出しやすい）
  */
 export function dropOfPlayer(roster, playerId) {

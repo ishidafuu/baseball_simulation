@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -60,6 +63,7 @@ import jp.icenorth.baseball.shared.LINK_GAMES
 import jp.icenorth.baseball.shared.LINK_TIPS
 import jp.icenorth.baseball.shared.RecordPage
 import jp.icenorth.baseball.shared.TeamPage
+import jp.icenorth.baseball.shared.balancedPer
 import jp.icenorth.baseball.shared.verticalCells
 
 /*
@@ -233,7 +237,7 @@ private fun FrontView(page: FrontPage, accent: Color, onLink: (String) -> Unit, 
         // 試合の無い時期（手続き・オフ）は、黒ベタの見出しと横書きのリード
         Column(Modifier.padding(top = 6.dp).fillMaxWidth().background(Ink).padding(horizontal = 10.dp, vertical = 8.dp)) {
             page.kicker?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.Black, color = Yellow) }
-            Text(page.headline, fontFamily = PaperGothic, fontWeight = FontWeight.Black, fontSize = 30.sp, lineHeight = 36.sp, color = Color.White)
+            FitHeadline(page.headline, Color.White)
         }
         page.subhead?.let { Text(it, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, fontSize = 16.sp, color = Ink, modifier = Modifier.padding(top = 6.dp)) }
         page.lead?.let { Text(paperText("　$it"), fontFamily = FontFamily.Serif, fontSize = 13.sp, lineHeight = 21.sp, color = Ink, modifier = Modifier.padding(top = 6.dp)) }
@@ -251,7 +255,7 @@ private fun FrontView(page: FrontPage, accent: Color, onLink: (String) -> Unit, 
     }
 }
 
-/** 手続きのお知らせ（社告）。新しい見た目（試作）では番記者のメモ（[ReporterMemo]）に替える */
+/** 手続きのお知らせ（社告）。新しい見た目では番記者のメモ（[ReporterMemo]）に替える */
 @Composable
 private fun Shako(alerts: List<String>, onOpenProcedures: () -> Unit) {
     val note = LocalReporterNote.current
@@ -443,7 +447,8 @@ private fun ArticleBlock(article: FrontPage.Article, n: Int, modifier: Modifier,
             Text(paperText(article.body), fontFamily = FontFamily.Serif, fontSize = 12.sp, lineHeight = 19.sp, color = Ink, modifier = Modifier.padding(top = 3.dp))
         }
         if (vertical) {
-            val per = 8
+            // 最後の列に1〜2字だけ余らないように（「次戦は敵地で阿波／と」になっていた）
+            val per = remember(article.title) { balancedPer(verticalCells(article.title), 8) }
             when (if (warn) 1 else n % 3) {
                 0 -> Box(Modifier.padding(start = 5.dp).background(Ink).padding(horizontal = 2.dp, vertical = 5.dp)) { VerticalText(article.title, 17.sp, Color.White, per = per, gap = 0.12f) }
                 1 -> Box(Modifier.padding(start = 5.dp).drawBehind { dots(Red.copy(alpha = 0.3f)) }.padding(horizontal = 2.dp, vertical = 4.dp)) { VerticalText(article.title, 17.sp, Red, per = per, gap = 0.12f) }
@@ -736,4 +741,37 @@ private fun TableRow(
 @Composable
 private fun HRule(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(Rule))
+}
+
+/**
+ * 黒ベタの横の大見出し。2行目以降の最後の行が1〜2字だけにならないようにする
+ * （「八戸、春季キャンプで鍛／錬」になっていた。毎晩チェック 12-01）。
+ * まず「、」の後で折ってみて、だめなら字を1段ずつ小さくする（[minSize] まで）。
+ */
+@Composable
+private fun FitHeadline(text: String, color: Color, maxSize: Int = 30, minSize: Int = 22) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = constraints.maxWidth
+        fun style(size: Int) = TextStyle(fontFamily = PaperGothic, fontWeight = FontWeight.Black, fontSize = size.sp, lineHeight = (size * 1.2f).sp)
+        val chosen = remember(text, width) {
+            // 「、」の後で折る案（後ろの「、」から）
+            val breaks = text.indices.filter { text[it] == '、' && it < text.length - 1 }.reversed()
+                .map { text.substring(0, it + 1) + "\n" + text.substring(it + 1) }
+            fun lonely(t: String, size: Int): Boolean {
+                val layout = measurer.measure(t, style(size), constraints = Constraints(maxWidth = width))
+                if (layout.lineCount < 2) return false
+                val last = layout.lineCount - 1
+                val tail = t.substring(layout.getLineStart(last), layout.getLineEnd(last)).trim().trimEnd('。', '」', '）')
+                return tail.codePointCount(0, tail.length) <= 2
+            }
+            var pick: Pair<String, Int>? = null
+            for (size in maxSize downTo minSize step 2) {
+                pick = (listOf(text) + breaks).firstOrNull { !lonely(it, size) }?.let { it to size }
+                if (pick != null) break
+            }
+            pick ?: (text to maxSize)
+        }
+        Text(chosen.first, style = style(chosen.second), color = color)
+    }
 }
