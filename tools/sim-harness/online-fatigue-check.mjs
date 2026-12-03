@@ -15,7 +15,7 @@ import './lib/bootstrap.mjs';
 import { createTestStore } from './lib/testStore.mjs';
 import { LeagueService } from '../../server/leagueService.mjs';
 import { defaultPhasePlan } from '../../server/leagueEngine.mjs';
-import { onlineFielderGameFatigue, onlineFielderFatigueFor } from '../../src/online/shared.js';
+import { onlineFielderGameFatigue, onlineFielderFatigueFor, onlineFielderRecoveryScale } from '../../src/online/shared.js';
 
 const TURNS = Number(process.env.FATIGUE_TURNS || 60);
 
@@ -27,6 +27,12 @@ assert.equal(onlineFielderGameFatigue(undefined), 15);
 // 3打席（四死球・犠打を含む）から溜まる。代打の1打席では溜まらない
 assert.equal(onlineFielderFatigueFor(50, { atBats: 2, walks: 1 }), 15);
 assert.equal(onlineFielderFatigueFor(50, { atBats: 1 }), 0);
+// 休んだ日の回復は、疲労が溜まるほど遅い（いしだ 2026-12-03）。80（休ませる目安の標準）までは今までどおり、120で0.7倍
+assert.equal(onlineFielderRecoveryScale(0), 1);
+assert.equal(onlineFielderRecoveryScale(80), 1);
+assert.ok(Math.abs(onlineFielderRecoveryScale(100) - 0.85) < 1e-9);
+assert.ok(Math.abs(onlineFielderRecoveryScale(120) - 0.7) < 1e-9);
+assert.ok(Math.abs(onlineFielderRecoveryScale(200) - 0.7) < 1e-9);
 
 const dir = await mkdtemp(join(tmpdir(), 'pennant-fatigue-'));
 const track = new Map(); // id → { body, recovery, teamGames, games, firstRest, maxFatigue }

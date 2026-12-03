@@ -126,14 +126,17 @@ function strengthDistribution(players) {
  * リーグの名簿から、CPUの値段を出す道具を作る。
  *
  * @param teams `{ [球団名]: 選手[] }`
- * @returns `{ valueOf(player, teamName), setValuesOf(players, teamName), needOf(teamName, player), baseline }`
+ * @returns `{ valueOf(player, teamName), baseValueOf(player), setValuesOf(players, teamName), needOf(teamName, player), baseline }`
  *   - `valueOf(player, 球団名)` … その球団が**手放すとき**の値段（事情こみ）
  *   - `valueOf(player)` … 球団名なしは事情を抜いた値段（CPUが**受け取る**選手は
  *     こちら。足りない持ち場へ弱い選手を押し込めないように）
  */
 export function createTradeJudge(teams, { year = null } = {}) {
-  // ⚠ その年に自由契約で獲った選手は、CPU が付ける値段を最小の1にする（先方要望 #18。悪用の対策）。
-  //    出す側・受け取る側・まとめて出すときのどれで数えても1。年が替われば元に戻る
+  // ⚠ その年に自由契約で獲った選手は、CPU が**受け取る**ときの値段を最小の1にする（先方要望 #18。悪用の対策。
+  //    球団名なしの `valueOf`）。年が替われば元に戻る。
+  // ⚠ 出す側（球団名つき・`setValuesOf`）はふつうの値段（監査 2026-12-02）。前は出す側も1で、CPU が自由契約で
+  //    獲った選手を人がつまらない選手1人で引き取れた。CPU はまた足りなくなってプールの次の選手を獲るので、
+  //    人は「週に1人」と「順位が下の球団から」をすり抜けて、プールの上位を1人ずつ集められた
   const freeSigned = (player) => year != null && player?.freeSignedYear === year;
   const all = Object.values(teams || {}).flat();
   const dist = strengthDistribution(all);
@@ -162,7 +165,12 @@ export function createTradeJudge(teams, { year = null } = {}) {
   };
   const valueOf = (player, teamName = null) => {
     if (!player) return 0;
-    if (freeSigned(player)) return 1;
+    if (!teamName && freeSigned(player)) return 1;
+    return ownValue(player, teamName);
+  };
+  /** 印を見ない値段（球団名なしは事情を抜いた値段）。画面の `tradeBase` もこれ（CPU が出す選手の値段の元） */
+  const ownValue = (player, teamName = null) => {
+    if (!player) return 0;
     const ability = abilityDeviation(player);
     const now = nowDeviation(player);
     const dev =
@@ -181,9 +189,9 @@ export function createTradeJudge(teams, { year = null } = {}) {
     if (!teamName || !teams[teamName])
       return players.map((p) => valueOf(p));
     const factors = needFactors(teams[teamName], players, incoming);
-    return players.map((p) => (freeSigned(p) ? 1 : Math.max(1, valueOf(p) * (factors.get(p.id) ?? 1))));
+    return players.map((p) => Math.max(1, ownValue(p) * (factors.get(p.id) ?? 1)));
   };
-  return { valueOf, setValuesOf, needOf, baseline };
+  return { valueOf, baseValueOf: (player) => ownValue(player), setValuesOf, needOf, baseline };
 }
 
 /**

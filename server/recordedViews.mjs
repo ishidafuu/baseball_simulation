@@ -20,6 +20,7 @@ import {
   comparisonForSeason,
   observedSeason,
   completeCoverage,
+  decisionRefs,
 } from './recordedStats.mjs';
 import { situationalCandidates } from './situationalLabels.mjs';
 const clone = (value) => structuredClone(value);
@@ -420,13 +421,6 @@ export function playerPeriods(
   return clone(periods);
 }
 /**
- * 勝ち・負け・セーブ・ホールドの投手を、id と名前だけにする。
- * ⚠ 試合の記録には投手の選手まるごと（能力・成績・経歴まで）が入っており、試合1つで約4KBあった。
- *    画面が使うのは名前だけなので、渡すとき（一覧・詳細・索引）に削る。記録そのものは変えない
- */
-const pitcherRef = (p) =>
-  p && typeof p === 'object' ? { id: p.id ?? null, name: p.name ?? null } : p;
-/**
  * 年ごとの能力・年齢・所属球団（新しい年から）。成績は同じ年の期間（`playerPeriods`）を画面が重ねる。
  *
  * ⚠ 先方指摘「選手の詳細に、年齢ごとの能力と成績、所属球団を表示。どれだけ成長したか、
@@ -482,15 +476,7 @@ export function playerYears(league, team, player) {
   }
   return rows;
 }
-export function decisionRefs(decisions) {
-  if (!decisions || typeof decisions !== 'object') return decisions;
-  return Object.fromEntries(
-    Object.entries(decisions).map(([key, value]) => [
-      key,
-      Array.isArray(value) ? value.map(pitcherRef) : pitcherRef(value),
-    ]),
-  );
-}
+export { decisionRefs };
 /** 画面へ渡す試合（勝敗投手を削る）。記録の本体は変えずに写しを返す */
 export function slimGame(game) {
   return game?.decisions ? { ...game, decisions: decisionRefs(game.decisions) } : game;

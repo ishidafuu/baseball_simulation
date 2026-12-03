@@ -56,6 +56,12 @@ export const UMPIRE_HOME = [
   [BASES[3][0] - 3, BASES[3][1] + 5],
 ];
 
+/**
+ * 球審の立つ所。打者の反対側（右打者なら一塁側）に半歩ずらす。
+ * ⚠ 左打者のときも一塁側にいると、本塁の後ろから見て打者・捕手・球審が1つの塊に重なる（先方 Issue #21）
+ */
+export const plateUmpireSpot = (bats) => (bats === 'L' ? [-UMPIRE_HOME[0][0], UMPIRE_HOME[0][1]] : UMPIRE_HOME[0]);
+
 /** 本塁で送球を受ける所（塁の少し前） */
 export const HOME_SPOT = [0, 0.3];
 /** 塁（1〜3）と本塁（4）で送球を受ける所 */

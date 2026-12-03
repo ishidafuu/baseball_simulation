@@ -61,12 +61,15 @@ fun LeagueView.teamLabel(name: String): String = teamLabels[name]?.label ?: name
  */
 fun LeagueView.teamLabelText(text: String): String {
     teamLabels[text]?.label?.let { return it }
-    var out = text
-    teamLabels.entries
+    val shown = teamLabels.entries
         .mapNotNull { (name, label) -> label.label?.takeIf { it.isNotEmpty() && it != name }?.let { name to it } }
         .sortedByDescending { it.first.length }
-        .forEach { (name, shown) -> if (out.contains(name)) out = out.replace(name, shown) }
-    return out
+    if (shown.isEmpty()) return text
+    // ⚠ 1回で替える（監査 2026-12-02。Web と同じ）。1つずつ替えると、替えた後の表示名に別の球団の名前が
+    //    入っているときもう一度替わっていた。長い順に並べた1本の式にする
+    val byName = shown.toMap()
+    val pattern = Regex(shown.joinToString("|") { Regex.escape(it.first) })
+    return pattern.replace(text) { byName.getValue(it.value) }
 }
 fun LeagueView.teamShort(name: String): String = teamLabels[name]?.short ?: name
 

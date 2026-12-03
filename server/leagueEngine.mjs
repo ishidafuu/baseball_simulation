@@ -70,7 +70,7 @@ import {
 } from '../src/game/backgroundProgression.js';
 import { generatePitchingRotation } from '../src/game/lineupGenerator.js';
 import { reliefOrderOf, isPitcher, isStaffableFielder } from '../src/online/pitchingEdit.js';
-import { setRecommendedLineup, withFielderGameFatigue } from '../src/game/autoSimulation.js';
+import { setRecommendedLineup, withFielderGameFatigue, withFielderRecoveryScale } from '../src/game/autoSimulation.js';
 import { ensureCompleteLineup } from '../src/game/lineup.js';
 import { prepareDailyLineup, benchTwoWayStarter } from './dailyLineup.mjs';
 import { initializeAllPlayersCondition, CONDITION_LEVELS } from '../src/game/condition.js';
@@ -200,6 +200,7 @@ import {
   CAMP_STANCES,
   campTargetKind,
   onlineFielderFatigueFor,
+  onlineFielderRecoveryScale,
 } from '../src/online/shared.js';
 import {
   generatePyramidTeams,
@@ -1088,6 +1089,36 @@ function runCpuTrades(league, now) {
       // なぜこの交換か（人の提案のひとことと同じ欄に出る）
       ...(note ? { note: note.slice(0, TRADE_NOTE_MAX) } : {}),
     });
+    // ⚠ **おるすばん中は監督が答える**（いしだ 2026-12-03「おるすばんは、監督が最適と思う行動をしたらいい」）。
+    //    CPUからの提案は、人の側の戦力が `CPU_OFFER_MIN_HUMAN_GAIN` 以上伸び、求めるのは人の余り
+    //    （打順・ローテ・抑えに居ない選手）だけの案なので、監督は受ける。受けるときは人が押したのと
+    //    同じ道（`respondTrade`。いまの名簿でCPUにもう一度判断させる）を通す。応じなくなっていたら、
+    //    提案はそのまま残す（期限で取り下げられる）。以前は誰も答えず、期限で消えるだけだった
+    const member = league.members.find((m) => m.userId === userId);
+    if (member?.away) {
+      const gets = pickIds(from, plan.give).map((p) => p.name).join('・');
+      const gives = pickIds(teamName, plan.get).map((p) => p.name).join('・');
+      let accepted = false;
+      try {
+        accepted = respondTrade(league, userId, { tradeId: id, action: 'accept' }, now)?.status === 'accepted';
+      } catch {
+        accepted = false;
+      }
+      if (accepted) {
+        pushInbox(
+          league,
+          userId,
+          {
+            type: 'tradeAccepted',
+            text: `おるすばんの間に、監督が${teamLabelIn(league, from)}からのトレードの提案を受けました（出した: ${gives}／来た: ${gets}）`,
+          },
+          now,
+        );
+        teams = null;
+        judge = null;
+        continue;
+      }
+    }
     pushInbox(
       league,
       userId,
@@ -3010,7 +3041,8 @@ export function advanceLeagueDay(league, operationId, now) {
 
 function advanceOneDay(league, key, now) {
   // ⚠ 野手の1試合の疲労はオンラインの式（`onlineFielderFatigueFor`）。一人用の式は変えない
-  seeded(league, key, () => withFielderGameFatigue(onlineFielderFatigueFor, () => {
+  // ⚠ 休んだ日の回復も、疲労が溜まるほど遅い（`onlineFielderRecoveryScale`。いしだ 2026-12-03）
+  seeded(league, key, () => withFielderRecoveryScale(onlineFielderRecoveryScale, () => withFielderGameFatigue(onlineFielderFatigueFor, () => {
     const oldDate = league.season.currentDate;
     const todays = getScheduleByDate(league.season.schedule, oldDate).filter(
       (game) => !game.result,
@@ -3176,7 +3208,7 @@ function advanceOneDay(league, key, now) {
       openPhase(league, 'offseason', now);
       resolvePhase(league, now);
     }
-  }));
+  })));
 }
 
 /**

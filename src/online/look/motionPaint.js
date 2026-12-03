@@ -67,7 +67,7 @@ export function stadiumOf({ home, away, scene, scale, tag = '' }) {
  * @param scene `liveScenes` の1つ、`before` その前の塁
  * @param home, away 球団の見た目（`teamLook`）。`names` は `{ home, away }` スコアボードの短い名前
  */
-export function makeStage({ scene, before, home, away, names }) {
+export function makeStage({ scene, before, home, away, names, numbers = null }) {
   const motion = motionOf(scene, before);
   const offenseHome = scene.offense === 'home';
   const off = offenseHome ? home : away;
@@ -92,7 +92,7 @@ export function makeStage({ scene, before, home, away, names }) {
         seed: Math.floor(r() * 1e6),
       }))
     : [];
-  return { scene, motion, camera: cameraTrack(motion), kits, off, def, home, away, names: names || { home: '', away: '' }, offenseHome, fireworks, seed: Math.floor(r() * 1e6) };
+  return { scene, motion, camera: cameraTrack(motion), kits, off, def, home, away, names: names || { home: '', away: '' }, numbers, offenseHome, fireworks, seed: Math.floor(r() * 1e6) };
 }
 
 /** 絵の座標 → 画面（窓）の座標 */
@@ -246,7 +246,17 @@ function paintBall(ctx, stage, t, zoom) {
   ctx.ellipse(gx, gy, Math.max(gs * 0.4, 1 / zoom), Math.max(gs * 0.15, 0.4 / zoom), 0, 0, Math.PI * 2);
   ctx.fill();
   const [bx, by, bs] = project(b[0], b[1], b[2]);
-  const rad = Math.max(bs * 0.36, 1.35 / zoom);
+  // 打った瞬間は球を大きく描き、白い輪で知らせてから元の大きさへ戻す（見失わないように。先方 Issue #21）。
+  // ふだんも画面で直径3画素より小さくしない
+  const hit = motion.events.some((e) => e.kind === 'contact') && t >= CONTACT && t < CONTACT + HIT_POP ? 1 - (t - CONTACT) / HIT_POP : 0;
+  const rad = Math.max(bs * 0.36, 1.6 / zoom) * (1 + 0.9 * hit * hit);
+  if (hit > 0) {
+    ctx.strokeStyle = `rgba(255,255,255,${0.85 * hit})`;
+    ctx.lineWidth = 1.2 / zoom;
+    ctx.beginPath();
+    ctx.arc(bx, by, rad * (1.6 + 3.2 * (1 - hit)), 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // 尾（少し前の位置をつないで、先ほど細く薄く）
   const gold = motion.code === '本' && t > CONTACT;
   let prev = [bx, by];
@@ -294,6 +304,9 @@ function paintBall(ctx, stage, t, zoom) {
     ctx.restore();
   }
 }
+
+/** 打った瞬間に球を大きく見せる長さ（秒） */
+const HIT_POP = 0.55;
 
 /** 球の回る速さ（ラジアン／秒。本物ほど速いと目で追えないので、回って見える程度に落とす） */
 const BALL_SPIN = 26;
@@ -391,7 +404,8 @@ function paintFireworks(ctx, stage, t) {
 
 /** 文字の帯の色（調子ごと） */
 function ribbonColors(tone, stage) {
-  if (tone === 'out') return { fill: '#111827', bar: '#ef4444', text: '#ffffff' };
+  // アウトは中継のテロップの形（白い板に赤の差し色。暗い板は芝の上で濁って見えた。先方 Issue #21）
+  if (tone === 'out') return { fill: '#f8fafc', bar: '#dc2626', text: '#b91c1c' };
   if (tone === 'run') return { fill: '#f59e0b', bar: '#fef3c7', text: '#1c1917' };
   if (tone === 'walk') return { fill: '#1e3a5f', bar: '#7dd3fc', text: '#e0f2fe' };
   if (tone === 'error') return { fill: '#7c2d12', bar: '#fdba74', text: '#ffedd5' };
@@ -479,9 +493,10 @@ function paintMarks(ctx, stage, t) {
     ctx.lineTo(cx - w / 2 - skew + inset, cy + h / 2 - inset);
     ctx.closePath();
   };
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  // 影は短く濃く（ぼやけた影で板が濁らないように）
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.save();
-  ctx.translate(3, 4);
+  ctx.translate(2, 3);
   shape(0);
   ctx.fill();
   ctx.restore();
@@ -523,6 +538,20 @@ function paintMarks(ctx, stage, t) {
   }
   ctx.restore();
 }
+
+// 四隅を暗くする輪（毎コマ作らず、絵ごとに1つ）
+const vignettes = new WeakMap();
+function vignetteOf(ctx) {
+  let vg = vignettes.get(ctx);
+  if (!vg) {
+    vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H * 0.52, VIEW_H * 0.42, VIEW_W / 2, VIEW_H * 0.52, VIEW_W * 0.68);
+    vg.addColorStop(0, 'rgba(3,7,20,0)');
+    vg.addColorStop(1, 'rgba(3,7,20,0.5)');
+    vignettes.set(ctx, vg);
+  }
+  return vg;
+}
+
 
 /** 打者の名札（投球の前だけ） */
 function paintNameTag(ctx, stage, cam, t) {
@@ -574,87 +603,6 @@ function paintScorePops(ctx, stage, cam, t) {
     ctx.fillText('+1', p[0], y);
   }
   ctx.restore();
-}
-
-/**
- * 右上の小さな見取り図（内野・走者・球）。カメラが外野へ行っている間も、走者がどこまで進んだか分かる。
- * @param actors `actorsAt` の返り値（打者と走者だけ使う）
- */
-function paintRadar(ctx, stage, actors, t) {
-  const W = 62;
-  const H = 56;
-  const x0 = VIEW_W - W - 8;
-  const y0 = 8;
-  const K = 0.98;
-  const at = (x, y) => [x0 + W / 2 + x * K, y0 + H - 9 - y * K];
-  ctx.save();
-  ctx.fillStyle = 'rgba(9,14,28,0.72)';
-  rounded(ctx, x0, y0, W, H, 6);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.clip();
-  // 内野（芝のひし形と走る道）
-  ctx.beginPath();
-  [0, 1, 2, 3].forEach((b, i) => {
-    const [px, py] = at(BASES[b][0], BASES[b][1]);
-    if (i) ctx.lineTo(px, py);
-    else ctx.moveTo(px, py);
-  });
-  ctx.closePath();
-  ctx.fillStyle = '#2f7d4a';
-  ctx.fill();
-  ctx.strokeStyle = '#c08552';
-  ctx.lineWidth = 2.4;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-  for (let b = 0; b <= 3; b++) {
-    const [px, py] = at(BASES[b][0], BASES[b][1]);
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.moveTo(px, py - 2.6);
-    ctx.lineTo(px + 2.6, py);
-    ctx.lineTo(px, py + 2.6);
-    ctx.lineTo(px - 2.6, py);
-    ctx.fill();
-  }
-  // 球（内野にある間）
-  if (t >= PITCH_RELEASE) {
-    const b = sample(stage.motion.ball, t);
-    const [bx, by] = at(b[0], b[1]);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(bx, by, 1.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // 打者と走者（どの球団でも芝の上で見える黄色）
-  for (const a of actors) {
-    if (a.kit !== 'off' || a.key === 'deck') continue;
-    const [px, py] = at(a.pos[0], a.pos[1]);
-    ctx.globalAlpha = a.alpha;
-    ctx.fillStyle = '#fde047';
-    ctx.strokeStyle = '#0b1220';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(px, py, 3.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// 四隅を暗くする輪（毎コマ作らず、絵ごとに1つ）
-const vignettes = new WeakMap();
-function vignetteOf(ctx) {
-  let vg = vignettes.get(ctx);
-  if (!vg) {
-    vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H * 0.52, VIEW_H * 0.42, VIEW_W / 2, VIEW_H * 0.52, VIEW_W * 0.68);
-    vg.addColorStop(0, 'rgba(3,7,20,0)');
-    vg.addColorStop(1, 'rgba(3,7,20,0.5)');
-    vignettes.set(ctx, vg);
-  }
-  return vg;
 }
 
 /**
@@ -742,7 +690,9 @@ export function paintFrame(ctx, stage, stadium, t, width, { replay = null } = {}
     const [sx, sy, s] = project(a.pos[0], a.pos[1], 0);
     const h = s * figureM(a.pos[1]);
     const kit = a.kit === 'ump' ? stage.kits.umpire : a.kit === 'coach' ? stage.kits.coach : a.kit === 'off' ? stage.kits.runner : stage.kits[a.role] || stage.kits.fielder;
-    drawFigure(ctx, sx, sy, h, kit, a.pose, { alpha: a.alpha, px: h * cam.zoom * S, mirror: !!a.pose?.mirror });
+    // 背番号は打者・走者だけ（背中が映るのは塁へ走る人。守る人は本塁の方を向いている）
+    const number = a.kit === 'off' && a.start != null ? (stage.numbers?.[a.start] ?? null) : null;
+    drawFigure(ctx, sx, sy, h, kit, a.pose, { alpha: a.alpha, px: h * cam.zoom * S, mirror: !!a.pose?.mirror, number });
   }
   paintBall(ctx, stage, t, cam.zoom);
   paintSparks(ctx, stage, t);
@@ -758,7 +708,6 @@ export function paintFrame(ctx, stage, stadium, t, width, { replay = null } = {}
     ctx.fillStyle = `rgba(255,250,220,${0.4 * (1 - (t - homer.t) / 0.35)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
-  paintRadar(ctx, stage, actors, t);
   paintNameTag(ctx, stage, cam, t);
   paintScorePops(ctx, stage, cam, t);
   paintMarks(ctx, stage, t);

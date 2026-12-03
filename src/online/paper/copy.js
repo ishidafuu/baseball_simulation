@@ -147,7 +147,7 @@ export function leadFromScoring(scoring, hit, homeName) {
 
 /**
  * 決勝打の前の点の形: 'first'（0-0 から先制）・'tie'（同点から勝ち越し）・'reverse'（負けていたのを逆転）。
- * 記録の `lead`（サーバーの `winningHitOf` が打席の前の点から付ける）があればそれ、
+ * `lead`（得点経過から読んだもの。`leadFromScoring`）があればそれ、
  * 無ければ回ごとの得点から決める（その半回の始まりが 0-0 なら先制、同点なら勝ち越し。負けていたときは
  * 半回の中で先に追いついたかが分からないので null）。
  */

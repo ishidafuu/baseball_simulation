@@ -20,7 +20,6 @@ import { buildArchiveIndex, buildTeamsIndex, archiveReferences } from '../archiv
 import {
   isCurrent,
   migrationState,
-  OLDEST_MIGRATABLE,
 } from '../../src/online/leagueMigration.js';
 import {
   SNAPSHOT_FORMAT,
@@ -67,9 +66,8 @@ function leagueMetaOf(league) {
   return {
     // 古い形のリーグは自分の版を載せる（`isDue` が移行のために起こす）
     schema: isCurrent(league) ? ONLINE_SCHEMA : (league.schema ?? null),
-    // ⚠ 古い形でも**直せるときだけ** `isDue` が起こす。新しすぎる版・計算方法の
-    //    違うリーグは定期処理でも直せないので、起こすと毎回ロックと全体の
-    //    読み込みをして失敗し、その間の参加者の操作が弾かれる
+    // 直せるか（書いたサーバーの版で決めた答え）。⚠ `isDue` はこれを読まず、版と計算の版から決め直す
+    //    （版を上げる前のサーバーはいつも false を書くため。監査 2026-12-02）
     migratable: migrationState(league).state === 'migratable',
     // 試合の計算方法。版（schema）が同じでも計算方法が違えば直せない（作り直すしかない）。
     // 版だけ見ると区別できず、定期処理が毎回起きて失敗していた（`isDue`）
@@ -80,6 +78,12 @@ function leagueMetaOf(league) {
     phaseDeadline: league.phase?.deadline || null,
   };
 }
+/** `_meta` の版と計算の版を、`migrationState` に渡せるリーグの形にする（計算の版の無い以前の `_meta` はいまの版） */
+const metaLeague = (meta) => ({
+  schema: meta.schema,
+  engineVersion: meta.engineVersion === undefined ? ONLINE_ENGINE_VERSION : meta.engineVersion,
+});
+const isCurrentMeta = (meta) => isCurrent(metaLeague(meta));
 function memberRevision(views) {
   return Object.entries(views || {}).find(
     ([key, v]) => !key.startsWith('_') && Number.isInteger(v?.revision),
@@ -320,19 +324,16 @@ export class SupabaseStore {
     //    移行に失敗して何もしないのに、毎回ロックを取って全体を読み、その間の
     //    参加者の操作を「処理中」で弾いていた。進行時刻が来ていても同じ
     //    （定期処理は移行に失敗した時点で止まる）なので、ここで答えを決める。
-    //    `migratable` の無い古い `_meta` は版の範囲で判定する
-    // ⚠ 計算の版だけ違うとき: 古い番号なら移行で直せる（`migratable`）、新しい番号・読めない名前は
+    // ⚠ 計算の版だけ違うとき: 古い番号なら移行で直せる、新しい番号・読めない名前は
     //    直せない。サーバーの計算方法だけ上がった直後は、前のサーバーが書いた `_meta` の形の版が
     //    いまと同じなので、形の版だけでは区別できない（`engineVersion` の無い古い `_meta` は従来どおり）
-    if (row.snapshot_path && view?.engineVersion != null && view.engineVersion !== ONLINE_ENGINE_VERSION)
-      return !!view.migratable;
-    if (row.snapshot_path && view && view.schema !== ONLINE_SCHEMA)
-      return !!(
-        view.migratable ??
-        (Number.isInteger(view.schema) &&
-          view.schema >= OLDEST_MIGRATABLE &&
-          view.schema < ONLINE_SCHEMA)
-      );
+    // ⚠ 2026-12-02 監査: **`_meta.migratable` は信じない**。書いたサーバー自身の版で決めた答えなので、
+    //    版を上げる前のサーバーは自分のリーグをいつも「いまの形」とみて false を書く。版を上げたサーバーが
+    //    それを読むと、進行時刻を過ぎても起こさず、管理者が「移行」を押すまでリーグが止まっていた。
+    //    版と計算の版は `_meta` に載っているので、いまのサーバーの物差し（`migrationState`）で決め直す
+    //    （計算の版の無い以前の `_meta` は、いまの計算の版とみなす）
+    if (row.snapshot_path && view && !isCurrentMeta(view))
+      return migrationState(metaLeague(view)).state === 'migratable';
     // ⚠ 自動決定に失敗して止まっている間（status: error）は起こさない。
     //    定期処理はその状態では何もしない（管理者の再開を待つ）のに、毎回
     //    ロックを取って保存一式を読み、その間の参加者の操作を「処理中」で弾いていた

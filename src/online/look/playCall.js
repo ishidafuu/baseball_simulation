@@ -36,6 +36,13 @@ const HIT_FLY = {
   center: ['センター前に落ちた！', '詰まりながらもセンター前！'],
 };
 
+/**
+ * サヨナラか（9回以降の裏で前に出た）。0-0 からの先制（'first'）も含む
+ * ⚠ 2026-12-02 監査。'first' を先に返すので、0-0 の9回裏の決勝点が「先制！」「先制ホームラン」と出ていた
+ */
+export const isWalkOff = (scene, turn = scoreTurn(scene)) =>
+  (turn === 'ahead' || turn === 'first') && scene?.half === 'b' && scene.inning >= 9;
+
 /** その場面で先制した・勝ち越した・追いついたか（攻める側から見て。'first' | 'ahead' | 'tie' | null） */
 export function scoreTurn(scene) {
   if (!scene?.runs || !scene.scoreBefore || !scene.score) return null;
@@ -57,12 +64,12 @@ export function callOf(scene) {
   if (!scene) return null;
   const { code, runs, batted } = scene;
   const turn = scoreTurn(scene);
-  const walkOff = turn === 'ahead' && scene.half === 'b' && scene.inning >= 9;
+  const walkOff = isWalkOff(scene, turn);
   const tail = walkOff ? 'サヨナラ！' : turn === 'first' ? '先制！' : turn === 'ahead' ? '勝ち越し！' : turn === 'tie' ? '同点！' : runs > 0 ? `${runs}点が入る！` : '';
   const join = (line) => (tail && !line.includes(tail) ? `${line}${tail}` : line);
   switch (code) {
     case '本':
-      if (runs >= 4) return pick(scene, ['打った！大きい！満塁ホームラン！', 'グランドスラム！走者一掃！']);
+      if (runs >= 4) return join(pick(scene, ['打った！大きい！満塁ホームラン！', 'グランドスラム！走者一掃！']));
       return join(
         pick(scene, ['打った！大きい、大きい…入った！', '完璧にとらえた！そのままスタンドへ！', '行ったー！文句なしの一発！']),
       );
@@ -166,7 +173,7 @@ const finePlay = (scene, motion) => {
 /** 本塁打の理由に添える（「サヨナラ」「勝ち越し」のときは、そちらを先に出す） */
 const turnLabel = (scene) => {
   const turn = scoreTurn(scene);
-  if (turn === 'ahead' && scene.half === 'b' && scene.inning >= 9) return 'サヨナラホームラン';
+  if (isWalkOff(scene, turn)) return 'サヨナラホームラン';
   if (turn === 'ahead') return '勝ち越しホームラン';
   if (turn === 'tie') return '同点ホームラン';
   if (turn === 'first') return '先制ホームラン';
@@ -181,8 +188,9 @@ export function replayReasonOf(scene, motion) {
   if (!scene) return null;
   if (scene.code === '本') return turnLabel(scene) || 'ホームラン';
   const turn = scoreTurn(scene);
+  if (isWalkOff(scene, turn)) return 'サヨナラ';
   if (turn === 'first') return '先制';
-  if (turn === 'ahead') return scene.half === 'b' && scene.inning >= 9 ? 'サヨナラ' : '勝ち越し';
+  if (turn === 'ahead') return '勝ち越し';
   if (turn === 'tie') return '同点';
   if (finePlay(scene, motion)) return 'ファインプレー';
   return null;

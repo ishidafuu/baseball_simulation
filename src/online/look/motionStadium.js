@@ -15,6 +15,9 @@ import { project, WORLD_W, WORLD_H } from './motionCamera.js';
 
 const SQ = Math.SQRT1_2;
 const MOUND = [0, 18.4];
+/** 外野の芝の球団の印（二塁の後ろ。奥行き y と半径。m） */
+const LOGO_Y = 61;
+const LOGO_R = 6;
 /** スコアボード（球場の座標。中堅のスタンドの上） */
 const BOARD = { x0: -27, x1: 27, y: fenceOf(0) + 37, z0: 17, z1: 37 };
 /** 照明塔の向き */
@@ -336,8 +339,8 @@ function paintGround(ctx, r, R, home) {
   ctx.fillStyle = '#2c8a4a';
   ctx.fill();
   ctx.clip();
-  // 刈り目（縦と横の帯を重ねて市松にする）
-  ctx.fillStyle = 'rgba(255,255,255,0.055)';
+  // 刈り目（縦と横の帯を重ねて市松にする。中継で見える濃さに。先方 Issue #21）
+  ctx.fillStyle = 'rgba(255,255,255,0.085)';
   for (let x = -140; x < 140; x += 14) {
     path(ctx, [
       [x, -30],
@@ -347,7 +350,7 @@ function paintGround(ctx, r, R, home) {
     ]);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(0,30,10,0.11)';
+  ctx.fillStyle = 'rgba(0,30,10,0.15)';
   for (let y = -28; y < 140; y += 14) {
     path(ctx, [
       [-140, y],
@@ -382,6 +385,18 @@ function paintGround(ctx, r, R, home) {
   dirtFill.addColorStop(1, '#c98e5a');
   ctx.fillStyle = dirtFill;
   ctx.fill();
+  // 土の濃淡: 芝との境は踏まれず湿って暗く、内側に向けて明るい（縁に沿って細い帯を重ねる）
+  ctx.save();
+  ctx.clip();
+  for (const [w, a] of [
+    [2.4, 0.1],
+    [1.2, 0.12],
+  ]) {
+    ctx.strokeStyle = `rgba(80,40,15,${a})`;
+    ctx.lineWidth = w * project(0, 30, 0)[2];
+    ctx.stroke();
+  }
+  ctx.restore();
   // 内野の芝（塁線の内側。四隅は塁のまわりの土で丸く欠ける）
   const inset = 2.1;
   const H = BASES[1][0];
@@ -395,7 +410,7 @@ function paintGround(ctx, r, R, home) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillStyle = 'rgba(255,255,255,0.09)';
   for (let k = -40; k < 60; k += 6) {
     path(ctx, [
       [k, 0],
@@ -414,9 +429,17 @@ function paintGround(ctx, r, R, home) {
   // 本塁のまわりとマウンド
   path(ctx, circle(0, 0, 4.3));
   ctx.fill();
+  // 本塁のまわりは打者・捕手が踏んで暗い（真ん中が濃く、縁へ薄く）
+  ctx.fillStyle = 'rgba(90,50,20,0.12)';
+  path(ctx, circle(0, -0.4, 2.6));
+  ctx.fill();
   path(ctx, circle(MOUND[0], MOUND[1], 2.9));
   ctx.fillStyle = '#cf965f';
   ctx.fill();
+  // マウンドの盛り上がり（手前の縁に影）
+  ctx.strokeStyle = 'rgba(80,40,15,0.22)';
+  ctx.lineWidth = project(...MOUND, 0)[2] * 0.35;
+  ctx.stroke();
   path(ctx, circle(MOUND[0], MOUND[1] - 0.3, 1.5));
   ctx.fillStyle = '#d9a26b';
   ctx.fill();
@@ -431,7 +454,7 @@ function paintGround(ctx, r, R, home) {
     ctx.fillStyle = r() < 0.5 ? 'rgba(90,50,20,0.16)' : 'rgba(255,225,180,0.14)';
     ctx.fillRect(sx, sy, s * 0.5, s * 0.16);
   }
-  // 次の打者の円と、本塁の後ろの球団の印
+  // 次の打者の円
   ctx.fillStyle = '#c38a57';
   for (const sx of [-11, 11]) {
     path(ctx, circle(sx, -6.5, 1.5, 18));
@@ -448,8 +471,9 @@ function paintGround(ctx, r, R, home) {
   ctx.restore();
 
   // 白線（ファウルライン・打席・コーチの枠）
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
   for (const d of [-45, 45]) {
     const a = project(...at(d, 1.2));
     const b = project(...at(d, fenceOf(d)));
@@ -458,8 +482,9 @@ function paintGround(ctx, r, R, home) {
     ctx.lineTo(b[0], b[1]);
     ctx.stroke();
   }
-  ctx.lineWidth = 0.6;
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  // 打席の線（前より太く、はっきり）
+  ctx.lineWidth = 0.85;
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
   for (const sx of [-1, 1]) {
     path(ctx, [
       [sx * 0.6, -0.95],
@@ -477,6 +502,19 @@ function paintGround(ctx, r, R, home) {
       [c[0] - 1.6, c[1] + 3.2],
     ]);
     ctx.globalAlpha = 0.45;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // 一塁への走路（本塁と一塁の中ほどから一塁まで、ファウル側に平行な線）
+  {
+    const [hx] = BASES[1];
+    const off = 0.9 * Math.SQRT1_2;
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    const a = project(hx / 2 + off, hx / 2 - off, 0);
+    const b = project(hx - 1 + off, hx - 1 - off, 0);
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -523,25 +561,27 @@ function paintGround(ctx, r, R, home) {
     [-0.42, MOUND[1] + 0.1],
   ]);
   ctx.fill();
-  // 本塁の後ろの芝に、本拠地の球団の印（地面に寝かせて描く）
+  // 二塁の後ろの外野の芝に、本拠地の球団の印（地面に寝かせて描く）。
+  // ⚠ 前は本塁の後ろで、投球の場面の窓の下の縁で半分切れた（先方 Issue #21）。投球の場面は外野手まで映すので、ここなら必ず全部見える
   if (home.mono) {
-    const c = project(0, -8.6, 0);
+    const c = project(0, LOGO_Y, 0);
     ctx.save();
     ctx.translate(c[0], c[1]);
-    ctx.scale(1, 0.36);
-    ctx.globalAlpha = 0.6;
+    // 地面に寝かせた潰れ方（奥行き1mの長さ ÷ 横1mの長さ。ここでは約0.3）
+    ctx.scale(1, (project(0, LOGO_Y - 1, 0)[1] - project(0, LOGO_Y + 1, 0)[1]) / 2 / c[2]);
+    ctx.globalAlpha = 0.5;
     ctx.fillStyle = home.c1;
     ctx.beginPath();
-    ctx.arc(0, 0, c[2] * 3.6, 0, Math.PI * 2);
+    ctx.arc(0, 0, c[2] * LOGO_R, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = home.c2;
-    ctx.lineWidth = c[2] * 0.35;
+    ctx.lineWidth = c[2] * 0.5;
     ctx.stroke();
     ctx.fillStyle = home.c2;
-    ctx.font = `900 ${c[2] * ([...home.mono].length > 1 ? 3.4 : 4.8)}px LookGraduate, "Arial Black", sans-serif`;
+    ctx.font = `900 ${c[2] * ([...home.mono].length > 1 ? 5.6 : 8)}px LookGraduate, "Arial Black", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(home.mono, 0, c[2] * 0.3);
+    ctx.fillText(home.mono, 0, c[2] * 0.5);
     ctx.restore();
   }
 }

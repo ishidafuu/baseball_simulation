@@ -393,6 +393,26 @@ export const onlineFielderFatigueFor = (bodyStamina, batting) => {
     (batting?.sacrificeFlies || 0);
   return pa >= 3 ? onlineFielderGameFatigue(bodyStamina) : 0;
 };
+/**
+ * オンラインの野手の1日の回復に掛ける倍率（休んだ日の回復。出た日は元から回復しない）。
+ * ⚠ いしだ 2026-12-03「疲労は溜まれば溜まるほど回復もしにくくなる設定がいいかと」。
+ *    `ONLINE_RECOVERY_SLOW_FROM`（80。休ませる目安の標準）までは1倍（今までどおり）、そこから
+ *    `FIELDER_FORCE_REST_FATIGUE`（120）で `ONLINE_RECOVERY_FLOOR`（0.7）倍まで下がる（100で0.85倍）。
+ *    目安を上げて（90・100・使わない）引っぱるほど、休ませても抜けにくくなる。
+ * ⚠ 60から・120で0.5倍にした案は、全球団のシーズンで疲労が積み上がった（`online-engine-check`:
+ *    平均 30.7→63.7・最大138、本塁打率 0.32→0.29）。休ませる目安（80）を越えた所から効かせると、
+ *    平均 32.8→41.7・最大133（変える前は 30.7→30.7・最大104）
+ * ⚠ 溜まる量（`onlineFielderGameFatigue`）は先方の目安（体力80で全試合・体力50で十数試合で休み）に
+ *    合わせたものなので触らない。低い疲労では回復が変わらないので、その目安もほぼ動かない。
+ *    投手（ローテの回り）と一人用は変えない。
+ */
+export const ONLINE_RECOVERY_SLOW_FROM = 80;
+export const ONLINE_RECOVERY_FLOOR = 0.7;
+export const onlineFielderRecoveryScale = (fatigue) => {
+  if (!(fatigue > ONLINE_RECOVERY_SLOW_FROM)) return 1;
+  const t = Math.min(1, (fatigue - ONLINE_RECOVERY_SLOW_FROM) / (FIELDER_FORCE_REST_FATIGUE - ONLINE_RECOVERY_SLOW_FROM));
+  return 1 - (1 - ONLINE_RECOVERY_FLOOR) * t;
+};
 /** 先発はこの疲労以上だと、その日の登板を飛ばして次の先発が投げる */
 export const STARTER_SKIP_FATIGUE = 40;
 

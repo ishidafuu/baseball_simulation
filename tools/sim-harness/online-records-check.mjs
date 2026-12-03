@@ -144,6 +144,21 @@ assert.deepEqual(
 );
 recorder.finish(game, result, observer);
 const season0 = league.records.seasons[1];
+// 完投・完封（2026-12-03 から）: 投げた投手が1人だけの球団の先発に完投、さらに相手が0点なら完封
+for (const [team, opp] of [
+  [result.homeTeam, result.awayScore],
+  [result.awayTeam, result.homeScore],
+]) {
+  const used = team.players.filter(
+    (p) => (p.gameStats?.pitching?.pitches || p.gameStats?.pitching?.outs) > 0,
+  );
+  const lines = used.map((p) => Object.values(season0.players).find((r) => r.id === p.id)?.stats.pitching);
+  const cg = lines.reduce((a, l) => a + (l?.completeGames || 0), 0);
+  const sho = lines.reduce((a, l) => a + (l?.shutouts || 0), 0);
+  assert.ok(lines.every(Boolean), `${team.name}: 投げた投手の記録が見つからない`);
+  assert.equal(cg, used.length === 1 ? 1 : 0, `${team.name}: 投手${used.length}人で完投${cg}`);
+  assert.equal(sho, used.length === 1 && opp === 0 ? 1 : 0, `${team.name}: 完封${sho}（相手${opp}点）`);
+}
 // --- 観戦記録の切り替え ---------------------------------------
 // ⚠ **既定では観戦記録を作らない**。実測で1試合218KBのうち182KB＝84%を占め、
 //    42球団3024試合では670MBとなり `JSON.stringify` の上限を超える。

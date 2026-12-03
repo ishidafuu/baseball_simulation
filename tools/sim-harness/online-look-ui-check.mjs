@@ -248,7 +248,10 @@ await withDeadline(
       assert.ok(painted > 50, `動きで見るの絵が描かれていない（色${painted}）`);
       // いつも出ている情報欄（投手・打者・走者。先方 Issue #15）
       const board = motion.locator('.online-live-board');
-      assert.match(await board.textContent(), /投手.*打者.*走者/, '情報欄に投手・打者・走者が無い');
+      assert.match(await board.textContent(), /投手.*打者/, '情報欄に投手・打者が無い');
+      // 走者の表示はスコアボードの菱形1つ（情報欄に「走者」の行を置かない。先方 Issue #21）
+      assert.doesNotMatch(await board.textContent(), /走者/, '情報欄に走者の行が残っている');
+      assert.equal(await motion.locator('.online-live-bug .online-live-diamond').count(), 1, 'スコアボードに走者の菱形が無い');
       // BSO は1つの欄（O はいつも出る）
       assert.match(await motion.locator('[data-testid="live-bso"]').getAttribute('aria-label'), /\dアウト$/, 'BSO の欄が無い');
       if (process.env.LOOK_SHOTS) await motion.screenshot({ path: `${process.env.LOOK_SHOTS}/motion-pc.png` });

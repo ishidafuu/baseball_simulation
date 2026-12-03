@@ -258,6 +258,9 @@ assert.deepEqual(performanceFor({}).pitching.labels, []);
   assert.equal(teamLabelText('新潟ブルズ'), '津田沼ラプリ');
   assert.equal(teamLabelText('新潟ブルズ入団'), '津田沼ラプリ入団', '経歴の「〇〇入団」が古い球団名のまま');
   assert.equal(teamLabelText('札幌第一高'), '札幌第一高');
+  // 監査 2026-12-02: 替えた後の表示名に別の球団の名前が入っていても、もう一度替えない
+  setTeamLabels({ 新潟ブルズ: { label: '大阪タイガ' }, 大阪タイガ: { label: '神戸ベアーズ' } });
+  assert.equal(teamLabelText('新潟ブルズから大阪タイガへ'), '大阪タイガから神戸ベアーズへ', '球団名を2回替えた');
   setTeamLabels({});
 }
 

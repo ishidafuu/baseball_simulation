@@ -340,7 +340,7 @@ data class Player(
     val tradeValue: Double? = null,
     /** 事情（抜けたときの穴）を抜いた値段。CPU球団の選手だけ。まとめてもらうときの見込みに使う（[gettingTradeValues]） */
     val tradeBase: Double? = null,
-    /** その年に自由契約で獲った選手（CPU のトレードの値段は1。先方要望 #18。サーバーの `freeSignedMark`） */
+    /** その年に自由契約で獲った選手（CPU が受け取るときの値段は1。出すときはふつう。先方要望 #18。サーバーの `freeSignedMark`） */
     val freeSigned: Boolean = false,
 ) {
     /** 守備位置の適性。本職は100（Web 版 lineupEdit.js の positionFitness と同じ決まり） */

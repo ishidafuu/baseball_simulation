@@ -340,7 +340,7 @@ private fun PhasePanel(model: AppViewModel, raw: JsonObject, phase: JsonObject, 
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     // ⚠ 以前は名前の左に「✓」の欄（幅20）を取り、決定前は空けていた。名前も字の大きさの指定が無く
                     //    上の説明より大きな字になり、空きの右に名前だけが浮いて見えた（毎晩チェック 12-01）。
-                    //    左は球団マーク（新しい見た目のときだけ）、名前は説明と同じ字、決定の印は右の言葉の頭に付ける
+                    //    左は球団マーク、名前は説明と同じ字、決定の印は右の言葉の頭に付ける
                     TeamMark(teamName, 18.dp, Modifier.padding(end = 6.dp))
                     Text(view.teamLabel(teamName), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     // ⚠ 指導者に任せた球団は待たない（Web 版の `phaseStatusLabel` と同じ言葉）。

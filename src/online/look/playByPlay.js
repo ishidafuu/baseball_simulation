@@ -131,6 +131,9 @@ function situationText(scene, short, last) {
  * @returns `[{ inning, half, team, offense, batter, code, runs, outsBefore, outs, basesAfter,
  *            batted, scoreBefore, score, phrase, situation }]`（`basesAfter` は記録の無い行で null）
  */
+/** 記録の投げ方の短い印（`server/recordedStats.mjs` の `pitchFormOf`。`FORM_CODE` と同じ）→ 投げ方 */
+const PITCH_FORM_OF_CODE = { OV: 'overhand', SD: 'sidearm', UN: 'submarine' };
+
 /**
  * 守る側の投手の並び（登板の順）と、それぞれが相手にした打者の数。「動きで見る」の投げる手を決める。
  * ⚠ 打席の記録に投手は無い。先発（最初の交代で退いた投手。交代が無ければ投げた1人）から交代の順に並べ、
@@ -159,9 +162,11 @@ export function liveScenes(game, short = (t) => t) {
   const mound = Object.fromEntries(
     ['home', 'away'].map((side) => [side, { order: pitcherOrder(game, game?.[side]), at: 0, used: 0 }]),
   );
-  const pitcherFor = (side) => {
+  // `stay`: 次の投手へ進まない（その半回を終える走塁のアウト。打席が終わっていないので打者の数に入らず、
+  //   先発が打者を使い切った後の盗塁死で3アウト目になると、次の回からの救援の場面にされていた。監査 2026-12-02）
+  const pitcherFor = (side, stay = false) => {
     const m = mound[side];
-    while (m.at < m.order.length - 1 && m.order[m.at].faced != null && m.used >= m.order[m.at].faced) {
+    while (!stay && m.at < m.order.length - 1 && m.order[m.at].faced != null && m.used >= m.order[m.at].faced) {
       m.at += 1;
       m.used = 0;
     }
@@ -181,11 +186,15 @@ export function liveScenes(game, short = (t) => t) {
       const player = index == null ? null : players[index] || null;
       // 投げる手と打席の左右（走塁だけの行は打席でないので数えない）
       const defense = offense === 'home' ? 'away' : 'home';
-      const pitcher = pitcherFor(defense);
+      const running = code === '走' || code === '刺';
+      const pitcher = pitcherFor(defense, running && outs >= 3);
       const throws = pitcher?.throws === 'left' ? 'L' : 'R';
-      if (code !== '走' && code !== '刺') mound[defense].used += 1;
+      if (!running) mound[defense].used += 1;
       scenes.push({
         pitcherThrows: throws,
+        // 投げ方（記録の短い印 → 'overhand' | 'threeQuarter' | 'sidearm' | 'submarine'。記録に無い古い試合・スリークォーターは
+        // 書いていないので threeQuarter。「動きで見る」だけが読む。先方 Issue #20）
+        pitcherForm: PITCH_FORM_OF_CODE[pitcher?.form] || 'threeQuarter',
         batterBats: batterSide(player, throws),
         inning,
         half,

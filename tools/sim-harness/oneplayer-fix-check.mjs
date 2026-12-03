@@ -28,6 +28,7 @@ import { twoLeagueGameCountLabel, twoLeagueSplitLabel } from '../../src/season/r
 import { executeSetupManagedGame, executeHandleManagedGameEnd } from '../../src/game/gameSetup.js';
 import { leagueMagic } from '../../src/season/magicNumber.js';
 import { seasonChampion } from '../../src/season/seasonManager.js';
+import { autoSelectActive, ACTIVE_LIMIT } from '../../src/university/activeRoster.js';
 import { departedEntry, withDeparted, rosterIndex, departedSince, withDepartedPlayers } from '../../src/season/departedStats.js';
 import { ensureUserIndependentLeagueTagged } from '../../src/corporate/corporateInit.js';
 import { UNIVERSITY_TEAMS } from '../../src/university/universityTeamsData.js';
@@ -1064,4 +1065,26 @@ for (const [count, games] of [[4, 144], [4, 150], [6, 145], [5, 148], [7, 150]])
   assert.deepEqual(written, [], `防御率の式を画面に直に書いている（pitchingRates.js の eraOf・eraValue・formatEra を使う）: ${written.join(', ')}`);
 }
 
-console.log('■ 一人用の進行の再発防止: OK（一人用のキャンプでサブポジ練習が自分の守備位置を動かさない・選んだフォームに変わったあと次のクールでまた変わらない・集中練習の代償は伸びた分の割合（伸びないクールは減点も出ない）・走力集中にも天井・上限越えの球速は練習で落ちない / 采配した試合でも経験値を積む・DH は守備位置に数えない / オフの CHAMPION はプレーオフの優勝球団 / 翌年の球団名の変更は改名で名簿を引き継ぐ・使えない名前は確定しない / 翌年の球団数の変更で leagueConfig も揃う・ロードで直す / 控えに回った元の DH に印が残らず DH が2人にならない / DH制の采配試合で相手の先発が予告どおり / 1球団の設定で日程づくりが終わらない / 翌年のレギュレーションの確定で次の画面へ / 監督移籍で自チームが先頭 / 派遣中はキャンプ練習なし / 日程は4月〜10月9日で全試合を置く / 同じ日に同じ球団は1試合・入りきる試合数だけ選べる / DH制の先発と打順が食い違わない / 戦力外の選手を二重に加齢しない / マジックは点灯してから出す / 名簿を離れた選手もその年の成績に残る / FA枠は解雇された選手から引く / 大学の部の入れ替えのあとも先頭は自チーム / 先発ローテにベンチ外の投手を入れない / 防御率の式は1か所）');
+// ---- 監査 2026-12-02: ベンチ登録の「自動で選ぶ」はスタメンを先に入れ、25人を超えない ----
+{
+  const mk = (id, position, score) => ({
+    id, position,
+    batting: { meet: score, power: score, eye: score }, fielding: { defense: score }, physical: { speed: score },
+    pitching: { velocity: score, control: score, stamina: score, arsenal: [] },
+  });
+  const fieldPos = ['catcher', 'first', 'second', 'third', 'short', 'left', 'center', 'right'];
+  const roster = [
+    ...Array.from({ length: 14 }, (_, i) => mk(i + 1, 'pitcher', 60)),
+    ...Array.from({ length: 24 }, (_, i) => mk(100 + i, fieldPos[i % 8], 60)),
+  ];
+  // 点のいちばん低い野手3人をスタメンにしている
+  const weak = [mk(900, 'left', 1), mk(901, 'first', 1), mk(902, 'catcher', 1)];
+  roster.push(...weak);
+  autoSelectActive(roster, { keep: weak.map((p) => p.id) });
+  const active = roster.filter((p) => p.isActive);
+  assert.equal(active.length, ACTIVE_LIMIT, `自動で選ぶで ${active.length} 人になった`);
+  assert.ok(weak.every((p) => p.isActive), 'スタメンが登録に入らない');
+  assert.equal(active.filter((p) => p.position === 'pitcher').length, 10);
+}
+
+console.log('■ 一人用の進行の再発防止: OK（一人用のキャンプでサブポジ練習が自分の守備位置を動かさない・選んだフォームに変わったあと次のクールでまた変わらない・集中練習の代償は伸びた分の割合（伸びないクールは減点も出ない）・走力集中にも天井・上限越えの球速は練習で落ちない / 采配した試合でも経験値を積む・DH は守備位置に数えない / オフの CHAMPION はプレーオフの優勝球団 / 翌年の球団名の変更は改名で名簿を引き継ぐ・使えない名前は確定しない / 翌年の球団数の変更で leagueConfig も揃う・ロードで直す / 控えに回った元の DH に印が残らず DH が2人にならない / DH制の采配試合で相手の先発が予告どおり / 1球団の設定で日程づくりが終わらない / 翌年のレギュレーションの確定で次の画面へ / 監督移籍で自チームが先頭 / 派遣中はキャンプ練習なし / 日程は4月〜10月9日で全試合を置く / 同じ日に同じ球団は1試合・入りきる試合数だけ選べる / DH制の先発と打順が食い違わない / 戦力外の選手を二重に加齢しない / マジックは点灯してから出す / 名簿を離れた選手もその年の成績に残る / FA枠は解雇された選手から引く / 大学の部の入れ替えのあとも先頭は自チーム / 先発ローテにベンチ外の投手を入れない / 防御率の式は1か所 / ベンチ登録の自動で選ぶは25人まで）');

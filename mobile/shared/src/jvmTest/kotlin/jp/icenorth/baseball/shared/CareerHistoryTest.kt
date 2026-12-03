@@ -34,5 +34,13 @@ class CareerHistoryTest {
         assertEquals("津田沼ラプリ", view.teamLabelText("新潟ブルズ"))
         assertEquals("津田沼ラプリ入団", view.teamLabelText("新潟ブルズ入団"))
         assertEquals("札幌第一高", view.teamLabelText("札幌第一高"))
+        // 監査 2026-12-02: 替えた後の表示名に別の球団の名前が入っていても、もう一度替えない
+        val swapped = LeagueView(
+            teamLabels = mapOf(
+                "新潟ブルズ" to TeamLabel(label = "大阪タイガ"),
+                "大阪タイガ" to TeamLabel(label = "神戸ベアーズ"),
+            ),
+        )
+        assertEquals("大阪タイガから神戸ベアーズへ", swapped.teamLabelText("新潟ブルズから大阪タイガへ"))
     }
 }
