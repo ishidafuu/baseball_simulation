@@ -159,6 +159,8 @@ const live = games.map((game) => {
       batter: undefined,
       // 打席の左右・投げる手は Web の「動きで見る」だけが使う（アプリには写していない。2026-12-01）
       pitcherThrows: undefined,
+      // 投げ方も Web の「動きで見る」だけ（2026-12-02）
+      pitcherForm: undefined,
       batterBats: undefined,
       // 投手・カウントは Web の情報欄（`liveBoard.js`）だけが使う（アプリには写していない。2026-12-01）
       pitcher: undefined,

@@ -357,6 +357,8 @@ export const STAT_GROUPS = {
       columns: [
         p('qualityStarts', 'QS'),
         p('highQualityStarts', 'HQS'),
+        p('completeGames', '完投'),
+        p('shutouts', '完封'),
         p('pitches', '投球数'),
         outs,
       ],

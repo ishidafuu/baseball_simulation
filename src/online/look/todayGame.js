@@ -159,9 +159,9 @@ export function homeCrowd(view, home) {
 
 /**
  * 同じ日のほかの試合（先方要望 #8「他のチームの対戦カードも数秒ごとに切り替えて見たい」）。
- * 今日の一戦の札の下で、数秒ごとに1枚ずつめくって見せる（`TodayGame.jsx` の `OtherGames`）。
+ * 今日の一戦の札1枚の中で、自分の試合の後に数秒ごとに1枚ずつめくって見せる（`TodayGame.jsx`）。
  *
- * ⚠ 試合はビューの `upcoming`（リーグ全体のこれからの試合。先発予定は名前だけ）から、
+ * ⚠ 試合はビューの `upcoming`（リーグ全体のこれからの試合。先発予定は名前と今季成績）から、
  *    自球団の一戦と**同じ日**の、自球団の出ない試合。並びは `upcoming` のまま（日程の順）。
  * ⚠ 自球団の試合が無ければ（札が出ないとき）空。
  * @returns `[{ id, home, away, city, homeRecord, awayRecord, homeStarter, awayStarter }]`

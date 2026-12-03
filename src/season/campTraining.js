@@ -208,8 +208,11 @@ export const AWAKENING_EXPERIENCE_CAP = 1.5;
  *    年度替わりの自然成長（オンライン）は `growthSystem.js` の `NATURAL_GROWTH_KIND` で下げた。
  * ⚠ 0.85 では5年の長期シミュで差が種のゆらぎに埋もれたので 0.8 にし、覚醒の量にも掛けた
  *    （覚醒は 3〜6 → 2〜5。最低+1 は残す）
+ * ⚠ 0.8 → **0.9**（いしだ 2026-12-03「打者の成長を下げたため、投手の方が強くなります。野手の成長をやや
+ *    上げましょうか」）。オンラインを3年回すと、制球 50→55・球速 131→134 と投手だけが伸び、ミートは
+ *    47 のまま・パワーは +2 だった。投手が先に完成する（投高打低）のは狙いどおりなので、半分だけ戻す
  */
-export const CAMP_BAT_GROWTH_MULT = { meet: 0.8, power: 0.8 };
+export const CAMP_BAT_GROWTH_MULT = { meet: 0.9, power: 0.9 };
 
 /**
  * 才能依存の能力は、練習だけでは伸びにくい。
@@ -1606,7 +1609,8 @@ export function executeCampTraining(player, trainingType, newPitchType, staffBon
         // 段の幅と札はサブ練習と共有（`NEW_PITCH_SUB_TIERS`。成功・習得にも札を付けるようにした）
         const tier = NEW_PITCH_TIER[outcome === 'great_success' ? 'great' : outcome];
         const startLevel = levelInTier(tier);
-        const label = tier.label;
+        // 「習得」の段は札を付けない（「カーブ習得(習得)」と重ねて読めた。監査 2026-12-02）
+        const label = tier.key === 'learned' ? '' : tier.label;
         updatedPlayer.pitching.arsenal = arsenal;
         // 球種構成が変わったので第2適性も付け直す（`addLearnedPitch`）
         addLearnedPitch(updatedPlayer.pitching, targetType, startLevel);

@@ -105,6 +105,18 @@ if (league.season.year <= startYear) {
 }
 mark(`${league.season.year}年目の20試合`);
 
+// ⚠ 試合の記録の勝敗投手は id と名前だけ（監査 2026-12-02。選手まるごとで1年 5.4MB あった）
+{
+  const fat = Object.values(league.records?.seasons || {})
+    .flatMap((s) => (s.games && typeof s.games === 'object' ? Object.values(s.games) : []))
+    .filter((g) => g?.decisions)
+    .filter((g) => Object.values(g.decisions).flat().some((p) => p && typeof p === 'object' && Object.keys(p).some((k) => k !== 'id' && k !== 'name')));
+  if (fat.length) {
+    console.error(`✗ 試合の記録の勝敗投手に id と名前のほかが入っている（${fat.length}試合。recordedStats.mjs の decisionRefs）`);
+    process.exit(1);
+  }
+}
+
 // どの時点でも超えないこと。時点ごとの最大を上限と比べる
 const peak = {};
 for (const key of Object.keys(LABELS)) {

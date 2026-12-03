@@ -33,7 +33,7 @@ import { decisionsFromResult } from '../game/pitcherDecisions.js';
 import { KoshienNoticeModal, PhaseTransitionModal } from './dateProgress/Modals.jsx';
 import { renderBracketWithLines as renderBracketWithLinesImpl } from './dateProgress/bracketRenderer.jsx';
 import { isDevToolsEnabled } from '../game/devTools.js';
-import { ACTIVE_LIMIT } from './RosterScreen.jsx';
+import { ACTIVE_LIMIT } from '../university/activeRoster.js';
 import { useKeyAction, KEY_HINT_CLASS } from './useKeyAction.js';
 import { eraOf, formatEra } from '../utils/pitchingRates.js';
 
@@ -2274,7 +2274,9 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
             const battingQualified = allPlayers.filter(p => plateAppearances(p.seasonStats?.batting) >= qualifiedAB);
             const pitchingQualified = allPlayers.filter(p => (p.seasonStats?.pitching?.inningsPitched || 0) >= qualifiedOuts);
 
+            // ⚠ 打数0（規定打席に届いても全部四死球・犠飛）は打率が NaN になり並びが乱れる（監査 2026-12-02）
             const avgRanking = [...battingQualified]
+              .filter(p => (p.seasonStats.batting.atBats || 0) > 0)
               .map(p => ({ ...p, value: p.seasonStats.batting.hits / p.seasonStats.batting.atBats }))
               .sort((a, b) => b.value - a.value).slice(0, 5);
 

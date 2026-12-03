@@ -183,7 +183,7 @@ const HIT_SET = HIT_CODES;
 /**
  * その場面までのラインスコア（チェンジのたびにはさむ表）。
  * @returns `{ innings, away: [点…], home: [点…], hits: { away, home }, errors: { away, home }, runs: { away, home } }`
- *   （その回まで。裏がまだの回は home の欄が null）。失策は記号「失」の行を守る側に数える
+ *   （その回まで。裏がまだの回は home の欄が null、試合の最後まで見て裏の無い回は 'X'）。失策は記号「失」の行を守る側に数える
  */
 export function lineScoreUpTo(scenes, upto) {
   const away = [];
@@ -203,7 +203,9 @@ export function lineScoreUpTo(scenes, upto) {
     if (HIT_SET.has(s.code)) hits[s.offense] += 1;
     if (s.code === '失') errors[s.offense === 'home' ? 'away' : 'home'] += 1;
   }
-  const homeRow = Array.from({ length: innings }, (_, k) => (k < home.length ? home[k] : null));
+  // 試合の最後まで見て裏の無い回は 'X'（9回裏が要らなかった試合）
+  const over = scenes.length > 0 && upto >= scenes.length - 1;
+  const homeRow = Array.from({ length: innings }, (_, k) => (k < home.length ? home[k] : over ? 'X' : null));
   return { innings, away, home: homeRow, hits, errors, runs };
 }
 

@@ -19,7 +19,8 @@ import { join } from 'node:path';
 import './lib/bootstrap.mjs';
 import { createTestStore } from './lib/testStore.mjs';
 import { LeagueService } from '../../server/leagueService.mjs';
-import { defaultPhasePlan } from '../../server/leagueEngine.mjs';
+import { defaultPhasePlan, createLeague, submitPhase, advanceLeagueDay } from '../../server/leagueEngine.mjs';
+import { quiet } from './lib/quiet.mjs';
 import { pruneTrades } from '../../server/social.mjs';
 import { tradeStrengthGap, squadStrength, STRENGTH_GAP_LIMIT } from '../../src/online/tradeSearch.js';
 import {
@@ -240,5 +241,28 @@ try {
 } finally {
   await rm(dir, { recursive: true, force: true });
   await rm(dir2, { recursive: true, force: true });
+}
+// 5. おるすばん中は監督が答える（いしだ 2026-12-03「おるすばんは、監督が最適と思う行動をしたらいい」）。
+//    CPUからの提案は人の戦力が伸びる・人の余りを求める案だけなので、監督が受けて成立させる。
+//    届いたまま期限で消える提案（以前の形）を残さない。受けられなかった案だけ返事待ちに残る
+{
+  let at = new Date('2026-10-28T00:00:00Z');
+  const league = quiet(() => createLeague({ seed: 9, members: [{ userId: 'u' }], now: at.toISOString() }));
+  const member = league.members[0];
+  let accepted = 0;
+  for (let day = 0; day < 200 && accepted < 1; day += 1) {
+    if (league.status === 'waiting' && league.phase) {
+      quiet(() => submitPhase(league, 'u', { phaseId: league.phase.id, plan: defaultPhasePlan(league, member.teamName), ready: true }, at.toISOString()));
+      continue;
+    }
+    member.away = true;
+    at = new Date(at.getTime() + 4 * 3600000);
+    quiet(() => advanceLeagueDay(league, `away:${day}`, at.toISOString()));
+    accepted = (member.inbox || []).filter((m) => /おるすばんの間に、監督が.+トレードの提案を受けました/.test(m.text || '')).length;
+  }
+  assert.ok(accepted > 0, 'おるすばんの間に、CPUからの提案を監督が一度も受けていない');
+  const trades = (league.transactions || []).filter((t) => t.kind === 'trade' && t.teams?.includes(member.teamName));
+  assert.ok(trades.length >= accepted, `監督が受けたと知らせたのに、取引の記録が無い（知らせ${accepted}・記録${trades.length}）`);
+  console.log(`  おるすばん: 監督がCPUからの提案を${accepted}件受けた`);
 }
 console.log(`■ CPUのトレード: OK（CPU同士が成立・人へ期限${CPU_OFFER_DAYS}日の提案・受けて成立・やり直しで同じ）`);

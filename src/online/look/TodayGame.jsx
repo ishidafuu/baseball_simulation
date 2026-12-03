@@ -7,7 +7,7 @@
 // ⚠ 中身はビューの `nextGames`（先発予定つき。`server/leagueBoard.mjs` の `withStarters`）と順位表。
 //    今日の試合が無い日（休養日・手続きの日）は次の試合を「次の一戦」として出す。
 // ⚠ アプリの試合タブにも同じ札がある（`mobile/androidApp/.../LookScenes.kt` の `TodayGameCard`）。文を変えたら両方を直す。
-//    札の作り（下の切り替え）は Web だけで、アプリは前の形（札の下にほかの試合を重ねる）のまま。
+//    札の作り（札1枚の中身が切り替わる）はアプリも同じ（`LookScenes.kt`。1901f088 から）。
 // ⚠ 縦は詰めてある（先方要望 #8「縦幅を縮めて視認性を高めて」）。球団は横並び（マーク・名前・順位）、
 //    ひとことは VS の下、「スタメンを見る」は見出しの右。
 // ⚠ **札は1枚で、中身が 自分の試合 → 同じ日のほかの試合 → … と数秒ごとに切り替わる**
@@ -171,6 +171,16 @@ export default function TodayGame({ view, onLineup }) {
     return [own, ...otherGameCards(view).map((g) => otherSlide(view, card, g))];
   }, [card, view]);
   const [index, setIndex] = useState(0);
+  // ⚠ 自分の試合が替わったら（日が進んだ）1枚目＝自分の試合から見せる。前の日の続きの番号のまま
+  //    ほかの試合が出た状態で始まっていた（監査18）
+  // ⚠ 描く間に戻す（監査 2026-12-02）。描いた後（`useEffect`）に戻すと、前の日の番号のまま下のめくりが
+  //    先に走り、ほかの試合の札が1コマ見えてから自分の試合へもう一度めくれていた
+  const gameKey = card ? `${card.when}|${card.title}` : '';
+  const [seenGame, setSeenGame] = useState(gameKey);
+  if (seenGame !== gameKey) {
+    setSeenGame(gameKey);
+    setIndex(0);
+  }
   const [paused, setPaused] = useState(false);
   const count = slides.length;
   const at = count ? index % count : 0;
@@ -185,10 +195,6 @@ export default function TodayGame({ view, onLineup }) {
     shown.current = current;
     if (prev && current && prev.key !== current.key && !reducedMotion()) setLeaving({ ...prev, flipKey: `${prev.key}>${current.key}` });
   }, [current?.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  // ⚠ 自分の試合が替わったら（日が進んだ）1枚目＝自分の試合から見せる。前の日の続きの番号のまま
-  //    ほかの試合が出た状態で始まっていた（監査18）
-  const gameKey = card ? `${card.when}|${card.title}` : '';
-  useEffect(() => setIndex(0), [gameKey]);
   // ⚠ 1枚ごとに数え直す（点を押したら、そこから OTHER_GAMES_MS 待つ。間隔の途中で押すとすぐ次へ進んでいた）
   useEffect(() => {
     if (paused || count < 2) return undefined;

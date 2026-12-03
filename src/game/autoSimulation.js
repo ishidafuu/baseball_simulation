@@ -483,6 +483,21 @@ export const withFielderGameFatigue = (gain, run) => {
   }
 };
 
+// 野手の1日の回復に掛ける倍率（疲労ごと）。一人用は1のまま。
+// ⚠ オンラインは「疲労が溜まるほど回復しにくい」形を `withFielderRecoveryScale` で差し替える
+//   （`src/online/shared.js` の `onlineFielderRecoveryScale`）
+let fielderRecoveryScale = () => 1;
+/** `run` の間だけ、野手の1日の回復を `scale(疲労)` 倍にする（終われば必ず戻す） */
+export const withFielderRecoveryScale = (scale, run) => {
+  const previous = fielderRecoveryScale;
+  fielderRecoveryScale = scale;
+  try {
+    return run();
+  } finally {
+    fielderRecoveryScale = previous;
+  }
+};
+
 // 全チームの疲労を回復（日次処理）
 //
 // ⚠ **既定値は実ゲームと同じ 20 にすること**。以前は既定25で、実ゲームだけ
@@ -522,7 +537,7 @@ export const recoverAllPitcherFatigue = (recoveryAmount = 20) => {
           // 野手: 1日回復 = 体力 ×(0.25 + 回復力/100×0.60)（回復0→25%,50→55%,100→85%）
           const body = player.physical?.bodyStamina ?? 50;
           const pct = 0.25 + (recoveryAbility / 100) * 0.60;
-          actualRecovery = Math.round(body * pct * bodyCareMult);
+          actualRecovery = Math.round(body * pct * bodyCareMult * fielderRecoveryScale(player.fatigue));
         }
         player.fatigue = Math.max(0, player.fatigue - actualRecovery);
       }

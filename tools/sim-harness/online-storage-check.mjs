@@ -7,6 +7,7 @@ import { LeagueService } from '../../server/leagueService.mjs';
 import { createInvite } from '../../server/invites.mjs';
 import { Readable } from 'node:stream';
 import { ONLINE_SCHEMA, ONLINE_ENGINE_VERSION } from '../../src/online/shared.js';
+import { OLDEST_MIGRATABLE } from '../../src/online/leagueMigration.js';
 let row = {
   generation: 0,
   snapshot_path: null,
@@ -659,11 +660,14 @@ assert.equal(
     return store.isDue('2025-06-01T00:00:00.000Z');
   };
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA + 1, migratable: false }), false, '新しすぎる版で毎回起こしている');
+  // ⚠ 2026-12-02 監査: 版を上げる前のサーバーが書いた `_meta` は、自分の版では「いまの形」なので `migratable: false`。
+  //    それを信じると、版を上げたサーバーが起こさず、管理者が「移行」を押すまでリーグが止まっていた
   assert.equal(
-    await dueWith({ schema: ONLINE_SCHEMA - 1, migratable: false, nextAdvanceAt: '2025-01-01T00:00:00.000Z' }),
-    false,
-    '計算方法の違う版で毎回起こしている',
+    await dueWith({ schema: ONLINE_SCHEMA - 1, migratable: false, nextAdvanceAt: '2099-01-01T00:00:00.000Z' }),
+    true,
+    '版を上げる前のサーバーが書いた _meta（migratable: false）で、直せる版を起こしていない',
   );
+  assert.equal(await dueWith({ schema: OLDEST_MIGRATABLE - 1, migratable: true }), false, '移行できない古い版で毎回起こしている');
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA - 1, migratable: true }), true, '直せる版を起こしていない');
   // `migratable` を持たない以前の `_meta` は版の範囲で判定する
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA - 1 }), true, '以前の _meta で直せる版を起こしていない');
@@ -676,7 +680,7 @@ assert.equal(
   );
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: ONLINE_ENGINE_VERSION, nextAdvanceAt: '2025-01-01T00:00:00.000Z' }), true, '同じ計算方法の進行時刻で起こしていない');
   // 計算の版が古い番号で直せる（`migratable`）なら起こす。直せない印なら起こさない
-  assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: 'online-0', migratable: true }), true, '直せる計算の版を起こしていない');
+  assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: 'online-0', migratable: false }), true, '直せる計算の版を起こしていない（前のサーバーの印 false を信じた）');
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA, engineVersion: 'online-999', migratable: false }), false, '新しい計算の版で毎回起こしている');
   assert.equal(await dueWith({ schema: ONLINE_SCHEMA + 1 }), false, '以前の _meta で新しすぎる版を起こしている');
   row = { ...row, views: { ...row.views, _meta: liveMeta } };

@@ -679,8 +679,9 @@ export function needFactors(roster, players, incoming = []) {
  */
 export function setTradeValues(roster, players, base, incoming = []) {
   const factors = needFactors(roster, players, incoming);
-  // ⚠ その年に自由契約で獲った選手（サーバーの印 `freeSigned`）はいつも1（`tradeJudge.mjs` の `setValuesOf` と同じ。先方要望 #18）
-  return players.map((p) => (p.freeSigned ? 1 : Math.max(1, base(p) * (factors.get(p.id) ?? 1))));
+  // ⚠ その年に自由契約で獲った選手（印 `freeSigned`）も、CPU が**出す**ときはふつうの値段（`tradeJudge.mjs` の
+  //    `setValuesOf` と同じ。1にするのは CPU が受け取るときだけ。監査 2026-12-02）
+  return players.map((p) => Math.max(1, base(p) * (factors.get(p.id) ?? 1)));
 }
 
 /** 持ち場ごとの一番手1人の力（`rosterTops` の力だけ） */

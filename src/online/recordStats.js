@@ -61,6 +61,10 @@ export const PITCHING_KEYS = [
   'gamesStarted',
   'qualityStarts',
   'highQualityStarts',
+  // 完投・完封（2026-12-03 から。いしだ「5は直してください」）。⚠ 足すだけの項目なので版は上げていない:
+  //   記録は `addCounts` で足し（無い鍵は0から）、画面の行は `zeroLine` から作るので、古い記録も0で出る
+  'completeGames',
+  'shutouts',
   'battersFaced',
 ];
 export const zeroLine = (keys = PA_KEYS) =>

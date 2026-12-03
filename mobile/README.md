@@ -106,6 +106,9 @@
   - 送る: 契約更改の `staffMoves`（`{ manager: leave|pitching|batting, pitching: leave, batting: leave }`。続投は送らない。`Commands.withStaffMove`）。
   - ⚠ 古いサーバーは `staffMoves` を黙って捨てる（`coachOffers` と同じ）。サーバーを先に出してからアプリで使う。
   - トライアウトの能力の絞り込み（`Tables.kt` の `ABILITY_FILTERS`）は画面の中だけ。サーバーには送らない。
+- 自由契約の選手のシーズン中の獲得（先方要望 #18、2026-12-01）で読む項目。申し込みの画面は Web だけで、アプリは読むだけ。古いサーバーには無く、無ければ出さない:
+  - 読む: 名簿の `roster[].freeSigned`（その年に自由契約で獲った選手。CPU が受け取るときの値段は1、出すときはふつう。`server/projection.mjs` の `freeSignedMark`）、お知らせ（`inbox`）の種類 `freeAgentSigned`・`freeAgentMissed`（`EventNotice.kt`）。
+  - ⚠ Web の選手の札「今季、自由契約で獲得（トレードの価値なし）」（`FreeAgentBadge`）はアプリの選手の画面にはまだ無い。
 - 手続きの任せ方は、ビューの `phase.delegated`（自分がその手続きを指導者に任せているか）と `members` の `ready`・`cpu`・`delegated` を読む。任せた手続きは決定の帯を出さず、`defaults` の案（指導者の案）を読むだけで見せる。待たれている最後の1人が手続きの分野を「任せる」にして保存すると、サーバーはその場で手続きを決めるので、アプリは送る前に確かめる（`shared/.../Staff.kt` の `delegationSettles`。`server/leagueEngine.mjs` の `waitsFor` と同じ見方）。
 
 ### 検査に使う実際の窓口の答え（`shared/src/jvmTest/resources/`）

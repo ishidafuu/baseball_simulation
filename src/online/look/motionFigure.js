@@ -9,7 +9,21 @@
 // ⚠ ほかのゲームの絵・形は写さない（このゲームの顔（丸顔のデフォルメ）に合わせた自前の形）。
 // ============================================================
 import { shade } from './art.js';
-import { PITCH_RELEASE } from './playMotion.js';
+import { PITCH_RELEASE, PITCH_FORMS } from './playMotion.js';
+import { FIGURE_M } from './motionCamera.js';
+
+/**
+ * 投げ方ごとの腕の通り道と体（先方 Issue #20）。左投げの形（投げる手が画面の右 +x）で、右投げは `mirror` で返す。
+ * `back` 引いた所・`top` 腕の通り道のいちばん外（曲線の引っぱり）・`down` 振り終わり。y は肩（`sh`）か腰（`hip`）からの高さ、
+ * `abs` の付いた y は足もとからの高さ。手を離れる所（`out`）は球の表（`PITCH_FORMS`）から作り、球と手の先をそろえる。
+ * `lean` 肩を横へ倒す量（サイドは腕と逆へ）、`sink` 踏み出しで腰を落とす量（アンダーは深く沈む）、`stride` 踏み出しの幅
+ */
+const PITCH_ARMS = {
+  overhand: { back: [0.2, 'sh', 0.18], top: [0.04, 'sh', 0.46], down: [-0.06, 'hip', -0.16], follow: [-0.1, 'sh', 0.05], lean: 0.01, sink: 0, stride: 0.14 },
+  threeQuarter: { back: [0.27, 'sh', 0.1], top: [0.15, 'sh', 0.36], down: [-0.15, 'hip', -0.1], follow: [-0.16, 'sh', 0], lean: 0, sink: 0, stride: 0.14 },
+  sidearm: { back: [0.3, 'sh', 0], top: [0.4, 'sh', -0.04], down: [-0.24, 'sh', -0.16], follow: [-0.06, 'sh', -0.12], lean: -0.07, sink: 0.1, stride: 0.16 },
+  submarine: { back: [0.24, 'sh', 0.04], top: [0.3, 'abs', 0.04], down: [-0.06, 'sh', 0.22], follow: [0.02, 'sh', -0.08], lean: -0.03, sink: 0.42, stride: 0.21 },
+};
 
 const OUTLINE = '#0b1220';
 const SKIN = '#f2c8a0';
@@ -44,8 +58,9 @@ function greenish(hex) {
  * @param role 'fielder' | 'pitcher' | 'catcher' | 'runner' | 'coach' | 'umpire'
  */
 export function kitOf(look, home, role) {
+  // 審判は水色のシャツに炭色のズボン（紺の球団のビジターと見分ける。先方 Issue #21）
   if (role === 'umpire')
-    return { jersey: '#1c2740', pants: '#59616f', sleeve: '#1c2740', cap: '#0f172a', brim: '#0f172a', sock: '#1f2937', belt: '#0b1220', trim: '#94a3b8', helmet: false, gear: false, glove: false };
+    return { jersey: '#9cc3e6', pants: '#3b4150', sleeve: '#9cc3e6', cap: '#1f2937', brim: '#111827', sock: '#1f2937', belt: '#111827', trim: '#1f2937', helmet: false, gear: false, glove: false };
   const c1 = look.c1;
   const c2 = look.c2;
   // 相手は球団の色の上着。緑の球団は芝に沈むので濃くする
@@ -118,29 +133,35 @@ export function skeleton(pose) {
       break;
     }
     case 'pitch': {
-      // 構え → 足を上げる → 踏み出して投げる → 投げ終わり
+      // 構え → 足を上げる → 踏み出して投げる → 投げ終わり（投げ方で腕の通り道・沈み方を変える。`PITCH_ARMS`）
       const t = pose.t || 0;
       const R = PITCH_RELEASE;
+      const formKey = PITCH_ARMS[pose.form] ? pose.form : 'threeQuarter';
+      const A = PITCH_ARMS[formKey];
+      const rel = PITCH_FORMS[formKey];
       const liftU = ease((t - 0.18) / 0.36);
       const stride = ease((t - (R - 0.34)) / 0.34);
       const follow = ease((t - R) / 0.4);
-      S.c = 0.02 + 0.3 * stride + 0.12 * follow;
-      S.lean = -0.04 * follow;
-      S.footA = [-0.04 - 0.14 * stride, 0.27 * liftU * (1 - stride) * (1 - stride)];
+      S.c = 0.02 + (0.3 + A.sink) * stride + 0.12 * follow;
+      S.lean = A.lean * stride - 0.04 * follow;
+      S.headDrop = 0.06 * A.sink * stride;
+      S.footA = [-0.04 - A.stride * stride, 0.27 * liftU * (1 - stride) * (1 - stride)];
       S.footB = [0.05 + 0.07 * follow, 0.16 * Math.sin(Math.PI * follow)];
       fx = 0.35 * liftU * (1 - stride);
       S.ball = t < R ? 'B' : null;
-      S.reach = 1.12;
+      S.reach = formKey === 'submarine' || formKey === 'sidearm' ? 1.2 : 1.12;
       hands = (b) => {
+        const y = ([x, base, dy]) => [x, (base === 'abs' ? 0 : base === 'hip' ? b.hip[1] : b.sh[1]) + dy];
         const set = [0.02, b.sh[1] - 0.1 + 0.2 * liftU];
-        const back = [0.27, b.sh[1] + 0.1];
-        const top = [0.15, b.sh[1] + 0.36];
-        const out = [-0.03, b.sh[1] + 0.2];
-        const down = [-0.15, b.hip[1] - 0.1];
+        const back = y(A.back);
+        const top = y(A.top);
+        // 手を離れる所: 球の表の横・高さを身長の単位に（球と手の先がずれないように）
+        const out = [rel.side / FIGURE_M, rel.z / FIGURE_M];
+        const down = y(A.down);
         let throwing;
         if (stride <= 0) throwing = set;
         else if (follow <= 0) throwing = stride < 0.45 ? bezier(set, [0.2, b.sh[1] - 0.1], back, stride / 0.45) : bezier(back, top, out, (stride - 0.45) / 0.55);
-        else throwing = bezier(out, [-0.16, b.sh[1]], down, follow);
+        else throwing = bezier(out, y(A.follow), down, follow);
         const glove = stride <= 0 ? [-0.02, set[1]] : [lerp(-0.02, -0.17, Math.min(1, stride * 2)), lerp(set[1], b.sh[1] - 0.13, stride)];
         return [glove, throwing];
       };
@@ -516,7 +537,8 @@ function dot(ctx, p, r, color) {
  * @param h 身長（絵の長さ）
  * @param kit `kitOf` の色
  * @param pose 姿勢
- * @param opt `{ alpha, px }`（`px` は画面での身長の画素。小さいときは細かい所を省く）
+ * @param opt `{ alpha, px, mirror, number }`（`px` は画面での身長の画素。小さいときは細かい所を省く。
+ *   `number` は背番号。後ろ向きのとき背中に描く。無ければ帯だけ）
  */
 export function drawFigure(ctx, x, y, h, kit, pose, opt = {}) {
   const alpha = opt.alpha ?? 1;
@@ -527,10 +549,10 @@ export function drawFigure(ctx, x, y, h, kit, pose, opt = {}) {
   const { fx, fz } = b;
   const side = Math.abs(fx);
   const front = fz >= 0;
-  // 影（倒れているときは体の下に長く）
+  // 足もとの影（倒れているときは体の下に長く。照明の下で芝に負けない濃さ。先方 Issue #21）
   const lying = Math.min(1, Math.abs(b.tilt) / 1.1);
   ctx.save();
-  ctx.globalAlpha = alpha * 0.32;
+  ctx.globalAlpha = alpha * 0.42;
   ctx.fillStyle = '#000000';
   ctx.beginPath();
   ctx.ellipse(x + Math.sin(b.tilt) * h * 0.4, y + h * 0.015, h * (0.19 + 0.25 * lying), h * (0.055 + 0.01 * lying), 0, 0, Math.PI * 2);
@@ -638,10 +660,24 @@ export function drawFigure(ctx, x, y, h, kit, pose, opt = {}) {
       ctx.beginPath();
       ctx.arc(b.sh[0] + fx * 0.04 + 0.055, b.sh[1] - 0.075, 0.024, 0, Math.PI * 2);
       ctx.fill();
-    } else if (!front && side < 0.7) {
-      // 後ろ: 背番号の帯
+    } else if (!front && side < (opt.number != null ? 0.95 : 0.7)) {
+      // 後ろ: 背番号（無ければ帯）。⚠ 人形の座標は上下が逆で、`mirror` は左右も返しているので、字だけ戻して書く
       ctx.fillStyle = kit.trim;
-      ctx.fillRect(b.sh[0] - 0.05, b.sh[1] - 0.15, 0.1, 0.085);
+      if (opt.number != null && px >= 30) {
+        ctx.save();
+        ctx.translate(b.sh[0], b.sh[1] - 0.13);
+        // 字は 0.01 倍の座標で書く（1px より小さい字の大きさは描けないブラウザがある）
+        ctx.scale(opt.mirror ? -0.01 : 0.01, -0.01);
+        ctx.font = `900 15px LookNum, "Arial Narrow", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = kit.jersey === '#f6f7f9' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.35)';
+        // 横向きに近いほど背中が細いので、字も細くする
+        ctx.strokeText(String(opt.number), 0, 0, sw * 150);
+        ctx.fillText(String(opt.number), 0, 0, sw * 150);
+        ctx.restore();
+      } else ctx.fillRect(b.sh[0] - 0.05, b.sh[1] - 0.15, 0.1, 0.085);
     }
     if (kit.gear) {
       // 捕手のプロテクターの帯

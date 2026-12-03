@@ -28,18 +28,26 @@ export const playerScore = (p) => {
 const REQUIRED_POSITIONS = ['catcher', 'short', 'second', 'third', 'first', 'left', 'center', 'right'];
 
 // ポジションバランスを考慮した自動選択（投手40% / 野手60%、必須ポジション保証）
-export const autoSelectActive = (players) => {
+// `keep`: 必ず登録に入れる選手の id（打順に入っている選手）。その分を枠から先に使う。
+// ⚠ 監査 2026-12-02: 前は選んだ後に呼ぶ側がスタメンを登録へ戻していて、点の低い選手をスタメンにしていると
+//    25人を超えた（満員の印のまま、画面にも出なかった）
+export const autoSelectActive = (players, { keep = [] } = {}) => {
   players.forEach(p => { p.isActive = false; });
-  const pitchers = [...players.filter(p => p.position === 'pitcher')]
+  const kept = new Set(keep);
+  const isPitcher = (p) => p.position === 'pitcher';
+  const pitchers = [...players.filter(p => isPitcher(p) && !kept.has(p.id))]
     .sort((a, b) => playerScore(b) - playerScore(a));
-  const fielders = [...players.filter(p => p.position !== 'pitcher')]
+  const fielders = [...players.filter(p => !isPitcher(p) && !kept.has(p.id))]
     .sort((a, b) => playerScore(b) - playerScore(a));
-  const pitcherSlots = Math.round(ACTIVE_LIMIT * 0.4);  // 10
-  const fielderSlots = ACTIVE_LIMIT - pitcherSlots;      // 15
+  const keptPlayers = players.filter(p => kept.has(p.id));
+  keptPlayers.forEach(p => { p.isActive = true; });
+  const pitcherSlots = Math.max(0, Math.round(ACTIVE_LIMIT * 0.4) - keptPlayers.filter(isPitcher).length);  // 10
+  const fielderSlots = ACTIVE_LIMIT - Math.round(ACTIVE_LIMIT * 0.4);      // 15
 
-  const activated = new Set();
+  const activated = new Set(keptPlayers.filter(p => !isPitcher(p)).map(p => p.id));
   for (const pos of REQUIRED_POSITIONS) {
     if (activated.size >= fielderSlots) break;
+    if (keptPlayers.some(p => p.position === pos)) continue;
     const best = fielders.find(p => p.position === pos && !activated.has(p.id));
     if (best) { best.isActive = true; activated.add(best.id); }
   }

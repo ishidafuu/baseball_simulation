@@ -56,12 +56,14 @@ function useMotionFonts() {
  */
 // リプレイ（スロー）の速さ
 const REPLAY_SPEED = 0.4;
+// 打席と打席のつなぎ: 前の打席の最後の絵を、この秒数かけて次の絵へ溶かす（急に切り替わらないように。先方 Issue #21）
+const CROSSFADE = 0.45;
 
 /**
  * @param replay リプレイ（スロー）で流すなら理由の文字（「ホームラン」など）。`replayWindow` の区間だけを、
  *   寄ったカメラ（`replayTrack`）でゆっくり流す。null ならふだんの動き
  */
-export default function PlayMotion({ game, scene, before, speed = 1, replayKey = 0, replay = null, onDone }) {
+export default function PlayMotion({ game, scene, before, runners = null, speed = 1, replayKey = 0, replay = null, onDone }) {
   const canvasRef = useRef(null);
   const fonts = useMotionFonts();
   const home = teamLook(game.home) || NEUTRAL_LOOK;
@@ -70,9 +72,14 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
   const awayName = teamShort(game.away);
   // ⚠ 景色（海・山）は略称でなく土地の名前で決める（今日の一戦の札と同じ景色にする。名前を付け替えた球団は略称が土地と違う）
   const homeCity = teamCity(game.home);
+  // 背番号（打者と、塁にいた走者。塁の番号 → 背番号。サーバーがいまの名簿から添える `game.numbers`。先方 Issue #21）
+  const numbers = useMemo(() => {
+    const of = (p) => (p?.id != null ? (game.numbers?.[p.id] ?? null) : null);
+    return [of(scene.batter), of(runners?.[1]), of(runners?.[2]), of(runners?.[3])];
+  }, [game.numbers, scene.batter, runners]);
   const stage = useMemo(
-    () => makeStage({ scene, before, home, away, names: { home: homeName, away: awayName } }),
-    [scene, before, home, away, homeName, awayName],
+    () => makeStage({ scene, before, home, away, names: { home: homeName, away: awayName }, numbers }),
+    [scene, before, home, away, homeName, awayName, numbers],
   );
   // 絵の幅（画素）。窓の幅に合わせる
   const [width, setWidth] = useState(0);
@@ -112,23 +119,43 @@ export default function PlayMotion({ game, scene, before, speed = 1, replayKey =
       return undefined;
     }
     const height = Math.round((width * VIEW_H) / VIEW_W);
+    const { motion } = stage;
+    const [from, to] = replay ? replayWindow(motion) : [0, motion.duration];
+    const fresh = clock.current.stage !== stage || clock.current.replay !== replayKey || clock.current.slow !== replay;
+    // 前の打席（・前のリプレイ）の最後の絵を写しておく（大きさが変わるときは写さない）
+    let fadeFrom = null;
+    if (fresh && clock.current.stage && canvas.width === width && canvas.height === height) {
+      fadeFrom = document.createElement('canvas');
+      fadeFrom.width = width;
+      fadeFrom.height = height;
+      fadeFrom.getContext('2d')?.drawImage(canvas, 0, 0);
+    }
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    const { motion } = stage;
-    const [from, to] = replay ? replayWindow(motion) : [0, motion.duration];
-    if (clock.current.stage !== stage || clock.current.replay !== replayKey || clock.current.slow !== replay)
-      clock.current = { stage, replay: replayKey, slow: replay, t: from, done: false };
+    if (fresh) clock.current = { stage, replay: replayKey, slow: replay, t: from, done: false, fadeFrom };
     const c = clock.current;
-    const paint = (t) => paintFrame(ctx, stage, stadium, t, width, { replay });
+    const paint = (t) => {
+      paintFrame(ctx, stage, stadium, t, width, { replay });
+      // 前の絵を重ねて薄くしていく（動きの時間で数えるので、×2 のときは速く溶ける）
+      const k = c.fadeFrom ? 1 - (t - from) / CROSSFADE : 0;
+      if (k > 0) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = k * k;
+        ctx.drawImage(c.fadeFrom, 0, 0);
+        ctx.restore();
+      } else c.fadeFrom = null;
+    };
     const finish = () => {
       if (c.done) return;
       c.done = true;
       doneRef.current?.();
     };
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      // 動かさない: 結果の文字が出ている所を1枚
+      // 動かさない: 結果の文字が出ている所を1枚（溶かすつなぎもしない）
+      c.fadeFrom = null;
       const last = motion.marks[motion.marks.length - 1];
       // ⚠ リプレイも流さない（同じ絵になるので、すぐ終わったことにする）
       paint(last ? Math.min(motion.duration, last.t + 0.6) : motion.duration);

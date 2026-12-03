@@ -225,8 +225,7 @@ const RosterScreen = ({ seasonData, gameMode }) => {
   };
 
   const handleAutoSelect = () => {
-    autoSelectActive(players);
-    players.filter(p => starterIds.has(p.id)).forEach(p => { p.isActive = true; });
+    autoSelectActive(players, { keep: [...starterIds] });
     refresh();
   };
 

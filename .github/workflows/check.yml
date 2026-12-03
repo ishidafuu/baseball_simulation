@@ -60,7 +60,8 @@ jobs:
       - run: npm ci
       - name: Replay hash check
         env:
-          REPLAY_STRICT: ${{ (contains(github.event.pull_request.title, '整理') || contains(github.head_ref || github.ref_name, 'tidy') || contains(github.head_ref || github.ref_name, 'refactor')) && '1' || '' }}
+          # 題かブランチ名に「整理」「tidy」「refactor」（CLAUDE.md。題・ブランチ名のどちらでも3語とも見る）
+          REPLAY_STRICT: ${{ (contains(github.event.pull_request.title, '整理') || contains(github.event.pull_request.title, 'tidy') || contains(github.event.pull_request.title, 'refactor') || contains(github.head_ref || github.ref_name, '整理') || contains(github.head_ref || github.ref_name, 'tidy') || contains(github.head_ref || github.ref_name, 'refactor')) && '1' || '' }}
         run: npm run check:replay
 
   # progression-check（多年次の人口保存・年齢ピラミッド・ポジション均衡）

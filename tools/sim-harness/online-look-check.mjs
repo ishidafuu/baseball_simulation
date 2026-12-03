@@ -25,6 +25,8 @@ import { emblemArt, faceArt, conditionArt, CONDITION_FACE_COLORS } from '../../s
 import { stadiumArt, stadiumScene, crowdLevel, fieldArt } from '../../src/online/look/sceneArt.js';
 import { liveScenes, playPhrase, basesText, highlightIndexes, hasLivePlays, orderPosition } from '../../src/online/look/playByPlay.js';
 import { todayGameCard } from '../../src/online/look/todayGame.js';
+import { callOf, replayReasonOf } from '../../src/online/look/playCall.js';
+import { lineScoreUpTo } from '../../src/online/look/liveBoard.js';
 import { reporterOf, reporterChat, eventScene } from '../../src/online/look/story.js';
 
 // --- 表 ---------------------------------------------------------------
@@ -208,6 +210,31 @@ assert.ok(!faceArt({ seed: 'c1', look: NEUTRAL_LOOK, age: 60, level: 3 }).items.
   // 同点からの点は勝ち越し（先制ではない）
   const tied = liveScenes({ ...game, plays: { '1t': [[0, '本', 1, 0, 0]], '1b': [[0, '本', 1, 0, 0], [0, '振', 0, 3, 0]], '2t': [[0, '安', 1, 0, 1]] } });
   assert.deepEqual(tied.map((s) => s.situation.replace(/^.*、|（.*$/g, '')), ['先制', '同点', 'チェンジ', '勝ち越し']);
+  // 監査 2026-12-02: ラインスコアの裏がまだの回は空（null）、試合の最後まで見て裏の無い回は 'X'
+  assert.deepEqual(lineScoreUpTo(scenes, 5).home, [0, null], '2回表の後で、まだの2回裏が数になった');
+  const noBottom = liveScenes({ ...game, plays: { '1t': [[0, '振', 0, 3, 0]], '1b': [[0, '本', 1, 0, 0], [0, '振', 0, 3, 0]], '2t': [[0, '振', 0, 3, 0]] } });
+  assert.deepEqual(lineScoreUpTo(noBottom, noBottom.length - 1).home, [1, 'X']);
+  // 0-0 の9回裏の決勝点は「サヨナラ」（「先制」ではない）
+  const zeros = Object.fromEntries(
+    Array.from({ length: 17 }, (_, k) => [`${Math.floor(k / 2) + 1}${k % 2 ? 'b' : 't'}`, [[0, '振', 0, 3, 0]]]),
+  );
+  const walkOff = liveScenes({ ...game, plays: { ...zeros, '9b': [[0, '本', 1, 0, 0, 8, 5, 120, 28]] } }).at(-1);
+  assert.match(callOf(walkOff), /サヨナラ！$/);
+  assert.equal(replayReasonOf(walkOff, null), 'サヨナラホームラン');
+  // 監査 2026-12-02: 交代の前の回を盗塁死で終えたら、そのアウトは前の投手（次の回からの救援にしない）
+  const relief = liveScenes({
+    ...game,
+    teams: {
+      A: [{ id: 1, name: 'あ' }],
+      H: [
+        { id: 9, name: '先発', pitching: { battersFaced: 3, inningsPitched: 1 } },
+        { id: 8, name: '救援', pitching: { battersFaced: 1, inningsPitched: 1 } },
+      ],
+    },
+    pitcherChanges: [{ inning: 2, isTop: true, team: 'H', out: '先発', in: '救援' }],
+    plays: { '1t': [[0, '振', 0, 1, 0], [0, '振', 0, 1, 0], [0, '安', 0, 0, 1], [null, '刺', 0, 1, 0]], '2t': [[0, '振', 0, 1, 0]] },
+  });
+  assert.deepEqual(relief.map((s) => s.pitcher?.name), ['先発', '先発', '先発', '先発', '救援']);
 }
 
 // --- 段3: 今日の一戦の札 --------------------------------------------------

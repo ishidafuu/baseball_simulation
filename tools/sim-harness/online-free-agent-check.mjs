@@ -202,20 +202,15 @@ const teams = Object.fromEntries(names.map((n) => [n, league.game.teams[n].playe
 const judge = createTradeJudge(teams, { year });
 const signedNow = league.game.teams[B].players.find((p) => p.name === '的場一郎');
 assert.equal(judge.valueOf(signedNow), 1, '受け取る側の値段は1');
-assert.equal(judge.valueOf(signedNow, B), 1, '出す側の値段も1');
-assert.deepEqual(judge.setValuesOf([signedNow], B), [1], 'まとめて出すときも1');
+assert.ok(judge.valueOf(signedNow, B) > 1, '出す側はふつうの値段（監査 2026-12-02）');
+assert.deepEqual(judge.setValuesOf([signedNow], B), [judge.valueOf(signedNow, B)], 'まとめて出すときもふつうの値段');
+assert.equal(judge.setValuesOf([signedNow])[0], 1, '球団名なし（受け取る）は1');
 const nextYear = createTradeJudge(teams, { year: year + 1 });
 assert.ok(nextYear.valueOf(signedNow) > 1, '年が替わるとふつうの値段に戻る');
 // 画面の見込みメーター（サーバーが載せた値段と印）とサーバーの判断が一致する
 const info = projectTeamInfo({ league, sessions: {} }, 'a', B);
 const shown = info.roster.find((p) => p.id === signedNow.id);
 assert.equal(shown.freeSigned, true, '名簿に印');
-assert.equal(shown.tradeValue, 1, '画面の値段も1');
-assert.deepEqual(
-  setTradeValues(info.roster, [shown], (p) => p.tradeBase ?? p.tradeValue),
-  [1],
-  'Web の見込み（まとめてもらう）も1',
-);
 
 // ---- 4 の後半と 2 の後半: CPU は捕手0人になったら獲る。人の申し込みと重なったら人が先 ----
 {
@@ -228,10 +223,50 @@ assert.deepEqual(
   const cpuCatchers = league.game.teams[cpuA].players.filter((p) => p.position === 'catcher');
   assert.deepEqual(cpuCatchers.map((p) => p.name), ['捕手二番'], 'CPU は残った捕手を獲る');
   assert.equal(cpuCatchers[0].freeSignedYear, year);
+  // ⚠ 監査 2026-12-02: CPU が自由契約で獲った選手を、人がつまらない選手1人で引き取れないこと。
+  //    CPU が出すときの値段（事情こみ・画面の元の値段 `tradeBase`）はふつう、受け取るときだけ1
+  {
+    const now = createTradeJudge(Object.fromEntries(names.map((n) => [n, league.game.teams[n].players])), { year });
+    const signedCpu = cpuCatchers[0];
+    assert.ok(now.valueOf(signedCpu, cpuA) > 1, 'CPU が自由契約で獲った選手を値段1で出す');
+    const cpuInfo = projectTeamInfo({ league, sessions: {} }, 'a', cpuA);
+    const row = cpuInfo.roster.find((p) => p.id === signedCpu.id);
+    assert.equal(row.freeSigned, true);
+    assert.ok(row.tradeValue > 1 && row.tradeBase > 1, '画面の値段が1');
+    assert.deepEqual(
+      setTradeValues(cpuInfo.roster, [row], (p) => p.tradeBase),
+      now.setValuesOf([signedCpu], cpuA),
+      'Web の見込み（CPU が出す）とサーバーの値段が違う',
+    );
+  }
   // 次の日は足りているので獲らない
   const size = league.game.teams[cpuA].players.length;
   advanceLeagueDay(league, 'fa:cpu2', NEXT_MON);
   assert.equal(league.game.teams[cpuA].players.length, size, '足りたら獲らない');
+}
+
+// ---- 4 の続き: おるすばん中の人の球団は、監督が CPU と同じく補う（いしだ 2026-12-03）。来ている人は補わない ----
+{
+  const memberB = league.members.find((m) => m.teamName === B);
+  const memberA = league.members.find((m) => m.teamName === A);
+  for (const name of [A, B])
+    league.game.teams[name].players = league.game.teams[name].players.filter((p) => p.position !== 'catcher');
+  league.game.released.push(
+    exPro(catcherSrc[0], cpuA, { name: '捕手五番' }),
+    exPro(catcherSrc[0], cpuA, { name: '捕手六番' }),
+  );
+  memberB.away = true;
+  // ⚠ 来ている人は「来た時刻」も今にする（古いと進行の頭でおるすばんになる。`markAway`）
+  Object.assign(memberA, { away: false, lastSeenAt: NEXT_MON });
+  advanceLeagueDay(league, 'fa:away', NEXT_MON);
+  const catchersOf = (name) => league.game.teams[name].players.filter((p) => p.position === 'catcher');
+  assert.equal(catchersOf(B).length, 1, 'おるすばんの球団が捕手0人のまま（監督が補っていない）');
+  assert.ok(
+    (memberB.inbox || []).some((m) => /おるすばんの間に、監督が/.test(m.text || '')),
+    'おるすばんの補充のお知らせが無い',
+  );
+  assert.equal(catchersOf(A).length, 0, '来ている人の球団を勝手に補った');
+  memberB.away = false;
 }
 
 // ---- 6. 自主トレ ----
@@ -290,5 +325,5 @@ assert.deepEqual(
 }
 
 console.log(
-  'online-free-agent-check PASS（対象は元プロだけ・前年下位が優先・人が CPU より先・週1人・上限・自分で解雇は不可・CPU は足りないときだけ・その年の値段は1・自主トレの条件と幅・版23から移行）',
+  'online-free-agent-check PASS（対象は元プロだけ・前年下位が優先・人が CPU より先・週1人・上限・自分で解雇は不可・CPU は足りないときだけ・受け取るときの値段は1・出すときはふつう・自主トレの条件と幅・版23から移行）',
 );

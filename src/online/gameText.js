@@ -27,12 +27,14 @@ export const teamLabel = (name) => LABELS[name]?.label || name;
 export function teamLabelText(text) {
   if (typeof text !== 'string' || !text) return text;
   if (LABELS[text]) return teamLabel(text);
-  let out = text;
   const names = Object.keys(LABELS)
     .filter((name) => LABELS[name]?.label && LABELS[name].label !== name)
     .sort((a, b) => b.length - a.length);
-  for (const name of names) if (out.includes(name)) out = out.split(name).join(LABELS[name].label);
-  return out;
+  if (!names.length) return text;
+  // ⚠ 1回で替える（監査 2026-12-02）。1つずつ替えると、替えた後の表示名に別の球団の名前が入っているとき
+  //    もう一度替わっていた。長い名前が先に当たるよう、長い順に並べて1本の式にする
+  const pattern = new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  return text.replace(pattern, (name) => LABELS[name].label);
 }
 export const teamShort = (name) =>
   LABELS[name]?.short || ABBREVIATIONS.get(name) || name;

@@ -6,7 +6,7 @@
 // （望遠で寄る・振るのと同じ。球場の絵は1度描いたものを使い回せる）。
 //
 // ⚠ カメラは「球と、いま大事な人」が窓に収まるように決める（`poisAt`）。
-//    投球は投手と打者に寄り、打球は球と捕る野手を追い、捕った後は走者と送球の先まで引く。
+//    投球は守る9人がみな収まる所（外野手の頭まで。先方 Issue #21。`online-motion-check` が確かめる）、打球は球と捕る野手を追い、捕った後は走者と送球の先まで引く。
 // ⚠ ここは計算だけ（canvas を触らない）。同じ場面はいつも同じカメラになる。
 // ============================================================
 import { BASES, CONTACT, FIELDER_HOME, sample } from './playMotion.js';
@@ -54,6 +54,12 @@ const STEP = 1 / 30;
 const PAD_X = 52;
 const PAD_TOP = 40;
 const PAD_BOTTOM = 30;
+/** カメラが追う速さ（1秒あたり。位置・倍率）と、1コマで変える倍率の上限（対数） */
+const POS_RATE = 5.5;
+const ZOOM_RATE = 3.6;
+const ZOOM_STEP_MAX = 0.05;
+/** 投球の場面の余白（9人を収めるので、縁を詰めて人を大きく見せる） */
+const PITCH_PAD = { x: 22, top: 14, bottom: 20 };
 
 const moving = (track, t) => {
   if (!track || track.length < 2) return false;
@@ -77,13 +83,14 @@ export function poisAt(motion, t) {
     person(0, -2);
     person(FIELDER_HOME[1][0], FIELDER_HOME[1][1]);
   };
-  // 投球まで: 投手と打者。走りだした走者（盗塁）も
+  // 投球まで: 守る9人（外野手の頭まで）と打者。走りだした走者（盗塁）も
   if (t < CONTACT) {
     infield();
+    for (const f of motion.fielders) if (f) person(...sample(f, t));
     add(-3, 0);
     add(3, 0);
     for (const r of motion.runners) if (moving(r.track, t)) person(...sample(r.track, t));
-    return { pts, ball: null };
+    return { pts, ball: null, pad: PITCH_PAD };
   }
   const live = t < motion.settle + 0.3;
   const ball = sample(motion.ball, t);
@@ -121,8 +128,8 @@ export function poisAt(motion, t) {
   return { pts, ball: live ? ball : null };
 }
 
-/** 点の並びを収める窓（中心と倍率） */
-function frameOf(pts) {
+/** 点の並びを収める窓（中心と倍率）。`pad` は縁の余白 */
+function frameOf(pts, pad = { x: PAD_X, top: PAD_TOP, bottom: PAD_BOTTOM }) {
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
@@ -134,10 +141,10 @@ function frameOf(pts) {
     y0 = Math.min(y0, sy);
     y1 = Math.max(y1, sy);
   }
-  const w = x1 - x0 + PAD_X * 2;
-  const h = y1 - y0 + PAD_TOP + PAD_BOTTOM;
+  const w = x1 - x0 + pad.x * 2;
+  const h = y1 - y0 + pad.top + pad.bottom;
   const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, VIEW_W / w, VIEW_H / h));
-  return { x: (x0 + x1) / 2, y: (y0 - PAD_TOP + y1 + PAD_BOTTOM) / 2, zoom };
+  return { x: (x0 + x1) / 2, y: (y0 - pad.top + y1 + pad.bottom) / 2, zoom };
 }
 
 /** 窓が世界の絵からはみ出さないようにする */
@@ -164,15 +171,11 @@ function keepBall(cam, ball, margin = 30) {
   };
 }
 
-/** 場面の頭のカメラ（内野と、塁にいる走者） */
+/** 場面の頭のカメラ（投球の場面と同じ。守る9人と、塁にいる走者） */
 function restOf(motion) {
-  const pts = [
-    [0, -2, 0],
-    [0, -2, FIGURE_M],
-    [FIELDER_HOME[1][0], FIELDER_HOME[1][1], FIGURE_M],
-  ];
+  const { pts, pad } = poisAt(motion, 0);
   for (const r of motion.runners) if (r.start > 0) pts.push([BASES[r.start][0], BASES[r.start][1], 0], [BASES[r.start][0], BASES[r.start][1], FIGURE_M]);
-  return inWorld(frameOf(pts));
+  return inWorld(frameOf(pts, pad));
 }
 
 /**
@@ -181,16 +184,17 @@ function restOf(motion) {
  */
 export function cameraTrack(motion) {
   const out = [];
+  // 頭から9人が収まっている（引いた所から寄ると、寄りきるまで外野手が切れる）
   let cam = restOf(motion);
-  // 頭は少し引いた所から寄る
-  cam = inWorld({ ...cam, zoom: cam.zoom * 0.82 });
   for (let t = 0; t <= motion.duration + STEP; t += STEP) {
-    const { pts, ball } = poisAt(motion, t);
-    const want = inWorld(frameOf(pts));
-    const kp = 1 - Math.exp(-STEP * 5.5);
-    // 引くのは速く、寄るのはゆっくり
-    const kz = 1 - Math.exp(-STEP * (want.zoom < cam.zoom ? 5 : 2.4));
-    cam = { x: cam.x + (want.x - cam.x) * kp, y: cam.y + (want.y - cam.y) * kp, zoom: cam.zoom + (want.zoom - cam.zoom) * kz };
+    const { pts, ball, pad } = poisAt(motion, t);
+    const want = inWorld(frameOf(pts, pad));
+    // 寄る・引くは同じ速さで（前は引くのが寄るの2倍速く、急に引かれて見えた。先方 Issue #21）。
+    // 倍率は比で追う（1→2倍と2→4倍が同じ時間に見える）。1コマで変える倍率にも上限を置く
+    const kp = 1 - Math.exp(-STEP * POS_RATE);
+    const kz = 1 - Math.exp(-STEP * ZOOM_RATE);
+    const step = Math.max(-ZOOM_STEP_MAX, Math.min(ZOOM_STEP_MAX, Math.log(want.zoom / cam.zoom) * kz));
+    cam = { x: cam.x + (want.x - cam.x) * kp, y: cam.y + (want.y - cam.y) * kp, zoom: cam.zoom * Math.exp(step) };
     if (ball) cam = keepBall(cam, ball);
     cam = inWorld(cam);
     out.push([t, cam.x, cam.y, cam.zoom]);
@@ -204,9 +208,9 @@ export function cameraAt(track, t) {
   return { x, y, zoom };
 }
 
-/** 球が窓の中にあるか（検査用） */
+/** 球（球場の点）が窓の中にあるか（検査用） */
 export function ballInView(cam, ball) {
-  const [bx, by] = project(ball[0], ball[1], ball[2]);
+  const [bx, by] = project(ball[0], ball[1], ball[2] || 0);
   const vx = (bx - cam.x) * cam.zoom + VIEW_W / 2;
   const vy = (by - cam.y) * cam.zoom + VIEW_H / 2;
   return vx >= 0 && vx <= VIEW_W && vy >= 0 && vy <= VIEW_H;
