@@ -10,6 +10,7 @@ import {
   SQL_SETUP,
 } from './tickHealth.js';
 import { TURN_MINUTES } from './shared.js';
+import { ServerTimings } from './ServerTimings.jsx';
 
 // ============================================================
 // リーグ管理: 自動進行の点検（管理者だけ）。判定は `tickHealth.js`、時刻はサーバーの `tickStatus`。
@@ -167,6 +168,8 @@ export function TickHealthAdmin({ adminApi }) {
           </dl>
         </>
       )}
+      {/* 処理の時間（監査 2026-12-04 B4。上限300秒に近づいていないか） */}
+      {state && <ServerTimings timings={state.timings} />}
       <div className="online-actions">
         <button type="button" disabled={loading} onClick={load}>
           点検し直す

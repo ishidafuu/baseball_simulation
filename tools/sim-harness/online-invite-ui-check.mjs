@@ -1,5 +1,5 @@
 // 招待リンクを実画面で通す（`src/online/Invites.jsx`）。
-// 配布HTML（dist/index.html）を開き、通信は**本番と同じ HTTP の振り分け**（`server/http.mjs`）へ
+// オンラインの配布HTML（dist/online.html）を開き、通信は**本番と同じ HTTP の振り分け**（`server/http.mjs`）へ
 // つなぐ。ローカル検証モードでは招待を使えないので、認証とアカウント作りだけ差し替える。
 //
 // 見ること:

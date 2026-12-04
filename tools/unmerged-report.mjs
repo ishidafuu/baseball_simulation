@@ -10,7 +10,9 @@
 //
 // どこを見るか（上から順に決まる）:
 //   取り込み先 … 環境変数 UPSTREAM_URL、無ければ ice-north/baseball_simulation
-//   フォーク   … 環境変数 FORK_URL、GitHub Actions ではそのリポジトリ、手元では取り込み先でない remote
+//   フォーク   … 環境変数 FORK_URL、GitHub Actions ではそのリポジトリ、手元では取り込み先でない remote。
+//                無ければ**取り込み先そのもの**のブランチを見る（2026-12-04 から、いしだも ice-north に
+//                直接ブランチを push して PR を出す。ice-north のブランチにあって main に無いコミットが取りこぼし）
 // 取ってきた先頭は refs/unmerged/ に置く（手元のブランチや remote の追跡には触らない）。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -53,15 +55,10 @@ function forkUrl() {
   return null;
 }
 
-const FORK_URL = forkUrl();
-if (!FORK_URL) {
-  console.error('フォークが分からない。FORK_URL=https://github.com/<持ち主>/baseball_simulation.git を付けて回す');
-  process.exit(2);
-}
-if (slug(FORK_URL) === slug(UPSTREAM_URL)) {
-  console.log(`ここは取り込み先（${UPSTREAM_REPO}）なので、比べるフォークが無い。何もしない`);
-  process.exit(0);
-}
+// フォークが無ければ取り込み先のブランチ同士で比べる（main 以外のブランチにあって main に無いコミット）
+const FORK_URL = forkUrl() || UPSTREAM_URL;
+if (slug(FORK_URL) === slug(UPSTREAM_URL))
+  console.log(`取り込み先（${UPSTREAM_REPO}）のブランチにあって main に無いコミットを見る`);
 
 // 履歴が浅いと合流点が分からず、全部が「未取り込み」に見える。足りなければ全部取る
 const shallow = tryGit('rev-parse', '--is-shallow-repository') === 'true';

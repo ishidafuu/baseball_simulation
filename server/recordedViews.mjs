@@ -179,6 +179,21 @@ const combinedRecord = () => ({
   games: [],
   starts: [],
 });
+/** 打順・守備位置の試合数を足す（`record.slots`。記録を始めた 2026-12-03 より前の年には無い） */
+function mergeSlots(target, slots) {
+  if (!slots) return target;
+  for (const kind of ['order', 'pos'])
+    for (const [k, n] of Object.entries(slots[kind] || {})) {
+      const into = (target[kind] ||= {});
+      into[k] = (into[k] || 0) + n;
+    }
+  return target;
+}
+/** 期間に載せる打順・守備位置（無ければ何も足さない） */
+const slotsLine = (records) => {
+  const slots = records.reduce((t, r) => mergeSlots(t, r?.slots), {});
+  return slots.order || slots.pos ? { slots } : {};
+};
 function mergeRecord(target, record) {
   addCounts(target.stats.batting, record.stats.batting, BATTING_KEYS);
   addCounts(target.stats.pitching, record.stats.pitching, PITCHING_KEYS);
@@ -290,6 +305,7 @@ export function playerPeriods(
         : '今季の成績（記録を取り始める前を含む・グランドCS込み）',
       ...current,
       splits: currentRecord?.splits || null,
+      ...slotsLine([currentRecord]),
       battery: currentRecord
         ? battery([observedSeason(league)], currentRecord.key)
         : null,
@@ -324,6 +340,7 @@ export function playerPeriods(
       partial: !season.complete,
       seasonStats: stats,
       ...caughtLine([record]),
+      ...slotsLine([record]),
       splits: record.splits,
       battery: battery([season], record.key),
       performance: performanceFor(
@@ -347,6 +364,7 @@ export function playerPeriods(
       years: entries.length,
       seasonStats: stats,
       ...caughtLine(entries.map((e) => e.record)),
+      ...slotsLine(entries.map((e) => e.record)),
       splits: career.splits,
       battery: battery(
         Object.values(league.records?.seasons || {}),

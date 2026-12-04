@@ -204,7 +204,14 @@ while (days < 600) {
       const vb = view(B.userId);
       assert.deepEqual(vb.roster.find((p) => p.id === boosted.id).proWatch, { npb: w.npb, level: w.level }, '名簿の札がビューの気配と違う');
     }
-    for (const x of v.proWatch) assert.ok(['watch', 'hot'].includes(x.level));
+    for (const x of v.proWatch) {
+      assert.ok(['watch', 'hot'].includes(x.level));
+      // 4面「スカウト面」の評の元（#25）。点そのものは載せない
+      assert.ok(['top', 'mid', 'dev'].includes(x.band), `評価の重さが無い: ${x.name}`);
+      assert.ok(Array.isArray(x.good) && x.good.length <= 2, `長所の印: ${x.name}`);
+      assert.ok(typeof x.pos === 'string' && Number.isInteger(x.age), `守備位置・年齢: ${x.name}`);
+      assert.equal(x.score, undefined, '点が載っている');
+    }
   }
   if (league.season._draftDone && boosted && !leadersChecked && league.season.year === startYear) {
     const drafted = (league.chronicle.proDrafted || []).find((r) => r.year === startYear && r.name === boosted.name);

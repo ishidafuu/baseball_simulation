@@ -1,56 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import App from './App.jsx';
+import AppErrorBoundary from './components/AppErrorBoundary.jsx';
 
-// 入口を分け、オンラインで一人用の画面や日次副作用をマウントしない。
-const online = window.location.pathname.replace(/\/$/, '') === '/online';
-class OnlineBoundary extends React.Component {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  // ⚠ **残したビュー（`savedView.js`）を忘れてから再読込させる**。開いた直後は残したビューを
-  //    そのまま描くので、そのビューで落ちたのなら、再読込してもまた同じビューで落ちる
-  //    （閉じて開き直しても同じ）。忘れればサーバーから読み直したビューで描く。
-  //    一人用の入口に読み込ませないよう、ここで読む（オンラインの画面がもう読んでいるので即座に済む）
-  componentDidCatch() {
-    import('./online/savedView.js')
-      .then(({ forgetView }) => forgetView())
-      .catch(() => {});
-  }
-  render() {
-    return this.state.failed ? (
-      <div role="alert" style={{ padding: 24 }}>
-        画面を表示できませんでした。
-        <button onClick={() => window.location.reload()}>再読込</button>
-      </div>
-    ) : (
-      this.props.children
-    );
-  }
-}
-const root = ReactDOM.createRoot(document.getElementById('root'));
-if (online) {
-  import('./online/OnlineApp.jsx').then(({ default: OnlineApp }) =>
-    root.render(
-      <React.StrictMode>
-        <OnlineBoundary>
-          <OnlineApp />
-        </OnlineBoundary>
-      </React.StrictMode>,
-    ),
-  );
+// 一人用の入口。オンラインは別の配布HTML（`online.html` → `src/onlineMain.jsx`）で、
+// こちらにはオンラインの画面を入れない（監査22 B2: 1枚にまとめていた頃は 3.4MB）。
+// ⚠ 本番は vercel.json の rewrites で `/online` を `online.html` へ振り分けるので、ここへは来ない。
+//    来たとき（古い振り分け・ほかの置き場）は、オンラインの入口へ送り直す。
+if (window.location.pathname.replace(/\/$/, '') === '/online') {
+  window.location.replace(`/online.html${window.location.search}${window.location.hash}`);
 } else {
-  Promise.all([
-    import('./App.jsx'),
-    import('./components/AppErrorBoundary.jsx'),
-  ]).then(([{ default: App }, { default: AppErrorBoundary }]) =>
-    root.render(
-      <React.StrictMode>
-        <AppErrorBoundary>
-          <App />
-        </AppErrorBoundary>
-      </React.StrictMode>,
-    ),
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
+    </React.StrictMode>,
   );
 }

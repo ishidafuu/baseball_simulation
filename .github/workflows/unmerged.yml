@@ -1,12 +1,12 @@
 name: unmerged
 
 # 取りこぼし検知: 作業用のフォークのブランチにあって、ice-north の main に入っていないコミットを一覧にする
-# （tools/unmerged-report.mjs）。フォークでだけ動き、ice-north では何もしない。一覧は実行のまとめ（Summary）に出る。
+# （tools/unmerged-report.mjs）。2026-12-04 から作業ブランチは ice-north に置くので、ice-north でも動かす
+# （フォークが無ければ ice-north のブランチ同士で比べる）。一覧は実行のまとめ（Summary）に出る。
 #
 # - claude/** への push のたび: 一覧を出すだけ（落とさない。PR の検査の一覧を赤くしないため）
 # - 毎日 1 回と手動: PR の無い取りこぼしが 3 日より古ければ落とす（GitHub から失敗の知らせが届く）
-#   ⚠ 毎日の分は、フォークの既定ブランチ（main）にこのファイルがあるときだけ動く。フォークの main が
-#      古いままなら、GitHub の「Sync fork」で ice-north の main に合わせる
+#   ⚠ 毎日の分は、既定ブランチ（main）にこのファイルがあるときだけ動く
 on:
   push:
     branches: ['claude/**']
@@ -25,7 +25,6 @@ concurrency:
 
 jobs:
   report:
-    if: github.repository_owner != 'ice-north'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +32,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: 未取り込みのコミットを一覧にする
         env:
           GH_TOKEN: ${{ github.token }}

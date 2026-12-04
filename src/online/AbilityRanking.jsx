@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AbilityGrade, TeamPlayerButton } from './PlayerPerformance.jsx';
 import { teamShort } from './gameText.js';
 import { Page } from './Page.jsx';
+import { useViewPart } from './useRead.js';
 
 // ============================================================
 // 能力ランキング（**リーグ全球団**の中で、項目ごとに上位を並べる）。
@@ -20,7 +21,10 @@ import { Page } from './Page.jsx';
 
 export default function AbilityRanking({ view }) {
   const [side, setSide] = useState('batting');
-  const all = view.abilityLeaders || [];
+  // ⚠ ビューの `abilityLeaders` は紙面の記事のぶんだけのことがある（軽いビュー。`src/online/viewParts.js`）。
+  //    `lazyParts` に名前があれば、開いたときに全部を取りに行く
+  const boards = useViewPart(view, 'abilityLeaders');
+  const all = boards.data || [];
   const shown = all.filter((f) => f.side === side);
   return (
     <Page
@@ -43,6 +47,12 @@ export default function AbilityRanking({ view }) {
             </button>
           ))}
         </div>
+        {boards.loading && !boards.data && <p className="online-muted">読み込んでいます…</p>}
+        {boards.error && (
+          <p className="online-error-text">
+            {boards.error} <button onClick={boards.retry}>再取得</button>
+          </p>
+        )}
         <div className="online-leaders">
           {shown.map((field) => (
             <div key={field.id} className="online-leader-box">

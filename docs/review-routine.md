@@ -8,7 +8,7 @@
   - Web: `npm run build`、`npm run check`（lint を含む）、`npm run check:progression`、`npm run check:online:season`（約2〜3分）
   - 画面: `npm run check:ui`、`check:online:ui` ほか `check:online:*-ui`（Playwright。手元の Chromium が版と合わないときは `PW_CHROMIUM` で指定）
   - アプリ: `mobile/` で `node tools/gen-tables.mjs --check`・`node tools/expect-logic.mjs --check`・`./gradlew -PsharedOnly :shared:jvmTest`（SDK があれば `:androidApp:testDebugUnitTest`）
-  - 取りこぼし: `npm run check:unmerged`（フォークのブランチにあって main に無いコミットの一覧）。前回までの直しが main に入っているかを最初に見て、入っていなければ今回の PR に載せる
+  - 取りこぼし: `npm run check:unmerged`（作業ブランチにあって main に無いコミットの一覧。フォークの remote が無ければ ice-north のブランチを見る）。前回までの直しが main に入っているかを最初に見て、入っていなければ今回の PR に載せる
   - 大きさ: `npm run check:online:size`（保存とビューの大きさの上限。約3分）
 - 型検査は無い（JavaScript）。Kotlin はビルドが型検査を兼ねる。
 - エラーログ: リポジトリ内には集める仕組みが無い。本番は Vercel の関数ログと Supabase のログ（`docs/online/PRODUCTION_SETUP.md`）。見られないときは飛ばして記録に書く。
@@ -46,7 +46,7 @@
 
 ## 7. 取り込み
 
-マージコミットを作らず直線の履歴で取り込む（rebase / cherry-pick）。取り込むたびに確認を回し、最後に全部を通す。1回目に落ちて2回目で通ったテストは記録に書いて原因を直す。main の持ち主は ice-north で、変更はフォーク（ishidafuu）のブランチに push して PR にする（main へ直接 push しない）。PR は題と本文だけのコミットを `pr/<ブランチ名>` へ push すると作られる（`.github/workflows/upstream-pr.yml`）。
+マージコミットを作らず直線の履歴で取り込む（rebase / cherry-pick）。取り込むたびに確認を回し、最後に全部を通す。1回目に落ちて2回目で通ったテストは記録に書いて原因を直す。main の持ち主は ice-north で、変更は **ice-north のブランチに直接 push して PR にする**（main へ直接 push しない。ruleset が弾く。いしだは 2026-12-04 から Collaborator）。ice-north へ push できないセッションだけ、フォークのブランチから題と本文だけのコミットを `pr/<ブランチ名>` へ push して PR を作る（`.github/workflows/upstream-pr.yml`）。
 
 ## 8. リファクタ
 

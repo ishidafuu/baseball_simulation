@@ -164,4 +164,20 @@ import { decisionRefs, gameSummary } from '../../server/recordedViews.mjs';
   assert.ok(JSON.stringify(gameSummary(games[0])).length < 400, '一覧の1試合が重い');
 }
 
-console.log('online-read-cache-check PASS（読むだけの窓口の覚え・前回のビュー・試合一覧の数と勝敗投手）');
+// ビューの部分（`viewPart`）: ランキング（版付き）は版が上がれば取り直す。セットの選手（見分け `sig` 付き）は版に関係なく使い回し、
+// 見分けが替われば取り直す（src/online/useRead.js の useViewPart）
+{
+  const cache = createReadCache();
+  let loads = 0;
+  const load = async () => ({ value: ++loads });
+  await cache.get('viewPart', { part: 'packs', sig: 'a' }, 1, load);
+  assert.equal(cache.peek('viewPart', { part: 'packs', sig: 'a' }, 2)?.value, 1, 'セットの選手を版が上がるたびに取り直す');
+  await cache.get('viewPart', { part: 'packs', sig: 'a' }, 3, load);
+  assert.equal(loads, 1);
+  await cache.get('viewPart', { part: 'packs', sig: 'b' }, 3, load);
+  assert.equal(loads, 2, '並んでいるセットが替わったのに前の選手を使った');
+  await cache.get('viewPart', { part: 'careerLeaders', revision: 3 }, 3, load);
+  assert.equal(cache.peek('viewPart', { part: 'careerLeaders', revision: 3 }, 4), undefined, 'ランキングを版が上がっても使い回した');
+}
+
+console.log('online-read-cache-check PASS（読むだけの窓口の覚え・ビューの部分の覚え・前回のビュー・試合一覧の数と勝敗投手）');

@@ -60,6 +60,8 @@ import jp.icenorth.baseball.shared.rosterCounts
 import jp.icenorth.baseball.shared.contractColumns
 import jp.icenorth.baseball.shared.positionLabel
 import jp.icenorth.baseball.shared.at
+import jp.icenorth.baseball.shared.packAges
+import jp.icenorth.baseball.shared.withPackPlayers
 import jp.icenorth.baseball.shared.bool
 import jp.icenorth.baseball.shared.int
 import jp.icenorth.baseball.shared.list
@@ -165,13 +167,13 @@ fun packStartText(joinsAt: String?, estimated: Boolean): String {
 /** 途中参加の初期メンバー選択。選んだ時点で保存する（pack 命令。締め切りは無い） */
 @Composable
 private fun PendingPack(model: AppViewModel, raw: JsonObject, pending: JsonObject, onHome: () -> Unit, scroll: ScrollState) {
-    val packs = pending.at("packs").list().mapNotNull { it.obj() }
+    val summaries = pending.at("packs").list().mapNotNull { it.obj() }
     val chosen = pending.at("chosen").str()
-    val chosenName = packs.firstOrNull { it.at("id").str() == chosen }?.at("name").str()
+    val chosenName = summaries.firstOrNull { it.at("id").str() == chosen }?.at("name").str()
     val waiting = packWaiting(raw)
     // ⚠ 年齢の幅は**並んでいるセットから数える**（Web 版の `packAgeRange` と同じ）。セットの版で
     //    幅が違い（版1・版2は19〜24歳、版3は19〜32歳）、決め打ちの「19〜24歳」が版3で残った
-    val ages = packs.flatMap { it.at("players").list() }.mapNotNull { it.at("age").int() }
+    val ages = packAges(summaries)
     val ageRange = if (ages.isEmpty()) "19〜24" else "${ages.min()}〜${ages.max()}"
     // 選び終えた後に「セットを選び直す」を押したか
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -183,6 +185,10 @@ private fun PendingPack(model: AppViewModel, raw: JsonObject, pending: JsonObjec
         PackReady(model, raw, waiting, onHome) { choosing = true }
         return
     }
+    // ⚠ 軽いビューのセットは要約だけ（選手は開いたときに取りに行く。`rememberViewPart`）。
+    //    選び終えた画面（上の PackReady）では取りに行かない（試合が進んで版が上がるたびに読み直すことになる）
+    val packPart = rememberViewPart(model, raw, "pendingPacks")
+    val packs = withPackPlayers(summaries, packPart.items)
     if (waiting != null) {
         OutlinedButton(onClick = { choosing = false }) { Text("選び直さずに戻る") }
     }
@@ -213,7 +219,7 @@ private fun PendingPack(model: AppViewModel, raw: JsonObject, pending: JsonObjec
     ) {
         Muted(if (chosenName != null) "いま選んでいるのは「$chosenName」です。キャンプまでは何度でも選び直せます。" else "まだ選んでいません。決めずにキャンプを迎えると、1つ目のセットになります。")
     }
-    PackPicker(model, packs, chosen, scroll, packOpen, { packOpen = it }) { id ->
+    PackPicker(model, packs, packPart, chosen, scroll, packOpen, { packOpen = it }) { id ->
         model.command("pack", Commands.pack(id), done = "初期メンバーを選びました") { choosing = false }
     }
 }
@@ -447,7 +453,9 @@ private fun PhasePanel(model: AppViewModel, raw: JsonObject, phase: JsonObject, 
     val setPlan: (JsonObject) -> Unit = { next -> if (editing != null) model.phaseDraft = editing.copy(plan = next, dirty = true) }
     val plan = shown
     val ready = submission?.at("ready").bool() == true
-    val packs = phase.at("packs").list().mapNotNull { it.obj() }
+    // ⚠ 軽いビューのセットは要約だけ（選手は開いたときに取りに行く。`rememberViewPart`）
+    val packPart = rememberViewPart(model, raw, "packs")
+    val packs = withPackPlayers(phase.at("packs").list().mapNotNull { it.obj() }, packPart.items)
     val isPack = plan["packId"] != null || phase["packs"] != null
     val ageOutlook = remember(raw) { ageOutlookOf(raw) }
 
@@ -465,7 +473,7 @@ private fun PhasePanel(model: AppViewModel, raw: JsonObject, phase: JsonObject, 
                     // ⚠ 選んだらその場で保存する（途中参加の初期メンバー選択と同じく、押せば保存される）。
                     //    以前は手続きのタブでは未保存の編集になるだけで、「選択中」と出ても保存されず、
                     //    そのまま離れると締め切りで標準案のセットになった。決定済みなら決定のまま出し直す
-                    PackPicker(model, packs, plan.at("packId").str(), scroll, packOpen, { packOpen = it }) { id ->
+                    PackPicker(model, packs, packPart, plan.at("packId").str(), scroll, packOpen, { packOpen = it }) { id ->
                         val name = packs.firstOrNull { it.at("id").str() == id }?.at("name").str().orEmpty()
                         // 初期メンバー選択は任せられない（任せ方の分野が無い）。念のため読むだけのときは送らない
                         if (editing != null) submit(
@@ -607,6 +615,7 @@ private fun packLine(pack: JsonObject): String {
 private fun PackPicker(
     model: AppViewModel,
     packs: List<JsonObject>,
+    part: ViewPart,
     chosen: String?,
     scroll: ScrollState,
     open: String?,
@@ -633,6 +642,10 @@ private fun PackPicker(
             opened.at("feature").str()?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall) }
             Muted(packLine(opened))
             Button(onClick = { onChoose(id); close() }, enabled = id != chosen, modifier = Modifier.fillMaxWidth()) { Text(if (id == chosen) "選択中" else "このセットにする") }
+            // ⚠ 選手を取りに行っている間（軽いビュー。`rememberViewPart`）は読み込み中を出す
+            if (opened["players"] == null) {
+                if (part.failure != null) LoadFailed(part.failure, onRetry = part.retry) else Muted("選手を読み込み中…")
+            }
             opened.at("players").list().mapNotNull { it.obj() }.forEach { p ->
                 PlayerSummary(p, { model.openPlayer = it }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

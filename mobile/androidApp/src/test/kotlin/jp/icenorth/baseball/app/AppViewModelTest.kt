@@ -42,6 +42,7 @@ class AppViewModelTest {
     @Before fun prepare() {
         app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("online", 0).edit().clear().commit()
+        app.getSharedPreferences("crash", 0).edit().clear().commit()
     }
 
     @After fun cleanup() {
@@ -373,6 +374,29 @@ class AppViewModelTest {
         until { presenced.isCompleted && reads.get() == 2 && !model.refreshing }
         idle()
         assertEquals(2, reads.get())
+    }
+
+    /** 前に落ちたときの記録（CrashLog）は、戻ってきたときに送って消す（リーグ管理の「画面のエラー」） */
+    @Test fun pendingCrashIsSentOnceAndForgotten() {
+        val reported = java.util.concurrent.atomic.AtomicInteger()
+        create { action ->
+            when (action) {
+                "login" -> AUTH
+                "view" -> VIEW_1
+                "clientError" -> """{"ok":true,"kept":true}""".also { reported.incrementAndGet() }
+                else -> "{}"
+            }
+        }
+        val crash = CrashLog.describe(IllegalStateException("テストで落ちた"), "main")
+        assertEquals("crash", crash["kind"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content })
+        CrashLog.save(app, crash)
+        login()
+        model.resumed()
+        until { reported.get() == 1 && CrashLog.pending(app) == null }
+        // 2回目は送らない（消したので）
+        model.resumed()
+        idle()
+        assertEquals(1, reported.get())
     }
 
     @Test fun responseFromLoggedOutUserCannotFillTheNextUsersReadCache() {

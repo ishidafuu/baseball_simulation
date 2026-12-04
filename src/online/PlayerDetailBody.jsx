@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { abilityRows, ABILITY_HELP, abilityBarPercent } from './playerInfo.js';
 import { statGroup, formatStat } from './statsView.js';
-import { POS } from './api.js';
+import { POS, POS_FULL } from './api.js';
 import { getZoneProfile, zoneHeatmap } from '../game/batterZone.js';
 import { getAbilityRank, getRankColor } from '../utils/constants.js';
 import { teamLabelText } from './gameText.js';
@@ -223,6 +223,7 @@ export default function PlayerDetailBody({ player, shown, periodLabel, lookTeam 
         {isPitcher
           ? [pitchingStats, battingStats]
           : [battingStats, pitchingStats]}
+        <SlotLines slots={shown?.slots} />
       </section>
 
       <section className="online-detail-section">
@@ -274,6 +275,46 @@ export default function PlayerDetailBody({ player, shown, periodLabel, lookTeam 
           )}
         </div>
       </section>
+    </>
+  );
+}
+
+// 守備位置の並び（捕手から右翼、最後に DH）
+const SLOT_POS = ['catcher', 'first', 'second', 'third', 'short', 'left', 'center', 'right', 'dh'];
+const slotPosName = (pos) => (pos === 'dh' ? '指名打者' : POS_FULL[pos] || pos);
+/**
+ * 打順・守備位置ごとの試合数（期間ごと。サーバーの `slots`。いしだ 2026-12-03「どの打順で試合したか、
+ * どのポジションを守ったかも、通算成績として残して」）。記録を始めた 2026-12-03 より前の試合は入らない。
+ * 無ければ何も出さない。多い順に並べ、1つの試合で2つの位置を守れば両方に1ずつ数える
+ */
+export function SlotLines({ slots }) {
+  if (!slots) return null;
+  const orders = Object.entries(slots.order || {})
+    .map(([k, n]) => [Number(k), n])
+    .filter(([k, n]) => k >= 1 && k <= 9 && n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const positions = Object.entries(slots.pos || {})
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || SLOT_POS.indexOf(a[0]) - SLOT_POS.indexOf(b[0]));
+  if (!orders.length && !positions.length) return null;
+  return (
+    <>
+      <dl className="online-slot-lines" aria-label="打順・守備位置ごとの試合数">
+        {orders.length > 0 && (
+          <div>
+            <dt>打順</dt>
+            <dd>{orders.map(([k, n]) => `${k}番 ${n}試合`).join('・')}</dd>
+          </div>
+        )}
+        {positions.length > 0 && (
+          <div>
+            <dt>守備</dt>
+            <dd>{positions.map(([k, n]) => `${slotPosName(k)} ${n}試合`).join('・')}</dd>
+          </div>
+        )}
+      </dl>
+      {/* ⚠ 数え始めたのは 2026-12-03 の更新から。上の「試合」はそれより前も数えるので、合わなく見えないように断る */}
+      <p className="online-slot-note">打順・守備は数え始めてからの試合だけ</p>
     </>
   );
 }

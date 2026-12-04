@@ -23,7 +23,9 @@
 export const VIEW_CONTRACT = {
   view: [
     // 画面
-    { path: 'careerLeaders', live: true, why: '通算成績ランキング' },
+    // ⚠ 通算成績ランキングはアプリが `lite=1` で受け取る軽いビューには無い（`viewPart` で取りに行く。src/online/viewParts.js）。
+    //    ここは lite を付けない全部の形（古いアプリ）で確かめている
+    { path: 'careerLeaders', live: true, why: '通算成績ランキング（古いアプリはビューから、新しいアプリは viewPart で読む）' },
     { path: 'chronicle.proDrafted[].round', when: 'offseason', why: 'プロ入りした選手の指名順位（「4位」）' },
     { path: 'chronicle.proDrafted[].ikusei', when: 'elsewhere', why: '育成指名（「育成2位」。育成で指名された選手にだけ付く）' },
     { path: 'lastCamp', live: true, why: 'キャンプの結果（キャンプの前は null で載る）' },

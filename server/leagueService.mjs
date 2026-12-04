@@ -1,4 +1,5 @@
 import { tickHealth } from '../src/online/tickHealth.js';
+import { cleanReport, addClientError, projectClientErrors, emptyClientErrors } from './clientErrors.mjs';
 import { isLiveSession, withLogin, withLogout } from './sessions.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { applyJoin, applyProfile } from '../src/online/membership.js';
@@ -47,6 +48,7 @@ import {
   projectTransactions,
 } from './projection.mjs';
 import { saveLineup } from './lineupCommand.mjs';
+import { isLazyPart, viewPartOf } from '../src/online/viewParts.js';
 import { touchPresence } from './social.mjs';
 import { setStarterPick } from './starterPicks.mjs';
 import {
@@ -214,6 +216,24 @@ export class LeagueService {
       };
     return view;
   }
+  /**
+   * ビューのうち「開いたときに取りに行く」部分（`src/online/viewParts.js`）。軽いビュー（`lite=1`）で外した
+   * 通算成績ランキングなどを、その画面を開いたときに読む。返事は `{ part, revision, value }`。
+   * ⚠ 中身は `view` と同じ（その人の保存済みのビューの同じ項目）。版の門番も `view` と同じに通す
+   */
+  async viewPart(userId, sessionId, part) {
+    requireOnline(isLazyPart(part), '読めない項目です', 400);
+    if (this.store.readViewPart) {
+      const stored = await this.store.readViewPart(userId, part);
+      // 版が今のサーバーと同じときだけ近道する（違えば下の `view` が門番を通す）
+      if (stored && stored.schema === ONLINE_SCHEMA && sameEngine(stored.engineVersion))
+        return { part, revision: stored.revision ?? null, value: stored.value ?? null };
+    }
+    const view = await this.view(userId, sessionId);
+    requireOnline(!view.versionMismatch, '新しい形への移行が必要です', 409, 'version');
+    requireOnline(!view.setupRequired && !view.joinRequired, 'このリーグの参加者ではありません', 403);
+    return { part, revision: view.revision ?? null, value: viewPartOf(view, part) ?? null };
+  }
   /** 参加者の一覧。リーグがあればそちらを正本にする */
   memberIds(bundle) {
     const inLeague = (bundle?.league?.members || []).map((m) => m.userId);
@@ -252,7 +272,7 @@ export class LeagueService {
       //    おるすばんを解いたときの編成だけで、選手・試合の索引には載らない（球団の索引は保存側が
       //    いつも作り直す）。付けないと、ログインのたびに保存側が全試合をなめて索引を作り直していた
       return { value: { sessionId }, archiveUnchanged: true };
-    });
+    }, { label: 'login' });
   }
   /**
    * 画面を開いた・アプリに戻ったことを知らせる（最後に来た時刻とおるすばん。改善案 A3）。
@@ -277,7 +297,7 @@ export class LeagueService {
         return { value: { ok: true, returned: true }, archiveUnchanged: true };
       }
       return { value: { ok: true }, archiveUnchanged: true };
-    });
+    }, { label: 'presence' });
   }
   /** 取引の記録（トレード・退団・入団）。⚠ 芯にあるので軽い読みで足りる */
   async transactions(userId, query) {
@@ -331,7 +351,7 @@ export class LeagueService {
       else delete bundle.sessions[userId];
       // ⚠ セッションを消すだけで、記録の索引は変わらない（`login` と同じ）
       return { value: { ok: true }, archiveUnchanged: true };
-    });
+    }, { label: 'logout' });
   }
   /**
    * 招待リンク（`server/invites.mjs`）。管理者が作る・一覧・取り消し。
@@ -362,7 +382,15 @@ export class LeagueService {
     requireOnline(userId === this.adminId, '自動進行の点検は管理者だけが見られます', 403);
     assertLiveSession(bundle, userId, sessionId);
     const l = bundle.league;
-    const seen = (await this.store.readTickStatus?.()) || { lastTickAt: null, unsupported: true };
+    const [read, timings] = await Promise.all([
+      this.store.readTickStatus?.(),
+      // 処理時間の記録（`server/storage/timings.mjs`）。読めなくても点検そのものは出す
+      (async () => this.store.readTimings?.() ?? null)().catch((error) => {
+        console.error('online timings read failed:', error.message);
+        return null;
+      }),
+    ]);
+    const seen = read || { lastTickAt: null, unsupported: true };
     const state = {
       now: this.clock(),
       lastTickAt: seen.lastTickAt || null,
@@ -373,7 +401,7 @@ export class LeagueService {
       phaseDeadline: l?.phase?.deadline ?? null,
       error: l?.error ?? null,
     };
-    return { ...state, health: tickHealth(state) };
+    return { ...state, health: tickHealth(state), timings };
   }
   async inviteCommand(userId, sessionId, body) {
     return this.store.transaction((bundle) => {
@@ -388,7 +416,7 @@ export class LeagueService {
         value: { ...value, invites: inviteList(bundle, now) },
         archiveUnchanged: true,
       };
-    });
+    }, { label: 'invite' });
   }
   /** 招待リンクを開いたとき（ログイン前）。まだ使えるかだけ返す */
   async checkInvite(token) {
@@ -413,7 +441,7 @@ export class LeagueService {
     const claim = await this.store.transaction((bundle) => ({
       value: claimInvite(bundle, token, this.clock()),
       archiveUnchanged: true,
-    }));
+    }), { label: 'invite' });
     let userId;
     try {
       userId = await createAccount();
@@ -423,7 +451,7 @@ export class LeagueService {
           finishInvite(bundle, token, claim, null, this.clock())
             ? { value: null, archiveUnchanged: true }
             : { unchanged: true, value: null },
-        )
+        { label: 'invite' })
         .catch(() => console.error('online: 招待の押さえを外せませんでした'));
       throw error;
     }
@@ -434,7 +462,7 @@ export class LeagueService {
         await this.store.transaction((bundle) => {
           finishInvite(bundle, token, claim, userId, this.clock());
           return { value: null, archiveUnchanged: true };
-        });
+        }, { label: 'invite' });
         break;
       } catch (error) {
         if (attempt >= 4 || error?.code !== 'busy') {
@@ -911,7 +939,7 @@ export class LeagueService {
           ? { archiveUnchanged: true }
           : {}),
       };
-    }, { full: FULL_COMMANDS.has(command?.type) });
+    }, { full: FULL_COMMANDS.has(command?.type), label: command?.type });
   }
   /**
    * 選手（`TEAMS_DATA`）を触る命令を、`loadLeagueWorld` → `fn(engine)` → `captureLeagueWorld` で囲む。
@@ -1085,6 +1113,66 @@ export class LeagueService {
           revision: bundle.league.revision,
         },
       };
-    }, { full: true });
+    }, { full: true, label: 'tick' });
+  }
+
+  // ── 参加者の画面のエラー（監査 2026-12-04 B5。`server/clientErrors.mjs`） ──────────
+  // ⚠ 保存先が列を持たない（ローカル・検査）ときは、このサービスの中に覚えておくだけ
+  async readClientErrorState(options) {
+    if (!this.store.readClientErrors)
+      return { stored: this.clientErrorMemory || emptyClientErrors() };
+    return this.store.readClientErrors(options);
+  }
+  async writeClientErrorState(state) {
+    if (!this.store.writeClientErrors) {
+      this.clientErrorMemory = state;
+      return;
+    }
+    await this.store.writeClientErrors(state);
+  }
+  /**
+   * 画面のエラーを1件受け取る（本人の確かめは窓口で済ませてある。ここではリーグの参加者・管理者かを見る）。
+   * ⚠ **失敗しても送った側にエラーを返さない**（エラーの報告がまたエラーになって、送り直しを繰り返さない）。
+   *    上限を越えた・中身が無い・列がまだ無い・参加者でない（抜けた人）は、黙って捨てる
+   * ⚠ 参加者かは芯の軽い読みで見る（世界は読まない。報告は1人1時間に20回までなので重くならない）
+   */
+  async reportClientError(userId, body) {
+    const report = cleanReport(body);
+    if (!report) return { ok: true, kept: false };
+    try {
+      const bundle = this.store.readLight
+        ? (await this.store.readLight()).bundle
+        : await this.store.read();
+      const members = bundle.league?.members || this.members;
+      if (userId !== this.adminId && !members.some((m) => m.userId === userId))
+        return { ok: true, kept: false };
+      const current = await this.readClientErrorState();
+      if (current.unsupported) return { ok: true, kept: false };
+      const { accepted, state } = addClientError(current.stored, report, {
+        userId,
+        now: this.clock(),
+      });
+      if (!accepted) return { ok: true, kept: false };
+      await this.writeClientErrorState(state);
+      return { ok: true, kept: true };
+    } catch (error) {
+      console.error('online client error note failed:', error.message);
+      return { ok: true, kept: false };
+    }
+  }
+  /** 画面のエラーの一覧（管理者だけ。リーグ管理）。`{ clear: true }` で消す */
+  async clientErrors(userId, sessionId, { clear = false } = {}) {
+    const bundle = this.store.readLight
+      ? (await this.store.readLight()).bundle
+      : await this.store.read();
+    requireOnline(userId === this.adminId, '画面のエラーは管理者だけが見られます', 403);
+    assertLiveSession(bundle, userId, sessionId);
+    let current = await this.readClientErrorState({ force: true });
+    if (current.unsupported) return { unsupported: true, total: 0, since: null, items: [] };
+    if (clear) {
+      current = { stored: emptyClientErrors() };
+      await this.writeClientErrorState(current.stored);
+    }
+    return projectClientErrors(current.stored, bundle.league?.members || this.members);
   }
 }

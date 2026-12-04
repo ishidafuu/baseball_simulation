@@ -4,14 +4,14 @@
 // `makeStage` で場面の用意（動き・カメラ・ユニフォームの色）をし、`paintFrame` が時間 t の絵を描く。
 // 重ねる順: 球場（描き置き）→ スコアボードの字 → 客席のフラッシュ → 土ぼこり → 球の影 →
 // 人（奥から）→ 球と尾 → 打った瞬間の光・花火 →
-// 画面に貼る物（四隅の暗がり・右上の見取り図・打者の名札・点の「+1」・文字の帯）。
+// 画面に貼る物（四隅の暗がり・打者の名札・点の「+1」・文字の帯）。
 //
 // ⚠ 動きの中身は `playMotion.js`、カメラは `motionCamera.js`、姿勢は `motionPose.js` が決める。
 //    ここと `motionFigure.js`・`motionStadium.js` は描くだけ（React を知らない。検査や見本からも呼べる）。
 // ============================================================
 import { hash, rng } from './rng.js';
 import { shade } from './art.js';
-import { motionOf, sample, BASES, CONTACT, PITCH_RELEASE } from './playMotion.js';
+import { motionOf, sample, CONTACT, PITCH_RELEASE } from './playMotion.js';
 import { cameraTrack, cameraAt, replayTrack, project, figureM, WORLD_W, WORLD_H, VIEW_W, VIEW_H, FIGURE_M } from './motionCamera.js';
 import { actorsAt, holderAt, batterBoxOf } from './motionPose.js';
 import { drawFigure, kitOf } from './motionFigure.js';

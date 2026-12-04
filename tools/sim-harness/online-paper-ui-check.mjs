@@ -1,5 +1,5 @@
 // PC のスポーツ新聞（`src/online/SportsPaper.jsx`）を実画面で開く。
-// 配布HTML（dist/index.html）を開き、通信はこの検査の中のリーグへつなぐ（`lib/serviceRoute.mjs`）。
+// オンラインの配布HTML（dist/online.html）を開き、通信はこの検査の中のリーグへつなぐ（`lib/serviceRoute.mjs`）。
 //
 // 見ること:
 //  - ホームのリーグ順位の見出しの右に「スポーツ新聞」ボタンがあり、見出しの高さが変わらない
@@ -9,6 +9,8 @@
 //  - 全国紙に切り替えられる（題字が NEXT STAGE、1部戦線・2部戦線）
 //  - 紙面の文に「null」「undefined」「NaN」が出ない
 //  - Esc で閉じる
+//  - NPB の注目選手がいない日（開幕から12日）は4面が無い。いる日（ビューの `proWatch` を足して見る）は
+//    4面「スカウト面」が地元紙・全国紙に出て、名前を押すと選手の詳細が開く（他球団の選手も）
 // PAPER_SHOTS=<dir> を付けると各面の画面写真を書き出す（目で確かめる用）。
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -75,6 +77,7 @@ try {
   await checkText('地元紙3面');
   assert.equal(await paper.locator('.paper-box').count(), 2, '3面の成績表が2球団ぶん無い');
   if (shots) await p.screenshot({ path: join(shots, 'paper-local-3.png') });
+  assert.equal(await tab('4面').count(), 0, '注目選手のいない日に4面が出た');
   // 全国紙
   await tab('全国紙').click();
   await paper.locator('.paper-front').waitFor();
@@ -86,6 +89,52 @@ try {
   await p.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await p.evaluate(() => document.documentElement.scrollHeight), pageHeight, '閉じたあとホームの高さが変わった');
+
+  // 4面（スカウト面）。注目は5月から出るので、ビューに足して見る（行の形はサーバーの `proWatchList` と同じ）
+  {
+    const league = (await fixture.store.read()).league;
+    const own = Object.keys(league.game.teams).find((n) => league.members.some((m) => m.teamName === n));
+    const other = Object.keys(league.game.teams).find((n) => n !== own);
+    const pick = (team, pos) => league.game.teams[team].players.find((x) => (pos === 'pitcher') === (x.position === 'pitcher'));
+    const [a, b, c] = [pick(own, 'pitcher'), pick(own, 'batter'), pick(other, 'batter')];
+    const proWatch = [
+      { id: a.id, name: a.name, team: own, npb: '西武', level: 'watch', pos: a.position, age: a.age, throws: 'left', good: ['velo:148', 'breaking'], weak: 'control', band: 'mid' },
+      { id: b.id, name: b.name, team: own, npb: '中日', level: 'hot', pos: b.position, age: b.age, good: ['speed', 'defense'], band: 'top' },
+      { id: c.id, name: c.name, team: other, npb: 'ロッテ', level: 'hot', pos: c.position, age: c.age, bats: 'left', good: ['power'], weak: 'meet', band: 'dev' },
+    ];
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await routeToService(ctx, fixture, { patch: (v, action) => (action === 'view' && v?.teamName ? { ...v, proWatch } : v) });
+    await ctx.route(`${base}/online`, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+    const q = await ctx.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(`${base}/online`);
+    await q.locator('.online-standings-head').getByRole('button', { name: 'スポーツ新聞' }).click();
+    const d2 = q.locator('.online-paper-dialog');
+    const paper2 = d2.locator('.online-paper');
+    await paper2.locator('.paper-masthead').waitFor();
+    assert.match(await paper2.locator('.paper-index').innerText(), /4面 スカウト通信/, '目次に4面が無い');
+    const tab2 = (name) => d2.getByRole('tab', { name, exact: true });
+    for (const kind of ['地元紙', '全国紙']) {
+      await tab2(kind).click();
+      await tab2('4面').click();
+      await paper2.locator('.paper-scout').waitFor();
+      const text = await paper2.innerText();
+      for (const bad of ['null', 'undefined', 'NaN']) assert.ok(!text.includes(bad), `${kind}4面に「${bad}」が出た:\n${text}`);
+      assert.match(text, /NPB スカウト通信/);
+      assert.equal(await paper2.locator('.paper-scout-table tbody tr').count(), 3, `${kind}4面の一覧が3人でない`);
+      assert.equal(await paper2.locator('.paper-scout-notes .paper-article').count(), 3, `${kind}4面のスカウト評が3人でない`);
+      if (kind === '地元紙') assert.equal(await paper2.locator('.paper-scout-table tbody tr').first().getAttribute('class'), 'is-mine', '地元紙で自球団の選手が先頭でない');
+      if (shots) await q.screenshot({ path: join(shots, `paper-${kind === '地元紙' ? 'local' : 'national'}-4.png`) });
+    }
+    // 他球団の選手の名前を押すと詳細が開く
+    await paper2.locator('.paper-scout-table').getByRole('button', { name: `${c.name}の選手情報を見る` }).click();
+    await q.getByRole('dialog', { name: new RegExp(c.name) }).waitFor({ timeout: 10000 });
+    if (shots) {
+      await q.waitForTimeout(800);
+      await q.screenshot({ path: join(shots, 'paper-scout-player.png') });
+    }
+    await ctx.close();
+  }
   assert.deepEqual(errors, [], `画面の例外: ${errors.join('\n')}`);
   console.log('online-paper-ui-check: OK');
 } catch (e) {

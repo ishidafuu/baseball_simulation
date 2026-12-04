@@ -141,13 +141,6 @@ export function liveBoard(scenes) {
 /** 投球回（アウトの数 → 「5回1/3」） */
 export const inningsText = (outs) => `${Math.floor(outs / 3)}${['', '⅓', '⅔'][outs % 3]}回`;
 
-/** 投手のこの試合の成績の1行 */
-export function pitcherLine(p) {
-  if (!p) return '';
-  if (!p.faced && !p.outs) return 'この打者から登板';
-  return `${inningsText(p.outs)}　被安打${p.hits}　奪三振${p.strikeouts}　四死球${p.walks}　失点${p.runs}`;
-}
-
 /** 打者のこの試合の成績の1行（打席の前なら「第3打席」を付ける） */
 export function batterLine(b, upcoming) {
   if (!b) return '';

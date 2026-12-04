@@ -130,11 +130,15 @@ export default function PlayMotion({ game, scene, before, runners = null, speed 
       fadeFrom.height = height;
       fadeFrom.getContext('2d')?.drawImage(canvas, 0, 0);
     }
-    if (canvas.width !== width || canvas.height !== height) {
+    const resized = canvas.width !== width || canvas.height !== height;
+    if (resized) {
       canvas.width = width;
       canvas.height = height;
     }
     if (fresh) clock.current = { stage, replay: replayKey, slow: replay, t: from, done: false, fadeFrom };
+    // ⚠ 溶かしている途中で大きさが変わったら（窓の大きさ・スマホの向き）、前の絵は古い大きさなので捨てる。
+    //    残すと左上にずれた絵が重なる（監査 2026-12-03）
+    else if (resized) clock.current.fadeFrom = null;
     const c = clock.current;
     const paint = (t) => {
       paintFrame(ctx, stage, stadium, t, width, { replay });

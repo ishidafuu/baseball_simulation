@@ -1,5 +1,5 @@
 // ============================================================
-// 画面検査のブラウザの起動と、配布HTML（dist/index.html）の読み込み。
+// 画面検査のブラウザの起動と、オンラインの配布HTML（dist/online.html）の読み込み。
 //
 // - ブラウザは Playwright のものを使う。別のものを使うときは
 //   `PLAYWRIGHT_CHROME_CHANNEL`（chrome など、入っている Chrome の版）か
@@ -54,7 +54,11 @@ export async function launchBrowser({ headless = true } = {}) {
   return browser;
 }
 
-/** 配布HTML（先に `npm run build`）の中身 */
+/**
+ * オンラインの配布HTML（先に `npm run build`）の中身。
+ * ⚠ 一人用は別の `dist/index.html`（一人用の検査は `lib/singleplayer.mjs` が開く）。
+ *    オンラインの検査は `/online` へこれを返す（本番の vercel.json の rewrites と同じ）
+ */
 export function distHtml() {
-  return readFile(new URL('../../../dist/index.html', import.meta.url), 'utf8');
+  return readFile(new URL('../../../dist/online.html', import.meta.url), 'utf8');
 }

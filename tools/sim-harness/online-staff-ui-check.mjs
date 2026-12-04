@@ -1,5 +1,5 @@
 // 指導者（監督・コーチ）の画面（`src/online/StaffPage.jsx`）を実画面で操作する。
-// 配布HTML（dist/index.html）を開き、通信はこの検査の中のリーグへつなぐ
+// オンラインの配布HTML（dist/online.html）を開き、通信はこの検査の中のリーグへつなぐ
 // （`lib/serviceRoute.mjs`。サーバーもシーズンの進行も要らない）。
 //   npm run build && node tools/sim-harness/online-staff-ui-check.mjs
 //

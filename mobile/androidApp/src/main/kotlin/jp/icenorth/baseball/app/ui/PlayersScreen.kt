@@ -168,7 +168,7 @@ internal fun DiagnosisCard(d: TeamDiagnosis, onOpenPlan: (String) -> Unit, onOpe
 internal fun StaffReportCard(r: StaffReport, onOpenTactics: () -> Unit, onOpenDeal: (StaffTradeIdea) -> Unit) {
     Section("編成会議（${r.games}試合の時点）") {
         Text(
-            "スタッフが${r.every}試合ごとに、裏で作戦を替えた試合を戦わせて比べ、CPU球団が今受けるトレードを探しています。本物の試合・成績には何も残りません。",
+            "スタッフが${r.every}試合ごとに、裏で作戦を替えた試合を戦わせて比べ、調べた時点でCPU球団が受けるトレードを探しています（その後の試合で変わることがあります）。本物の試合・成績には何も残りません。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -499,7 +499,13 @@ internal fun TeamLineupCard(lineup: JsonObject, roster: List<JsonObject>, onPlay
  */
 @Composable
 internal fun CareerRanking(model: AppViewModel, view: LeagueView, raw: JsonObject) {
-    val boards = raw.at("careerLeaders").list().mapNotNull { it.obj() }
+    val part = rememberViewPart(model, raw, "careerLeaders")
+    val boards = part.items
+    if (boards == null) {
+        if (part.failure != null) LoadFailed(part.failure, onRetry = part.retry, Modifier.padding(16.dp))
+        else Muted("読み込み中…", Modifier.padding(16.dp))
+        return
+    }
     if (boards.isEmpty()) {
         Muted("まだ集計がありません。", Modifier.padding(16.dp))
         return
@@ -511,6 +517,8 @@ internal fun CareerRanking(model: AppViewModel, view: LeagueView, raw: JsonObjec
     fun text(v: Double?): String = formatStat(format, v)
     Column(Modifier.fillMaxSize()) {
         ChipTabs(boards.map { it.at("id").str().orEmpty() to it.at("label").str().orEmpty() }, board.at("id").str().orEmpty(), { selected = it })
+        // 読み直しに失敗しても前の答えは出したまま、上に知らせとやり直しを出す（古い順位のまま黙って出さない）
+        part.failure?.let { LoadFailed(it, onRetry = part.retry, Modifier.padding(horizontal = 16.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Muted("リーグ全球団の選手の、このリーグを始めてからの合計です（今季を含む・退団・引退した選手も灰色で残ります）。" + (board.at("qualified").str()?.let { " $it" } ?: ""))
             val rows = board.at("rows").list().mapNotNull { it.obj() }
@@ -546,7 +554,13 @@ internal fun CareerRanking(model: AppViewModel, view: LeagueView, raw: JsonObjec
 /** 能力ランキング（リーグ全球団の中の並び。球団ごとの表では作れない） */
 @Composable
 internal fun AbilityRanking(model: AppViewModel, view: LeagueView, raw: JsonObject) {
-    val boards = raw.at("abilityLeaders").list().mapNotNull { it.obj() }
+    val part = rememberViewPart(model, raw, "abilityLeaders")
+    val boards = part.items
+    if (boards == null) {
+        if (part.failure != null) LoadFailed(part.failure, onRetry = part.retry, Modifier.padding(16.dp))
+        else Muted("読み込み中…", Modifier.padding(16.dp))
+        return
+    }
     if (boards.isEmpty()) {
         Muted("まだ集計がありません。", Modifier.padding(16.dp))
         return
@@ -559,6 +573,8 @@ internal fun AbilityRanking(model: AppViewModel, view: LeagueView, raw: JsonObje
     var ownOnly by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         ChipTabs(boards.map { it.at("id").str().orEmpty() to it.at("label").str().orEmpty() }, board.at("id").str().orEmpty(), { selected = it })
+        // 読み直しに失敗しても前の答えは出したまま、上に知らせとやり直しを出す（古い順位のまま黙って出さない）
+        part.failure?.let { LoadFailed(it, onRetry = part.retry, Modifier.padding(horizontal = 16.dp)) }
         Box(Modifier.padding(horizontal = 16.dp)) { ChoiceRow(listOf("all" to "リーグ全体", "own" to "自球団だけ"), if (ownOnly) "own" else "all") { ownOnly = it == "own" } }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             val ranked = board.at("rows").list().mapNotNull { it.obj() }.withIndex().filter { !ownOnly || it.value.at("team").str() == view.teamName }

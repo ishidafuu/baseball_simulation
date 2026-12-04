@@ -80,11 +80,15 @@ export const nextAdvanceText = (view) =>
 // ひらがな・カタカナ・漢字を含むか（サーバーの断りの文か、配信の仕組みの英語の文かを分ける）
 const JAPANESE_TEXT = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
+// ⚠ ビューと命令の返事は軽い形で受け取る（`lite=1`。通算成績ランキングなどは開いたときに取りに行く。
+//    `src/online/viewParts.js`・`useRead.js` の `useViewPart`）
+const LITE_ACTIONS = new Set(['view', 'command']);
+
 export async function api(action, auth, body, query = {}) {
   let response;
   try {
     response = await fetch(
-      `/api/online?${new window.URLSearchParams({ action, ...query })}`,
+      `/api/online?${new window.URLSearchParams({ action, ...query, ...(LITE_ACTIONS.has(action) ? { lite: '1' } : {}) })}`,
       {
         method: body ? 'POST' : 'GET',
         headers: {

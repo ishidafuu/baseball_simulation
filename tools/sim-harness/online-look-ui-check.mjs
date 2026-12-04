@@ -1,4 +1,4 @@
-// 新しい見た目の画面検査。配布HTML（dist/index.html）を開く。サーバー不要（先に vite build）。
+// 新しい見た目の画面検査。オンラインの配布HTML（dist/online.html）を開く。サーバー不要（先に npm run build）。
 //   npm run check:online:look-ui
 //
 // 見ること:
@@ -262,43 +262,31 @@ await withDeadline(
       // 実況の一言（要望 #17 の7）。結果が出たら、打席のある場面に出る
       if (await motion.locator('.online-live-flow li[data-now] b').evaluate((b) => !['走', '刺'].includes(b.textContent)))
         assert.equal(await motion.locator('[data-testid="live-call"]').count(), 1, '実況の一言が無い');
-      // リプレイ（要望 #17 の6）: 見どころだけを送り、本塁打・勝ち越し・好守のあとにスローで流れる
+      // スローのリプレイは無い（先方 Issue #24）: 見どころを送っても、スローの絵・「リプレイを飛ばす」は出ない
       await motion.getByRole('button', { name: '見どころだけ' }).click();
-      let replayed = false;
-      for (let i = 0; i < 14 && !replayed; i++) {
-        await motion.getByRole('button', { name: '次の打席 ▶' }).click();
-        // 勝負所の帯（要望 #17 の9）は打席の前に出る。写真だけ撮る（出る場面は試合しだい）
-        if (process.env.LOOK_SHOTS && (await motion.locator('[data-testid="live-clutch"]').count()))
-          await motion.screenshot({ path: `${process.env.LOOK_SHOTS}/motion-clutch.png` });
-        // 得点圏の数字（打者の紹介の下）。写真だけ撮る
-        if (process.env.LOOK_SHOTS && /得点圏/.test((await motion.locator('[data-testid="live-facts"]').allTextContents()).join('')))
-          await motion.screenshot({ path: `${process.env.LOOK_SHOTS}/motion-facts.png` });
-        const seen = await p
-          .waitForFunction(
-            () => {
-              const live = document.querySelector('.online-live[data-motion]');
-              if (live?.querySelector('canvas[data-replay]')) return 'replay';
-              // 結果が出て、リプレイの札が無いまま少し経った
-              return live?.querySelector('.online-live-telop:not([data-wait])') && !live.querySelector('canvas[data-replay]') && live.dataset.waited ? 'none' : (live && live.querySelector('.online-live-telop:not([data-wait])') ? ((live.dataset.waited = '1'), false) : false);
-            },
-            null,
-            { timeout: 25000, polling: 700 },
-          )
-          .then((h) => h.jsonValue());
-        await motion.evaluate((el) => delete el.dataset.waited);
-        // 今季N号のテロップ（要望 #17 の3段目）。写真だけ撮る（本塁打が出るかは試合しだい）
-        if (process.env.LOOK_SHOTS && (await motion.locator('[data-testid="live-milestone"]').count()))
-          await motion.screenshot({ path: `${process.env.LOOK_SHOTS}/motion-homer.png` });
-        if (seen === 'replay') {
-          replayed = true;
-          await p.waitForTimeout(1200);
-          if (process.env.LOOK_SHOTS) await motion.screenshot({ path: `${process.env.LOOK_SHOTS}/motion-replay.png` });
-          await motion.getByRole('button', { name: 'リプレイを飛ばす' }).click();
-          assert.equal(await motion.locator('canvas[data-replay]').count(), 0, 'リプレイを飛ばせない');
-        }
+      // ⚠ 見どころが4つより少ない試合もある（最後の見どころで「次の打席」は押せなくなる）
+      for (let i = 0; i < 4; i++) {
+        const next = motion.getByRole('button', { name: '次の打席 ▶' });
+        if (await next.isDisabled()) break;
+        await next.click();
+        await p.waitForTimeout(300);
+        assert.equal(await motion.locator('canvas[data-replay]').count(), 0, 'スローのリプレイが流れている');
+        assert.equal(await motion.getByRole('button', { name: 'リプレイを飛ばす' }).count(), 0, 'リプレイの札が残っている');
       }
-      assert.ok(replayed, '見どころを送ってもリプレイが流れない');
       await motion.getByRole('button', { name: '見どころだけ' }).click();
+      // 見出しの上のスコアボード（先方 Issue #24）: 回を押すと、その回の打席だけを送る。もう一度押すと全部に戻る
+      const topBoard = motion.locator('[data-testid="live-topboard"]');
+      assert.equal(await topBoard.count(), 1, '見出しの上にスコアボードが無い');
+      const total = async () => Number((await motion.locator('.online-live-controls small').textContent()).split('/')[1]);
+      const all = await total();
+      await topBoard.getByRole('button', { name: '1回だけ見る' }).click();
+      const firstOnly = await total();
+      assert.ok(firstOnly > 0 && firstOnly < all, `1回だけ見るで打席が絞れない（${firstOnly}/${all}）`);
+      assert.match(await motion.locator('.online-live-inning').first().textContent(), /^1回/, '1回の打席が出ない');
+      await motion.getByRole('button', { name: '次の打席 ▶' }).click();
+      assert.match(await motion.locator('.online-live-inning').first().textContent(), /^1回/, '1回だけ見るのに次の回へ進んだ');
+      await topBoard.getByRole('button', { name: '1回だけ見る' }).click();
+      assert.equal(await total(), all, '同じ回をもう一度押しても全部に戻らない');
       await motion.getByRole('button', { name: '▶ 自動' }).click();
       await p.waitForFunction(
         () => /^[2-9]|^\d{2}/.test(document.querySelector('.online-live[data-motion] .online-live-controls small')?.textContent || ''),

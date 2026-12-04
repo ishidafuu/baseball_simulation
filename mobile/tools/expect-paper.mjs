@@ -68,6 +68,11 @@ function paperLines(p) {
     });
     r.shorts.forEach((a) => art('rshort', a));
   }
+  const sc = p.scoutPage;
+  if (sc) {
+    add('scout', sc.section, sc.headline, sc.lead);
+    sc.rows.forEach((x) => add('srow', x.id, x.teamName, x.name, x.team, x.age, x.position, x.npb, x.hot, x.band, x.mine, x.comment));
+  }
   return out;
 }
 

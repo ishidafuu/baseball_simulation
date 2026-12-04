@@ -183,7 +183,10 @@ internal fun commentArticle(manager: String?, tone: FrontPage.Tone, s: Situation
     return FrontPage.Article("ひと言", "${boss}「${quote}」", heroLine ?: "${boss}は試合後、そう振り返った。", null)
 }
 
-/** 光る能力の一言（スカウトが見ている所）。無ければ null（web の local.js の scoutTrait と同じ） */
+/**
+ * 光る能力の一言（スカウトが見ている所）。無ければ null（web の local.js の scoutTrait と同じ）。
+ * ⚠ 線は Web の `src/online/paper/scoutNotes.js` の `SCOUT_LINES`（4面のスカウト評の長所の線）の写し。変えたら両方を直す
+ */
 private fun scoutTrait(p: Player): Pair<String, Int>? {
     if (p.isPitcher) {
         val v = p.pitching?.velocity ?: 0

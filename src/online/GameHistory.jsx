@@ -15,6 +15,7 @@ import { TeamMark } from './look/Art.jsx';
 import { useLook } from './look/LookContext.jsx';
 import { hasLivePlays } from './look/playByPlay.js';
 import LivePlays from './look/LivePlays.jsx';
+import GameCharts from './GameCharts.jsx';
 const GROUPS = {
   batting: [
     [
@@ -645,6 +646,7 @@ function GameRecord({ id, year, ownTeam, close }) {
                   <ScoringPlays game={game} />
                 ))}
               <BoxScore game={game} ownTeam={ownTeam} />
+              <GameCharts game={game} ownTeam={ownTeam} />
             </>
           ) : (
             <p>この試合は得点のみの記録です。</p>

@@ -94,6 +94,12 @@ async function fixture({
     } else if (action === 'tickStatus') {
       // リーグ管理を開くと自動進行の点検も読む（`TickHealth.jsx`、#104）。この検査では中身を見ない
       value = { now: new Date().toISOString(), lastTickAt: null, unsupported: true, health: { level: 'warn', key: 'setup', title: '点検の準備がまだです', detail: '' } };
+    } else if (action === 'clientErrors') {
+      // リーグ管理を開くと画面のエラーも読む（`ClientErrors.jsx`）。この検査では中身を見ない
+      value = { total: 0, since: null, items: [] };
+    } else if (action === 'clientError') {
+      // 画面のエラーの報告（`errorReport.js`）。この検査ではエラーは出ない前提で、出ても受けるだけ
+      value = { ok: true, kept: false };
     } else if (action === 'logout') {
       logouts++;
       value = { ok: true };
@@ -378,6 +384,8 @@ try {
     await stale.context.close();
   }
 
+  // 画面のエラーの報告（描画で落ちたとき、`main.jsx` の `OnlineBoundary` から送られる）
+  const clientErrorReports = [];
   // 認証済みで開く画面（ビューの答えと、残したビューを決められる）
   const plainPage = async ({ respond, saved = null, handle = null }) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -417,6 +425,11 @@ try {
       if (action === 'view') return route.fulfill(respond());
       if (action === 'presence')
         return route.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
+      // 画面のエラーの報告（`errorReport.js`）。描画で落ちる場面を作る検査があるので、受けて数える
+      if (action === 'clientError') {
+        clientErrorReports.push(JSON.parse(route.request().postData() || '{}'));
+        return route.fulfill({ contentType: 'application/json', body: '{"ok":true,"kept":true}' });
+      }
       throw new Error(`unexpected action ${action}`);
     });
     const page = await context.newPage();
@@ -498,6 +511,14 @@ try {
     await page.goto(`${base}/online`);
     await page.getByText('画面を表示できませんでした。', { exact: false }).waitFor();
     await page.waitForFunction((k) => localStorage.getItem(k) === null, viewKey);
+    // 描画の失敗はサーバーへ知らせる（リーグ管理の「画面のエラー」。監査 2026-12-04 B5）
+    for (let i = 0; i < 50 && !clientErrorReports.some((r) => r.kind === 'render'); i++)
+      await page.waitForTimeout(100);
+    const rendered = clientErrorReports.find((r) => r.kind === 'render');
+    assert.ok(rendered, '画面が落ちたのに、画面のエラーを知らせていない');
+    assert.equal(rendered.client, 'web');
+    assert.equal(rendered.page, '/online');
+    assert.ok(rendered.message, '知らせたエラーに文が無い');
     await page.getByRole('button', { name: '再読込', exact: true }).click();
     await page.getByRole('button', { name: 'リーグ管理', exact: true }).waitFor();
     await context.close();

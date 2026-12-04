@@ -129,3 +129,25 @@
   color: #f1f5f9;
 }
 
+
+/* 打順・守備位置ごとの試合数（成績の下の2行。`SlotLines`） */
+.online-slot-lines {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.online-slot-lines > div {
+  display: flex;
+  gap: 8px;
+}
+.online-slot-lines dt {
+  flex: none;
+  color: #cbd5e1;
+}
+.online-slot-lines dd {
+  margin: 0;
+}
+.online-slot-note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}

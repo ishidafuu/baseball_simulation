@@ -75,6 +75,8 @@ class OnlineApi(private val endpoint: String, private val client: HttpClient = d
     suspend fun viewRaw(auth: AuthSession, since: Long? = null): String = text(
         client.get(endpoint) {
             parameter("action", "view")
+            // 軽い形で受け取る（通算成績ランキングなどは開いたときに `viewPart` で取りに行く。サーバーの `src/online/viewParts.js`）
+            parameter("lite", "1")
             if (since != null) parameter("since", since)
             authorize(auth)
         },
@@ -120,7 +122,7 @@ class OnlineApi(private val endpoint: String, private val client: HttpClient = d
                 if (payload != null) put("payload", payload)
             }
             return OnlineJson.parseToJsonElement(
-                text(client.post(endpoint) { parameter("action", "command"); authorize(auth); jsonBody(body) }),
+                text(client.post(endpoint) { parameter("action", "command"); parameter("lite", "1"); authorize(auth); jsonBody(body) }),
             ).jsonObject
         }
         return try {
@@ -141,6 +143,16 @@ class OnlineApi(private val endpoint: String, private val client: HttpClient = d
     suspend fun presence(auth: AuthSession): Boolean {
         val body = text(client.post(endpoint) { parameter("action", "presence"); authorize(auth); jsonBody(JsonObject(emptyMap())) })
         return presenceReturned(body)
+    }
+
+    /**
+     * アプリで起きたエラー（落ちた）を知らせる（server/clientErrors.mjs。リーグ管理の「画面のエラー」）。
+     * `report` は `{ kind: "crash", message, source, stack, version }`。`client` はここで "app" を付ける。
+     * ⚠ サーバーは上限を越えた・読めない報告も `{ ok: true }` で返す（送り直さなくてよい）
+     */
+    suspend fun reportClientError(auth: AuthSession, report: JsonObject) {
+        val body = JsonObject(report + ("client" to JsonPrimitive("app")))
+        text(client.post(endpoint) { parameter("action", "clientError"); authorize(auth); jsonBody(body) })
     }
 
     suspend fun logout(auth: AuthSession) {

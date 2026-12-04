@@ -1371,7 +1371,7 @@ CLAUDE.md の各所で潰してきたのと同じ型の誤り:
 
 ## 主要ファイル
 - `src/App.jsx` (~520行) - メインアプリ、画面遷移。采配の試合は 2026-11-24 に `src/game/useManagedGame.jsx`（state と処理）と `src/components/ManagedGameScreen.jsx`（画面）へ移した（下記セクション参照）
-- `src/game/autoSimulation.js` (~1850行) - 自動シミュレーション・buildDefense
+- `src/game/autoSimulation.js` (~860行) - 自動シミュレーション・buildDefense（打席・盗塁・バント・得点の付け方・開始前は `src/game/autoSim/`）
 - aiManager.js（2026-11-24 に削除）- 采配の試合の監督AI（自動投手交代・代打・守備固め・盗塁判定）。いまは自動の試合と同じ `src/game/cpuTactics.js` を `src/game/managedTactics.js` から呼ぶ
 - `src/game/lineupGenerator.js` (~690行) - AIオーダー編成・投手ローテーション生成・`ensureAllTeamsReady`
 - `src/game/gameControls.js` (~105行) - resetGame・multiPitch・simMode
@@ -1382,7 +1382,7 @@ CLAUDE.md の各所で潰してきたのと同じ型の誤り:
 - `src/game/saveSystem.js` (~800行) - セーブ/ロード/ファイル書き出し・読み込み
 - `src/simulation-logic.js` (~1090行) - 物理演算（打球・投球）
 - `src/components/LineupSettingScreen.jsx` (~1460行) - スタメン/投手起用/守備分析の3タブ（元に戻す/やり直す付き）
-- `src/components/DateProgressScreen.jsx` (~3760行) - 日程進行画面
+- `src/components/DateProgressScreen.jsx` (~390行。場面ごとのフックと部品は `src/components/dateProgress/`) - 日程進行画面
   （`dateProgress/` に切り出し済み: `Newspaper.jsx` 440行 / `PreGameModal.jsx` 530行 /
    `Modals.jsx` 125行 / `bracketRenderer.jsx` 190行）
 - `src/components/ManagementScreen.jsx` (~490行) - 管理画面ルーター（翌年のレギュレーション確定は `src/season/nextSeasonRegulations.js`）

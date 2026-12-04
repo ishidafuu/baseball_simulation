@@ -417,6 +417,7 @@ function Detail({ player, close, lookTeam }) {
         ...player,
         seasonStats: period.seasonStats,
         performance: period.performance,
+        slots: period.slots || null,
       }
     : player;
   useEffect(() => {

@@ -1334,7 +1334,7 @@ assert.ok(
   // ⚠ マニュアル（ManualScreen の「成長減衰」）の表が式と合うこと。以前は技術系75・-4%のまま
   //    残り、守備の別枠も無かった（2026-11-21 の監査）。しきい値を変えたら表も直す
   {
-    const manual = readFileSync(new URL('../../src/components/ManualScreen.jsx', import.meta.url), 'utf8');
+    const manual = readFileSync(new URL('../../src/components/manual/CampSections.jsx', import.meta.url), 'utf8');
     const rowOf = (label) => {
       const i = manual.indexOf(label);
       assert.ok(i >= 0, `マニュアルの成長減衰の表に「${label}」の行が無い`);
