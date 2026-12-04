@@ -589,6 +589,16 @@ export default function OnlineApp() {
       list: () => fetchDetail('invites'),
       // 自動進行の点検（リーグ管理。`TickHealth.jsx`）
       tickStatus: () => fetchDetail('tickStatus'),
+      // 画面のエラー（リーグ管理。`ClientErrors.jsx`）。消すのは管理者の操作
+      clientErrors: () => fetchDetail('clientErrors'),
+      clearClientErrors: async () => {
+        const current = authRef.current;
+        const credentials =
+          current?.refreshToken && current.expiresAt <= Date.now()
+            ? await renewAuth(current)
+            : current;
+        return api('clientErrors', credentials, { clear: true });
+      },
       send: async (body) => {
         const current = authRef.current;
         const credentials =

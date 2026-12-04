@@ -1,7 +1,7 @@
 // 「動きで見る」の画面を PC とスマホの幅で撮る（見た目を直す前と後を並べるため。検査ではない）。
 //   npm run build && node tools/sim-harness/online-motion-shots.mjs <出す所> [名前の頭]
 // 撮るもの: 投球の前（打者の紹介）・結果のあと（結果の帯と流れ）・打った直後・走っている所・小窓全体・試合終了（最後の打席）。
-// ⚠ 配布HTML（dist/index.html）を開く（`online-look-ui-check` と同じ作り。サーバー不要）
+// ⚠ オンラインの配布HTML（dist/online.html）を開く（`online-look-ui-check` と同じ作り。サーバー不要）
 import { mkdir, readFile } from 'node:fs/promises';
 import { launchBrowser, distHtml } from './lib/browser.mjs';
 import { seasonService, routeToService } from './lib/serviceRoute.mjs';

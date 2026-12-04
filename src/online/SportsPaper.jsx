@@ -4,6 +4,7 @@ import { inOnlineRoot } from './dialogPortal.js';
 import { paperView, player, gameResult } from './paper/paperView.js';
 import { buildFrontPage, loadOwnHistory } from './paper/frontPage.js';
 import { buildNationalPage } from './paper/national.js';
+import { TeamPlayerButton } from './PlayerPerformance.jsx';
 
 // ============================================================
 // PC のスポーツ新聞（いしだ 2026-11-18「PC版でも新聞を。リーグ順位の右あたりに『スポーツ新聞』ボタン」
@@ -117,7 +118,7 @@ function SportsPaperDialog({ view, close }) {
   const [kind, setKind] = useState('Local');
   const [pageNo, setPageNo] = useState(1);
   const page = papers?.[kind] ?? null;
-  const pages = page ? [1, page.teamPage ? 2 : null, page.recordPage ? 3 : null].filter(Boolean) : [1];
+  const pages = page ? [1, page.teamPage ? 2 : null, page.recordPage ? 3 : null, page.scoutPage ? 4 : null].filter(Boolean) : [1];
   const now = pages.includes(pageNo) ? pageNo : 1;
   const body = useRef(null);
   const go = (n) => {
@@ -181,7 +182,9 @@ function SportsPaperDialog({ view, close }) {
             {now === 2 && page.teamPage ? (
               <TeamPageView t={page.teamPage} onNext={() => go(3)} />
             ) : now === 3 && page.recordPage ? (
-              <RecordPageView r={page.recordPage} onBack={() => go(1)} />
+              <RecordPageView r={page.recordPage} onBack={() => go(page.scoutPage ? 4 : 1)} next={page.scoutPage ? 4 : null} />
+            ) : now === 4 && page.scoutPage ? (
+              <ScoutPageView s={page.scoutPage} view={view} onBack={() => go(1)} />
             ) : (
               <FrontView page={page} onPage={go} />
             )}
@@ -516,7 +519,7 @@ function TeamPageView({ t, onNext }) {
 // ------------------------------------------------------------------------------------------
 // 3面（記録面）
 
-function RecordPageView({ r, onBack }) {
+function RecordPageView({ r, onBack, next }) {
   return (
     <div className="paper-record">
       <div className="paper-section">
@@ -613,6 +616,81 @@ function RecordPageView({ r, onBack }) {
               </table>
             </section>
           ))}
+        </aside>
+      </div>
+      <button type="button" className="paper-next" onClick={onBack}>
+        {next === 4 ? '4面 スカウト面へ ▶' : '1面へ戻る ▶'}
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------
+// 4面（スカウト面）。リーグ全体の NPB の注目選手と、1人ずつのスカウト評。名前を押すと選手の詳細
+
+function ScoutPageView({ s, view, onBack }) {
+  const notes = s.rows.filter((r) => r.comment);
+  const name = (r) => <TeamPlayerButton view={view} team={r.teamName} id={r.id} name={r.name} className="paper-player" />;
+  return (
+    <div className="paper-scout">
+      <div className="paper-section">
+        <strong>{s.section}</strong>
+        <span>スカウト面</span>
+      </div>
+      <div className="paper-record-grid">
+        <div>
+          <section className="paper-review">
+            <h2>{s.headline}</h2>
+            <p>{s.lead}</p>
+          </section>
+          {notes.length > 0 && (
+            <div className="paper-articles paper-scout-notes">
+              {notes.map((r) => (
+                <article key={`${r.teamName}-${r.id ?? r.name}`} className={`paper-article ${r.mine ? 'is-mine' : ''}`}>
+                  <small>{r.band}</small>
+                  <h3>
+                    {name(r)}
+                    <span className="paper-scout-who">
+                      {[r.team, r.position, r.age != null ? `${r.age}歳` : null].filter(Boolean).join('・')}
+                    </span>
+                  </h3>
+                  <p>{r.comment}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+        <aside>
+          <section>
+            <h3>注目選手の一覧</h3>
+            <table className="paper-table paper-scout-table">
+              <thead>
+                <tr>
+                  <th>評価</th>
+                  <th>選手</th>
+                  <th>NPB</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.rows.map((r) => (
+                  <tr key={`${r.teamName}-${r.id ?? r.name}`} className={r.mine ? 'is-mine' : ''}>
+                    <td>{r.band ?? '―'}</td>
+                    <th>
+                      {name(r)}
+                      <span className="paper-small">
+                        {' '}
+                        {[r.team, r.position, r.age != null ? `${r.age}歳` : null].filter(Boolean).join('・')}
+                      </span>
+                    </th>
+                    <td className={r.hot ? 'is-hot' : ''}>
+                      {r.npb}
+                      {r.hot ? '接触' : '注目'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
         </aside>
       </div>
       <button type="button" className="paper-next" onClick={onBack}>

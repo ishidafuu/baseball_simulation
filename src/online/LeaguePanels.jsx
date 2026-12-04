@@ -679,6 +679,7 @@ export function PendingPackPanel({ view, busy, run, command, mobile, setTab }) {
       )}
       <PackSelect
         packs={pending.packs}
+        part="pendingPacks"
         plan={{ packId: pending.chosen }}
         busy={busy}
         view={view}

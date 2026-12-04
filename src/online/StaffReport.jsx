@@ -16,7 +16,7 @@ export default function StaffReport({ report, open }) {
     <section className="online-card online-diagnosis online-staff-report" aria-label="編成会議">
       <h2>編成会議（{report.games}試合の時点）</h2>
       <p className="online-muted">
-        スタッフが{report.every}試合ごとに、裏で作戦を替えた試合を戦わせて比べ、CPU球団が今受けるトレードを探しています。
+        スタッフが{report.every}試合ごとに、裏で作戦を替えた試合を戦わせて比べ、調べた時点でCPU球団が受けるトレードを探しています（その後の試合で変わることがあります）。
         本物の試合・成績には何も残りません。
       </p>
       <h3>もしもの作戦</h3>

@@ -22,6 +22,7 @@ import {
 import { gb, gamesBehind } from './paper.js';
 import { OFF_PHASES, paceLine } from './frontPage.js';
 import { raceText, worldText, honorRows } from '../chronicleText.js';
+import { buildScoutPage, SCOUT_INDEX } from './scout.js';
 
 function seasonEnd(view) {
   const tops = ['A', 'B']
@@ -365,6 +366,8 @@ export function buildNationalPage(view, raw, local) {
       );
     }
   }
+  // ⚠ 軽いビュー（lite=1）の能力ランキングは、行の小窓の能力が無い（`viewParts.js` の `paperAbilityDigest`）。
+  //    ここで行の `batting` などを読むようにしたら、そちらで残す
   const ability = list(raw?.abilityLeaders).map(obj).filter(Boolean);
   const scout = [
     ['velocity', '最速'],
@@ -399,6 +402,8 @@ export function buildNationalPage(view, raw, local) {
     );
   }
   const others = story ? today.filter((g) => g !== story.g) : [];
+  // 4面（スカウト面）。全国紙はリーグ全体の番付として
+  const scoutPage = buildScoutPage(view, raw, true);
   return {
     ...local,
     paper: 'National',
@@ -420,17 +425,20 @@ export function buildNationalPage(view, raw, local) {
     leadHead: null,
     caption: story ? `▲${view.teamShort(story.g.home)}の球場の得点板` : null,
     hero: null,
-    index:
-      review != null
+    index: [
+      ...(review != null
         ? review.articles.slice(0, 3).map((a) => a.title)
         : [
             articles.find((a) => a.kicker === '1部戦線')?.title ?? null,
             articles.find((a) => a.kicker === '2部戦線')?.title ?? null,
             articles.some((a) => a.kicker === 'タイトル戦線') ? 'タイトル戦線' : null,
-          ].filter((x) => x != null),
+          ].filter((x) => x != null)),
+      ...(scoutPage ? [SCOUT_INDEX] : []),
+    ],
     results: others.map((g) => ({ away: view.teamShort(g.away), awayScore: g.awayScore ?? 0, home: view.teamShort(g.home), homeScore: g.homeScore ?? 0 })),
     frontArticles: null,
     teamPage: null,
     recordPage: null,
+    scoutPage,
   };
 }

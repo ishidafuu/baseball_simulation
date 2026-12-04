@@ -1,5 +1,5 @@
 // スマホ（767px以下）の打順（`src/online/TapLineup.jsx`。**2回のタップで入れ替える表**）を
-// 実画面で操作する。配布HTML（dist/index.html）を開き、通信はこの検査の中のリーグへつなぐ
+// 実画面で操作する。オンラインの配布HTML（dist/online.html）を開き、通信はこの検査の中のリーグへつなぐ
 // （`lib/serviceRoute.mjs`。保存はサーバーの `validateLineup` を通る）。
 //
 // 見ること:

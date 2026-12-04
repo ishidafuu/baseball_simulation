@@ -1,6 +1,6 @@
 {
   "unit": "KB",
-  "note": "online-size-budget-check.mjs の上限。--update で書き直す（いまの大きさ×1.2）。2026-11-20 の監査で、芯から使わない年齢変化の一覧と試合中の記録を外して芯が 7.8MB→1.5MB になったので、core・records・storedGzip・otherParts を締め直した",
+  "note": "online-size-budget-check.mjs の上限。--update で書き直す（いまの大きさ×1.2）。2026-11-20 の監査で、芯から使わない年齢変化の一覧と試合中の記録を外して芯が 7.8MB→1.5MB になったので、core・records・storedGzip・otherParts を締め直した。2026-12-04 の B1 で軽いビュー（lite=1。Web と新しいアプリ）を足した: 通算・能力ランキングと初期メンバー選択のセットの選手を開いたときに取りに行き、いちばん大きい時点が 392KB→213KB（gzip 51→33KB）。view・viewGzip は lite を付けない古いアプリ向けの全部の形",
   "budget": {
     "core": 1830,
     "records": 6280,
@@ -9,6 +9,8 @@
     "storedGzip": 9090,
     "view": 460,
     "viewGzip": 60,
-    "teamInfo": 330
+    "teamInfo": 330,
+    "viewLite": 260,
+    "viewLiteGzip": 40
   }
 }

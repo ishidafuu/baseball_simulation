@@ -3,5 +3,5 @@
   "outputDirectory": "dist",
   "regions": ["hnd1"],
   "functions": { "api/online.mjs": { "maxDuration": 300, "includeFiles": "{server,src}/**" } },
-  "rewrites": [{ "source": "/online", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/online", "destination": "/online.html" }]
 }

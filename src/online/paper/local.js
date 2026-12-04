@@ -5,6 +5,7 @@
 import { Pen, roundKt, idiv, rate3, maxBy, sortByDesc, joinNN, list, obj, int, str } from './kt.js';
 import { TONE } from './copy.js';
 import { dayKey, sameDate } from './paperView.js';
+import { SCOUT_LINES } from './scoutNotes.js';
 
 export const LINK_LINEUP = 'lineup';
 export const LINK_GAMES = 'games';
@@ -228,22 +229,26 @@ export function commentArticle(manager, tone, s, pen, temper = 0) {
   return article('ひと言', `${boss}「${quote}」`, heroLine ?? `${boss}は試合後、そう振り返った。`, null);
 }
 
-/** 光る能力の一言（スカウトが見ている所）。無ければ null */
+/**
+ * 光る能力の一言（スカウトが見ている所）。無ければ null。
+ * ⚠ 線は4面のスカウト評と同じ表（`./scoutNotes.js` の `SCOUT_LINES`）。アプリの `FrontPageLocal.kt` は数を写してある
+ */
 function scoutTrait(p) {
+  const L = SCOUT_LINES;
   if (p.isPitcher) {
     const v = p.pitching?.velocity ?? 0;
     const c = p.pitching?.control ?? 0;
-    if (v >= 150) return { trait: `最速${v}kmの直球`, score: v - 140 };
-    if (c >= 75) return { trait: '精密な制球', score: c - 65 };
-    if (v >= 147) return { trait: `${v}kmの速球`, score: v - 142 };
+    if (v >= L.veloTop) return { trait: `最速${v}kmの直球`, score: v - 140 };
+    if (c >= L.control) return { trait: '精密な制球', score: c - 65 };
+    if (v >= L.velo) return { trait: `${v}kmの速球`, score: v - 142 };
     return null;
   }
   const pw = p.batting?.power ?? 0;
   const sp = p.physical?.speed ?? 0;
   const mt = p.batting?.meet ?? 0;
-  if (pw >= 70) return { trait: '長打力', score: pw - 60 };
-  if (sp >= 80) return { trait: '足の速さ', score: sp - 70 };
-  if (mt >= 75) return { trait: '巧みなバットコントロール', score: mt - 65 };
+  if (pw >= L.power) return { trait: '長打力', score: pw - 60 };
+  if (sp >= L.speed) return { trait: '足の速さ', score: sp - 70 };
+  if (mt >= L.meet) return { trait: '巧みなバットコントロール', score: mt - 65 };
   return null;
 }
 

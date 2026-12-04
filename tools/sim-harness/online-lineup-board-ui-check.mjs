@@ -1,6 +1,6 @@
 // PC版のスタメン設定（`src/online/LineupBoard.jsx`）と投手起用（`src/online/PitchingBoard.jsx`）を
 // 実画面で操作する。
-// 配布HTML（dist/index.html）を開き、通信はこの検査の中のリーグへつなぐ
+// オンラインの配布HTML（dist/online.html）を開き、通信はこの検査の中のリーグへつなぐ
 // （`lib/serviceRoute.mjs`。サーバーもシーズンの進行も要らない）。
 //
 // 見ること:

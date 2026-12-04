@@ -18,6 +18,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 落ちたときに端末へ残す（次に開いたときに送る。リーグ管理の「画面のエラー」）
+        CrashLog.install(this)
         // ⚠ 画面はいつも暗い色なので、ステータスバーの時計・電池は端末の設定（ライト）に関係なく白で描く。
         //    既定のままだとライト設定の端末で黒っぽい文字になり、暗い背景で読めなかった
         enableEdgeToEdge(

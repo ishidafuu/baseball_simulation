@@ -7,22 +7,22 @@
 ## 起動と検証
 
 - `npm run dev`: 開発サーバー。保存領域のオリジンを固定するため `vite.config.js` の `strictPort` を維持する。
-- `npm run build`: 配布用の単一HTMLを生成する。
-- `npm run lint -- --quiet`: React Hooks の呼出順を検査する。
+- `npm run build`: 配布用のHTMLを2枚作る。一人用 `dist/index.html`（`src/main.jsx`）とオンライン `dist/online.html`（`online.html` → `src/onlineMain.jsx`。本番は `vercel.json` の rewrites で `/online` をここへ、開発サーバーと `vite preview` は `vite.config.js` の `onlinePath` が同じ振り分け）。オンラインの画面検査は `dist/online.html` を開く（`lib/browser.mjs` の `distHtml`）。オンラインの画面から一人用の大きなもの（選手名の表・一人用の画面）を import しない（`online-dist-split-check` が見る）。
+- `npm run lint -- --quiet`: React Hooks の呼出順と、定義の無い名前（`no-undef`。`src`・`server`・`api`・`tools`）を検査する。
 - `npm run check:quick`（約30秒）: 普段の作業で回す。lint と軽い検査。
 - `npm run check`（4コアで約6分。いちばん長い online-coach-check が約4分）: コミット前に回す。全検査を CPU の数だけ並列に走らせる。`check:full` は複数年進行も足す。
 - `npm run check:ui`（約2分）: 一人用の通し検査。ビルドしてブラウザで開幕からドラフト会議まで進める。
 - 一人用の画面確認は、日程画面の開発用の早送り（`npm run dev`、またはビルドに `?dev=1`）と、`npm run scenes` で作る場面（`npm run scene -- <名前>`）を使う。詳細は `tools/sim-harness/README.md`。
 
 - 動きを変えない整理（関数の移動・写しの片付け）は `npm run check:replay -- --strict` で確かめる（約1分半）。固定の種で一人用の試合とオンラインの開幕40回を回し、結果のハッシュを**ice-north の main との分かれ目のコミット**（`--base` で変えられる）を同じように回したものと比べる。年度更新をまたぐ分は `--year`。記録のファイルは持たない（前は `replay-hashes.json` に記録していて、動きを変える PR が毎回書き直してぶつかった）。CI は check.yml の replay ジョブで、PR の題かブランチ名に「整理」「tidy」「refactor」があるときだけ違いで落とし、ほかは知らせるだけ。
-- 取りこぼし検知: `npm run check:unmerged` で、フォークのブランチにあって ice-north の main に無いコミットが一覧になる。**PR を出す前と、総合監査の最初に回す**。直しは別のブランチに置かず、開いている PR のブランチに載せる（別のブランチに置いた直しは、PR に入らないまま忘れられたことがある）。
-- PR: 作業用のフォークから ice-north へは、題と本文だけのコミットを作業ブランチの先頭に載せて `pr/<ブランチ名>` へ push すると作られる。使い方は `.github/workflows/upstream-pr.yml` の先頭。
+- 取りこぼし検知: `npm run check:unmerged` で、作業ブランチにあって ice-north の main に無いコミットが一覧になる（手元にフォークの remote があればフォークのブランチ、無ければ ice-north のブランチを見る）。**PR を出す前と、総合監査の最初に回す**。直しは別のブランチに置かず、開いている PR のブランチに載せる（別のブランチに置いた直しは、PR に入らないまま忘れられたことがある）。
+- PR: **ice-north/baseball_simulation に直接ブランチを push して、そこから main へ PR を作る**（いしだは 2026-12-04 から Collaborator。フォークからの PR は Vercel の Git Fork Protection で毎回プレビューが承認待ちになるため。Fork Protection は切らない: 切ると誰のフォークの PR でも、承認なしで Vercel の環境変数を読めるコードが動く）。main は ruleset「main を緑に保つ」で、PR を通さないマージ・直接の push・強制の上書き・削除ができず、必須の検査（check・progression・ui・ui-yearend）が緑のときだけマージできる。ice-north へ push できないセッション（フォークしか触れない）だけ、従来の道を使う: 題と本文だけのコミットを作業ブランチの先頭に載せてフォークの `pr/<ブランチ名>` へ push すると作られる（`.github/workflows/upstream-pr.yml` の先頭）。
 
 触った場所ごとに、少なくとも回す検査:
 
 | 触った場所 | 回す検査 |
 |---|---|
-| `src/game/autoSimulation.js`・`src/simulation-logic.js`・投球判断 | `check:season`・`check:replay -- --strict`（動きを変えないつもりの整理のとき） |
+| `src/game/autoSimulation.js`（場面ごとの中身は `src/game/autoSim/`）・`src/simulation-logic.js`・投球判断 | `check:season`・`check:replay -- --strict`（動きを変えないつもりの整理のとき） |
 | ドラフト・成長・年次進行（`src/season/`） | `check:draft`・`check:progression`・`check:ui:yearend` |
 | 日程画面・大会・フェーズ（`DateProgressScreen.jsx`・`dateProgression.js`） | `check:bracket`・`check:ui` |
 | セーブ（`src/game/saveSystem.js`・`saveMigration.js`） | `check:quick`・`check:ui` |
@@ -33,9 +33,9 @@
 
 ## 実装の入口
 
-- `src/App.jsx`: 画面の切り替え・セーブ・管理画面の接続。采配の試合（手動試合）の state と処理は `src/game/useManagedGame.jsx`（App が同じ位置で呼ぶフック）、画面は `src/components/ManagedGameScreen.jsx`。1球の計算は自動の試合と同じ `src/game/pitchEngine.js`、CPU の采配は `src/game/managedTactics.js` から `src/game/cpuTactics.js` を呼ぶ。`[SECTION:]` マーカー（App.jsx と useManagedGame.jsx）で対象箇所を探す。
+- `src/App.jsx`: 画面の切り替え・セーブ・管理画面の接続。采配の試合（手動試合）の state と処理は `src/game/useManagedGame.jsx`（App が同じ位置で呼ぶフック。1球・バント・選手交代の中身は場面ごとに `src/game/managed/` へ分け、入口は `src/game/managed/throwPitch.js`）、画面は `src/components/ManagedGameScreen.jsx`。1球の計算は自動の試合と同じ `src/game/pitchEngine.js`、CPU の采配は `src/game/managedTactics.js` から `src/game/cpuTactics.js` を呼ぶ。`[SECTION:]` マーカー（App.jsx と useManagedGame.jsx）で対象箇所を探す。
 - `src/game/autoSimulation.js`: 自動試合。共通の物理演算は `src/simulation-logic.js`、投球判断は `src/game/pitchCalling.js`。
-- `src/components/DateProgressScreen.jsx`: 日付進行とイベント。フェーズの定義は `src/season/seasonManager.js` と `src/season/dateProgression.js`。
+- `src/components/DateProgressScreen.jsx`: 日付進行とイベント（中身は場面ごとに `src/components/dateProgress/`。日を進める処理は `src/components/dateProgress/useDayAdvance.js`）。フェーズの定義は `src/season/seasonManager.js` と `src/season/dateProgression.js`。
 - `src/components/LineupSettingScreen.jsx`: 打順、守備位置、投手起用（一人用）。一人用のスタメン設定はオンラインPC版と同じ1枚の表（`src/components/lineup/SoloLineupBoard.jsx`、中身は `soloLineupOrder.js`、DH制あり）、投手起用も同じ形の1枚の表（`src/components/lineup/SoloPitchingBoard.jsx`、中身は `soloPitchingEdit.js`。オンラインに無い「役割なし」があり、野手は救援だけ）で、`.online.online-desktop.online-embed` に包んでオンラインの部品のクラスを使う。一人用のチーム情報（`TeamInfoScreen.jsx`）はオンラインのチーム分析と同じ切り替えで、部品（`Overview`・`Defense`・`TeamLineupBody`・選手成績の表 `CompactRoster`。選手を開くのは `PlayerOpenContext`）をそのまま使う。一人用の編成（`RosterScreen.jsx`。大学のベンチ登録）もオンラインの表のクラス（`.online-lineup-table`）で描く。どちらも見た目は切（成績の S〜F の札は出ない）。オンラインのスマホ版の打順・守備・控えは2回のタップで入れ替える縦の表（`src/online/TapLineup.jsx`、中身は `src/online/tapLineup.js`）、投手起用は「投手起用を開く」からPC版と同じ表（`PitchingBoard.jsx`）を全画面で出す（`src/online/MobilePitching.jsx`。スマホとPCの間の未保存の編集の受け渡しは `src/online/lineupBridge.js`）。オンラインのPC版は `src/online/LineupBoard.jsx`・`PitchingBoard.jsx`。表の選ぶ・入れ替える・ドラッグの中身は一人用とオンラインで共通（`src/online/useLineupPicking.js`・`usePitchingPicking.js`、行の部品は `PitchingRows.jsx`）。
 - `src/game/saveSystem.js`: スロット、バックアップ、ロード、ファイル入出力。形式移行は `src/game/saveMigration.js`。
 - `src/corporate/worldData.js`: 並行世界の初期化。`TEAMS_DATA` とともにロード失敗時の復元対象。

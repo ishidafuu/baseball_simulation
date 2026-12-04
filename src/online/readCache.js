@@ -30,22 +30,25 @@ export function createReadCache({ limit = LIMIT } = {}) {
   const flights = new Map();
   // 捨てた（`clear`）あとに返ってきた古い通信の答えを覚えないための印
   let epoch = 0;
-  const fresh = (action, entry, revision) =>
+  // ⚠ ビューの部分のうち手続きの間は変わらないもの（セットの選手。問い合わせに見分け `sig` を付けてくる。
+  //    `useRead.js` の `useViewPart`）も版に関係なく使い回す。見分けが替われば鍵が替わる
+  const fresh = (action, entry, revision, query) =>
     !!entry &&
     (STABLE.has(action) ||
+      (action === 'viewPart' && query?.sig != null) ||
       (Number.isInteger(revision) && entry.revision === revision));
   return {
     /** 覚えていて、まだ使えるなら答えを返す（無ければ undefined） */
     peek(action, query, revision) {
       const key = keyOf(action, query);
       const entry = entries.get(key);
-      return fresh(action, entry, revision) ? entry.value : undefined;
+      return fresh(action, entry, revision, query) ? entry.value : undefined;
     },
     /** 覚えていればそれを、無ければ `load()` で取って覚える */
     async get(action, query, revision, load) {
       const key = keyOf(action, query);
       const entry = entries.get(key);
-      if (fresh(action, entry, revision)) {
+      if (fresh(action, entry, revision, query)) {
         // 最近使った順に並べ直す（古いものから捨てるため）
         entries.delete(key);
         entries.set(key, entry);

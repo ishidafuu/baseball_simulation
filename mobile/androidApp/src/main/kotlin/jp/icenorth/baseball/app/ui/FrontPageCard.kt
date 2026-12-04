@@ -61,7 +61,9 @@ import jp.icenorth.baseball.shared.BoxTeam
 import jp.icenorth.baseball.shared.FrontPage
 import jp.icenorth.baseball.shared.LINK_GAMES
 import jp.icenorth.baseball.shared.LINK_TIPS
+import jp.icenorth.baseball.shared.NameRef
 import jp.icenorth.baseball.shared.RecordPage
+import jp.icenorth.baseball.shared.ScoutPage
 import jp.icenorth.baseball.shared.TeamPage
 import jp.icenorth.baseball.shared.balancedPer
 import jp.icenorth.baseball.shared.verticalCells
@@ -101,7 +103,7 @@ fun FrontPageCard(
 ) {
     val national = page.paper == FrontPage.Paper.National
     val accent = if (national) Navy else Red
-    val pages = listOfNotNull(1, page.teamPage?.let { 2 }, page.recordPage?.let { 3 })
+    val pages = listOfNotNull(1, page.teamPage?.let { 2 }, page.recordPage?.let { 3 }, page.scoutPage?.let { 4 })
     var pageNo by rememberSaveable(page.paper, page.issue) { mutableIntStateOf(1) }
     if (pageNo !in pages) pageNo = 1
     // 面の終わりの「2面に詳報 ▶」などで替えたときは、新しい面の頭（面の切り替え）まで戻す
@@ -121,7 +123,8 @@ fun FrontPageCard(
         when {
             page.sealed -> SealedFront(page, onLink, onOpenProcedures)
             pageNo == 2 && page.teamPage != null -> TeamPageView(page.teamPage!!, accent, onLink) { jump(3) }
-            pageNo == 3 && page.recordPage != null -> RecordPageView(page.recordPage!!, onLink) { jump(1) }
+            pageNo == 3 && page.recordPage != null -> RecordPageView(page.recordPage!!, onLink, toScout = page.scoutPage != null) { jump(if (page.scoutPage != null) 4 else 1) }
+            pageNo == 4 && page.scoutPage != null -> ScoutPageView(page.scoutPage!!) { jump(1) }
             else -> FrontView(page, accent, onLink, onOpenProcedures, onPage = jump)
         }
     }
@@ -196,7 +199,7 @@ private fun Masthead(page: FrontPage, nextAdvanceAt: String?, accent: Color, men
 /** 1面・2面・3面の切り替え */
 @Composable
 private fun PageTabs(pages: List<Int>, now: Int, onPick: (Int) -> Unit) {
-    val names = mapOf(1 to "1面", 2 to "2面 チーム", 3 to "3面 記録")
+    val names = mapOf(1 to "1面", 2 to "2面 チーム", 3 to "3面 記録", 4 to "4面 スカウト")
     Row(Modifier.fillMaxWidth().padding(top = 6.dp).drawBehind { drawLine(Ink, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
         pages.forEach { p ->
             Text(
@@ -626,7 +629,7 @@ private fun arrowText(a: Int) = when (a) { 2 -> "↑"; 1 -> "↗"; 0 -> "→"; -
 // 3面（記録面）
 
 @Composable
-private fun RecordPageView(r: RecordPage, onLink: (String) -> Unit, onBack: () -> Unit) {
+private fun RecordPageView(r: RecordPage, onLink: (String) -> Unit, toScout: Boolean, onBack: () -> Unit) {
     if (r.game != null) {
         SectionBar("記録", r.game)
         r.reviewHead?.let { Text(it, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 5.dp)) }
@@ -679,6 +682,56 @@ private fun RecordPageView(r: RecordPage, onLink: (String) -> Unit, onBack: () -
     if (r.shorts.isNotEmpty()) {
         SectionBar("リーグ短信", "ほかの球団の話題")
         ArticleGrid(r.shorts, onLink, vertical = false, firstWide = false)
+    }
+    Text(if (toScout) "4面 スカウト面へ ▶" else "◀ 1面にもどる", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Ink, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable(onClick = onBack))
+}
+
+// ------------------------------------------------------------------------------------------
+// 4面（スカウト面）。リーグ全体の NPB の注目選手と、1人ずつのスカウト評。名前を押すと選手の詳細（他球団の選手も）
+
+@Composable
+private fun ScoutPageView(s: ScoutPage, onBack: () -> Unit) {
+    val links = LocalPaperLinks.current
+    val open: (jp.icenorth.baseball.shared.ScoutRow) -> Unit = { r -> links?.open(NameRef(r.teamName, r.id), r.name) }
+    SectionBar(s.section, "スカウト面")
+    FitHeadline(s.headline, Ink, maxSize = 24, minSize = 17)
+    Text("　" + s.lead, fontFamily = FontFamily.Serif, fontSize = 12.sp, lineHeight = 19.sp, color = Ink, modifier = Modifier.padding(top = 2.dp))
+    // 注目選手の一覧（評価の重い順。地元紙は自球団の選手が先頭）
+    SmallHead("注目選手の一覧", Modifier.padding(top = 8.dp))
+    s.rows.forEach { r ->
+        Row(
+            Modifier.fillMaxWidth().background(if (r.mine) Yellow.copy(alpha = 0.4f) else Color.Transparent)
+                .drawBehind { drawLine(Rule, Offset(0f, size.height), Offset(size.width, size.height), 1f) }
+                .clickable(enabled = links != null) { open(r) }.padding(vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(r.band ?: "―", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (r.band == "上位候補") Red else InkSoft, modifier = Modifier.width(48.dp), maxLines = 1)
+            Column(Modifier.weight(1f)) {
+                Text(r.name, fontSize = 13.sp, fontWeight = if (r.mine) FontWeight.Black else FontWeight.Bold, color = Ink, maxLines = 1, textDecoration = if (links != null) androidx.compose.ui.text.style.TextDecoration.Underline else null)
+                Text(listOfNotNull(r.team, r.position, r.age?.let { "${it}歳" }).joinToString("・"), fontSize = 10.sp, color = InkSoft, maxLines = 1)
+            }
+            Text(r.npb + if (r.hot) "接触" else "注目", fontSize = 11.sp, fontWeight = if (r.hot) FontWeight.Black else FontWeight.Normal, color = if (r.hot) Red else Ink, maxLines = 1)
+        }
+    }
+    // スカウト評（評の元のある選手だけ）
+    val notes = s.rows.filter { it.comment != null }
+    if (notes.isNotEmpty()) {
+        SectionBar("スカウト評", "長所・課題・指名の見込み")
+        notes.forEach { r ->
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).background(if (r.mine) Yellow.copy(alpha = 0.2f) else Color.Transparent)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    r.band?.let { Text(it, fontSize = 10.sp, fontWeight = FontWeight.Black, color = Paper, modifier = Modifier.background(Ink).padding(horizontal = 5.dp)) }
+                    Text(
+                        r.name,
+                        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Ink, maxLines = 1,
+                        textDecoration = if (links != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                        modifier = Modifier.padding(start = 6.dp).clickable(enabled = links != null) { open(r) },
+                    )
+                    Text("（${r.team}）", fontSize = 10.sp, color = InkSoft, maxLines = 1)
+                }
+                Text("　" + r.comment.orEmpty(), fontFamily = FontFamily.Serif, fontSize = 12.sp, lineHeight = 19.sp, color = Ink)
+            }
+        }
     }
     Text("◀ 1面にもどる", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Ink, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable(onClick = onBack))
 }

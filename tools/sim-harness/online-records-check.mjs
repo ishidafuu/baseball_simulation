@@ -144,6 +144,24 @@ assert.deepEqual(
 );
 recorder.finish(game, result, observer);
 const season0 = league.records.seasons[1];
+// 打順・守備位置（2026-12-03 から。`record.slots`）: 打席に立った人は打った打順に1、守った人は守った位置に1。
+// 1球団で打順1〜9がそろい、守備の8つの位置（投手を除く）が埋まる
+for (const team of [result.homeTeam, result.awayTeam]) {
+  const recs = team.players
+    .map((p) => Object.values(season0.players).find((r) => r.id === p.id))
+    .filter(Boolean);
+  const orders = new Set(recs.flatMap((r) => Object.keys(r.slots?.order || {}).map(Number)));
+  const positions = new Set(recs.flatMap((r) => Object.keys(r.slots?.pos || {})));
+  assert.deepEqual([...orders].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9], `${team.name}: 打順がそろわない`);
+  for (const pos of ['catcher', 'first', 'second', 'third', 'short', 'left', 'center', 'right'])
+    assert.ok(positions.has(pos), `${team.name}: ${pos} を守った人が居ない`);
+  assert.ok(!positions.has('pitcher'), '投手を守備位置に数えている');
+  for (const p of team.players) {
+    const pa = p.gameStats?.batting ? (p.gameStats.batting.atBats || 0) + (p.gameStats.batting.walks || 0) + (p.gameStats.batting.hitByPitch || 0) + (p.gameStats.batting.sacrificeBunts || 0) + (p.gameStats.batting.sacrificeFlies || 0) : 0;
+    const r = recs.find((x) => x.id === p.id);
+    if (pa > 0) assert.ok(Object.keys(r?.slots?.order || {}).length >= 1, `${p.name}: 打席に立ったのに打順が無い`);
+  }
+}
 // 完投・完封（2026-12-03 から）: 投げた投手が1人だけの球団の先発に完投、さらに相手が0点なら完封
 for (const [team, opp] of [
   [result.homeTeam, result.awayScore],

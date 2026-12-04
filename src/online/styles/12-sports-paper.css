@@ -630,3 +630,37 @@ table.paper-table {
   margin: 0;
 }
 
+
+/* 4面（スカウト面） */
+.paper-scout .paper-player {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.paper-scout-notes .paper-article.is-mine {
+  background: #ffe10033;
+}
+.paper-scout-who {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #5b5548;
+}
+.paper-scout-table td:first-child {
+  text-align: left;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.paper-scout-table td:last-child {
+  white-space: nowrap;
+}
+.paper-scout-table td.is-hot {
+  color: #c8102e;
+  font-weight: 800;
+}

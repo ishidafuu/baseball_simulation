@@ -1321,21 +1321,52 @@
     "name": "西村 裕次郎",
     "team": "宮崎アトラス",
     "npb": "西武",
-    "level": "watch"
+    "level": "watch",
+    "pos": "pitcher",
+    "age": 22,
+    "throws": "left",
+    "good": [
+     "velo:148",
+     "breaking"
+    ],
+    "weak": "control",
+    "band": "mid"
    },
    {
     "id": 1,
     "name": "三原 恭一郎",
     "team": "宮崎アトラス",
     "npb": "中日",
-    "level": "hot"
+    "level": "hot",
+    "pos": "short",
+    "age": 24,
+    "bats": "left",
+    "good": [
+     "speed",
+     "defense"
+    ],
+    "band": "top"
    },
    {
     "id": 2,
     "name": "鈴木 信玄",
     "team": "静岡レンジャーズ",
     "npb": "ロッテ",
-    "level": "hot"
+    "level": "hot",
+    "pos": "right",
+    "age": 25,
+    "good": [
+     "power"
+    ],
+    "weak": "meet",
+    "band": "dev"
+   },
+   {
+    "id": 3,
+    "name": "佐藤 一真",
+    "team": "静岡レンジャーズ",
+    "npb": "巨人",
+    "level": "watch"
    }
   ]
  }

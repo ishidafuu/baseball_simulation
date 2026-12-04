@@ -842,6 +842,30 @@
   color: #fde68a;
   font-weight: 700;
 }
+/* 見出しの上のスコアボード（先方 Issue #24）: 回の数字を押すと、その回の打席だけを送る */
+.online.online-look .online-live-linescore[data-pickable] {
+  width: calc(100% - 24px);
+  margin: 8px 12px 4px;
+}
+.online.online-look .online-live-linescore[data-pickable] th button {
+  min-width: 100%;
+  min-height: 28px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.online.online-look .online-live-linescore[data-pickable] th button:hover {
+  background: #1e293b;
+}
+.online.online-look .online-live-linescore[data-pickable] th[data-picked] button {
+  background: #fde68a;
+  color: #0f172a;
+}
 .online.online-look .online-live-bso span {
   display: inline-flex;
   align-items: center;

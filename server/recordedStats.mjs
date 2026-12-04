@@ -364,6 +364,20 @@ export function createRecorder(league, teams, { replay: keepReplay = false } = {
           [result.homeTeam, result.awayTeam].map((t) => [t.name, strategyMark(t.strategy)]),
         ),
       };
+      // 打順・守備位置（いしだ 2026-12-03「どの打順で試合したか、どのポジションを守ったかも、通算成績として残して」）。
+      // 打席に立った打順と、守備に就いた位置（打席ごとの守りの9人から。投手は数えない）を、選手ごとにその試合で1回ずつ
+      const slotsOf = new Map();
+      const slotOf = (team, id) => {
+        const k = `${team}:${id}`;
+        if (!slotsOf.has(k)) slotsOf.set(k, { order: new Set(), pos: new Set() });
+        return slotsOf.get(k);
+      };
+      for (const e of observer.events) {
+        if (e.runnerOnly) continue;
+        if (e.order >= 1 && e.order <= 9) slotOf(e.offense, e.batterId).order.add(e.order);
+        if (e.dh) slotOf(e.offense, e.batterId).pos.add('dh');
+        for (const [id, pos] of e.fielders || []) slotOf(e.defense, id).pos.add(pos);
+      }
       for (const team of [result.homeTeam, result.awayTeam]) {
         box.teams[team.name] = [];
         // 投げた投手の数（1人なら先発の完投）
@@ -446,6 +460,13 @@ export function createRecorder(league, teams, { replay: keepReplay = false } = {
           const seasonHomeruns = season.complete && b.homeruns > 0
             ? record.stats.batting.homeruns
             : undefined;
+          // ⚠ 足すだけの項目なので版は上げていない（無い記録は「記録なし」として読む。`slots`）
+          const played = slotsOf.get(`${team.name}:${p.id}`);
+          if (played && (played.order.size || played.pos.size)) {
+            const slots = (record.slots ||= { order: {}, pos: {} });
+            for (const o of played.order) slots.order[o] = (slots.order[o] || 0) + 1;
+            for (const pos of played.pos) slots.pos[pos] = (slots.pos[pos] || 0) + 1;
+          }
           record.games.push({
             gameId: game.id,
             atBats: b.atBats,

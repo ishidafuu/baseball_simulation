@@ -60,7 +60,10 @@ export function archiveReferences(meta) {
       .flatMap((index) => [
         index.players?.path,
         index.teams?.path,
-        ...Object.values(index.games || {}).map((x) => x.path),
+        // 年ごとの試合の索引は塊（`blocks`）に分けて上げる。前の形は `path` 1つ
+        ...Object.values(index.games || {}).flatMap((x) =>
+          x?.blocks ? Object.values(x.blocks).map((b) => b?.path) : [x?.path],
+        ),
       ])
       .filter(Boolean),
   );

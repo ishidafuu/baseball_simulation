@@ -31,6 +31,12 @@ import { applyStaffTactics } from './coachEngine.mjs';
 export const STAFF_REPORT_EVERY = 8;
 /** 1回の調べで、作戦1通りあたりに戦わせる試合数 */
 export const WHATIF_GAMES = 30;
+/**
+ * 1日に調べる球団の数の上限（監査 2026-12-02）。人の球団は試合数がほぼそろっているので、区切りと開幕日に
+ * 全員の番が同じ日に来て、人が8球団なら1日の進行に約30秒足されていた（関数の上限は300秒、3回打ち切られると
+ * リーグが止まる）。番が来た球団のうち、古い調べの球団から2つまで。残りは次の日へ回す（区切りの8試合のうちに一巡する）
+ */
+export const STAFF_REPORTS_PER_DAY = 2;
 /** トレード調査で出す案の数 */
 export const TRADE_IDEAS = 3;
 /** トレード調査: 2人で1人の交換に使う、抜けても戦力があまり落ちない選手の人数 */
@@ -270,12 +276,16 @@ export function staffReportDue(league, teamName, report) {
 export function refreshStaffReports(league, now, { open, decide }) {
   if (!open) return;
   const reports = (league.staffReports ||= {});
-  for (const member of league.members || []) {
-    const name = member.teamName;
-    // 初期メンバーを待っている球団は名簿が置き換わるので調べない
-    if (member.packSeed || !TEAMS_DATA[name]) continue;
-    const due = staffReportDue(league, name, reports[name]);
-    if (!due) continue;
+  // 番が来た球団（初期メンバーを待っている球団は名簿が置き換わるので調べない）。
+  // 古い調べ（無い・前の年・区切りの小さい）から `STAFF_REPORTS_PER_DAY` まで。並びは参加の順で決まる
+  const staleness = (r) => (!r || r.year !== league.season?.year ? -1 : r.round);
+  const dueList = (league.members || [])
+    .filter((member) => !member.packSeed && TEAMS_DATA[member.teamName])
+    .map((member, order) => ({ name: member.teamName, order, due: staffReportDue(league, member.teamName, reports[member.teamName]) }))
+    .filter((d) => d.due)
+    .sort((a, b) => staleness(reports[a.name]) - staleness(reports[b.name]) || a.order - b.order)
+    .slice(0, STAFF_REPORTS_PER_DAY);
+  for (const { name, due } of dueList) {
     const prev = reports[name];
     let whatIf = prev?.whatIf || null;
     try {

@@ -19,8 +19,25 @@ import {
   PAST_GAMES,
   SAME_AS_SCHEDULE,
   isSplitSnapshot,
+  isGameBlockName,
 } from '../../server/storage/snapshotParts.mjs';
+import {
+  packRecords,
+  unpackRecords,
+  packPastGames,
+  unpackPastGames,
+  isPackedPart,
+} from '../../server/storage/recordPacking.mjs';
 
+/**
+ * 軽い読みで読む部分（本番の `loadSnapshot`・`MemoryStore` と同じく、記録と今季の試合の塊）の写し
+ */
+const lightParts = (parts) => {
+  const out = {};
+  for (const [name, part] of Object.entries(parts))
+    if (name === 'records' || isGameBlockName(name)) out[name] = JSON.parse(JSON.stringify(part));
+  return out;
+};
 const store = createTestStore('parts-check');
 let now = '2026-10-28T00:00:00.000Z';
 const service = new LeagueService(store, {
@@ -92,7 +109,7 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
   const run = assembleLight(
     JSON.parse(JSON.stringify(core)),
     order,
-    parts.records === undefined ? {} : { records: JSON.parse(JSON.stringify(parts.records)) },
+    lightParts(parts),
     refs,
   );
   assert.deepEqual(run.bundle.league.season.results[1].result, games[1].result, '軽い読みでも二重持ちを戻す');
@@ -112,14 +129,17 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
   const text = JSON.stringify(bundle);
   const { core, order, parts } = splitBundle(bundle);
   assert.equal(JSON.stringify(bundle), text, '分けても元の一式を変えない');
-  assert.deepEqual(Object.keys(parts.pastGames).map(Number).sort(), [year - 2, year - 1], '終わった年だけを分ける');
-  assert.equal(parts.records.seasons[year - 1].games, PAST_GAMES, '記録には印を残す');
-  if (parts.records.seasons[year]) assert.notEqual(parts.records.seasons[year].games, PAST_GAMES, '今季は分けない');
+  // 部分は数の行を詰めて書く（`recordPacking.mjs`）ので、戻してから見る
+  const pastGamesOf = unpackPastGames(JSON.parse(JSON.stringify(parts.pastGames)));
+  const recordsOf = unpackRecords(JSON.parse(JSON.stringify(parts.records)));
+  assert.deepEqual(Object.keys(pastGamesOf).map(Number).sort(), [year - 2, year - 1], '終わった年だけを分ける');
+  assert.equal(recordsOf.seasons[year - 1].games, PAST_GAMES, '記録には印を残す');
+  if (recordsOf.seasons[year]) assert.notEqual(recordsOf.seasons[year].games, PAST_GAMES, '今季は分けない');
   const back = assembleBundle(JSON.parse(JSON.stringify(core)), order, JSON.parse(JSON.stringify(parts)));
   assert.equal(JSON.stringify(back), text, '戻すと1文字も違わない（キーの順も）');
   // 軽い読み: 終わった年の試合に触ったら全体を読み直す。触らなければ印のまま保存できる
   const refs = Object.fromEntries(Object.keys(parts).map((n) => [n, {}]));
-  const light = () => assembleLight(JSON.parse(JSON.stringify(core)), order, { records: JSON.parse(JSON.stringify(parts.records)) }, refs);
+  const light = () => assembleLight(JSON.parse(JSON.stringify(core)), order, lightParts(parts), refs);
   {
     const run = light();
     assert.throws(() => Object.keys(run.bundle.league.records.seasons[year - 1].games), NeedsFullWorld);
@@ -131,7 +151,7 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
     assert.deepEqual(run.bundle.league.records.seasons[year - 1].players, {});
     const out = run.inspect(run.bundle);
     assert.ok(out, '終わった年に触れなければ軽い読みのまま保存できる');
-    assert.equal(out.records.seasons[year - 1].games, PAST_GAMES, '保存する記録で番人を印に戻す');
+    assert.equal(unpackRecords(out.records).seasons[year - 1].games, PAST_GAMES, '保存する記録で番人を印に戻す');
     assert.equal(run.bundle.league.records.seasons[year - 1].games === PAST_GAMES, false, '生きた記録を書き換えた');
   }
   {
@@ -139,6 +159,76 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
     run.bundle.league.records.seasons[year - 1].games = {};
     assert.equal(run.inspect(run.bundle), null, '終わった年の試合を差し替えたのに軽い読みのまま保存した');
   }
+}
+
+// --- 記録の数の行は詰めて保存する（監査 2026-12-04 B3。`recordPacking.mjs`）
+//     詰めて戻すと1文字も違わない（鍵の順・後から足した鍵・数でない値・元から配列の値も）
+{
+  const line = (keys, f = () => 0) => Object.fromEntries(keys.map((k, i) => [k, f(k, i)]));
+  const bat = ['games', 'atBats', 'hits', 'homeruns'];
+  const pit = ['games', 'wins', 'inningsPitched'];
+  const row = (id, extra = {}) => ({
+    id,
+    key: `T:${id}:名前`,
+    name: '名前',
+    batting: line(bat, (k, i) => (id + i) % 3),
+    pitching: line(pit),
+    ...extra,
+  });
+  const records = {
+    version: 1,
+    seasons: {
+      2: {
+        year: 2,
+        complete: true,
+        players: {
+          p1: {
+            key: 'p1',
+            stats: { batting: line(bat, () => 1.5), pitching: line(pit) },
+            splits: { batting: { vsL: line(['pa', 'hits'], () => -1) }, pitching: {} },
+            games: [{ gameId: 'g1', atBats: 3, hits: 1 }],
+          },
+        },
+        games: {
+          g1: {
+            gameId: 'g1',
+            teams: {
+              T: [
+                row(1),
+                row(2, { batting: { ...line(bat), completeGames: 0 } }), // 後から足した鍵（別の形）
+                row(3, { batting: { games: 1, note: null } }), // 数でない値は詰めない
+                row(4, { pitching: [1, 2] }), // 元から配列（ふつうは無い）
+                row(5, { pitching: { games: Infinity } }), // JSON にすると null になる値は詰めない
+                row(6, { pitching: { '@array': 1 } }), // 包みと同じ形のオブジェクト
+              ],
+              U: 'そのまま',
+            },
+            plays: { '1t': [[1, '振']] },
+          },
+          g2: '印',
+        },
+      },
+      1: { year: 1, games: PAST_GAMES, players: {} },
+    },
+  };
+  const text = JSON.stringify(records);
+  const packed = packRecords(records);
+  assert.equal(JSON.stringify(records), text, '詰めても元の記録を変えない');
+  assert.ok(isPackedPart(packed), '詰めた部分の印');
+  assert.ok(JSON.stringify(packed).length < text.length, '詰めると小さくなる');
+  assert.equal(JSON.stringify(unpackRecords(JSON.parse(JSON.stringify(packed)))), text, '詰めて戻すと1文字も違わない');
+  // 前の形（詰めていない部分）はそのまま通す
+  assert.equal(JSON.stringify(unpackRecords(JSON.parse(text))), text, '詰めていない記録はそのまま');
+  // 終わった年の試合の部分
+  const past = { 1: records.seasons[2].games };
+  const pastText = JSON.stringify(past);
+  const packedPast = packPastGames(past);
+  assert.equal(JSON.stringify(past), pastText);
+  assert.equal(JSON.stringify(unpackPastGames(JSON.parse(JSON.stringify(packedPast)))), pastText, '終わった年の試合も1文字も違わない');
+  // 形の番号が表に無いなど、壊れた部分は黙って読まずに止める
+  const broken = JSON.parse(JSON.stringify(packed));
+  broken['@lineShapes'] = [];
+  assert.throws(() => unpackRecords(broken), /形/);
 }
 
 // --- 前の形（形式2・3）の保存も、そのまま全体・軽い読みで戻る（監査 2026-11-20）
@@ -177,7 +267,7 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
     const run = assembleLight(
       JSON.parse(JSON.stringify(core3)),
       split.order,
-      { records: JSON.parse(JSON.stringify(parts.records)) },
+      lightParts(parts),
       refs,
     );
     assert.deepEqual(
@@ -209,7 +299,7 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
   const { core, order, parts } = splitBundle(bundle);
   const refs = Object.fromEntries(Object.keys(parts).map((n) => [n, {}]));
   const fresh = () =>
-    assembleLight(JSON.parse(JSON.stringify(core)), order, { records: parts.records }, refs);
+    assembleLight(JSON.parse(JSON.stringify(core)), order, lightParts(parts), refs);
   const names = bundle.league.season.settings.teamNames;
   const outside = Object.keys(parts.world.teams)[0];
   const touches = [
@@ -243,7 +333,7 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
     assert.equal(split.core.backup, null);
     assert.equal(split.parts.backup, undefined);
     const oddRefs = Object.fromEntries(Object.keys(split.parts).map((n) => [n, {}]));
-    const run = assembleLight(JSON.parse(JSON.stringify(split.core)), split.order, { records: split.parts.records }, oddRefs);
+    const run = assembleLight(JSON.parse(JSON.stringify(split.core)), split.order, lightParts(split.parts), oddRefs);
     assert.equal(run.bundle.league.game.released, null, 'null は null のまま見える');
     assert.equal(run.bundle.backup, null);
     run.bundle.league.revision += 1;
@@ -479,6 +569,65 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
   const next = await viewer.view('a', mySession, whole.viewGeneration);
   assert.equal(next.unchanged, undefined, '世代が変わったら中身を送る');
   assert.equal(next.viewGeneration, whole.viewGeneration + 1);
+  // 今季の試合は試合 id 100 ごとの塊（記録の部分と記録の索引の両方）。1試合足しても、
+  // 変わった塊だけ上げ直す（監査 2026-12-04 B3。前は記録と今季の索引をまるごと上げ直していた）
+  {
+    const box = (id) => ({
+      gameId: id,
+      date: { month: 4, day: 1 },
+      home: team,
+      away: team,
+      homeScore: 1,
+      awayScore: 0,
+      teams: { [team]: [{ id: 1, key: `${team}:1:x`, name: 'x', batting: { games: 1, atBats: 4, hits: id % 3 }, pitching: { games: 0, wins: 0 } }] },
+      plays: { '1t': [[1, '振', 0, 1, 0]] },
+    });
+    await supa.transaction((b) => {
+      const season = (b.league.records.seasons[b.league.season.year] ||= { year: b.league.season.year, players: {}, games: {}, complete: false });
+      season.games = {};
+      for (let id = 1; id <= 250; id++) season.games[id] = box(id);
+      season.games.p1 = box('p1'); // 数でない id（あれば）は最後の塊
+      b.league.revision += 1;
+    });
+    const year = (await supa.read()).league.season.year;
+    const snap = () => JSON.parse(gunzipSync(objects.get(row.snapshot_path)));
+    const before = snap();
+    const blockNames = Object.keys(before.parts).filter((n) => n.startsWith('games-')).sort();
+    assert.deepEqual(blockNames, [`games-${year}-0`, `games-${year}-1`, `games-${year}-2`, `games-${year}-x`], '今季の試合を id 100 ごとの塊に分ける');
+    const archiveBefore = structuredClone(row.views._records.games[year]);
+    // （索引には今季の結果だけの試合も入るので、塊は記録より多いことがある）
+    for (const block of ['0', '1', '2', 'x']) assert.ok(archiveBefore.blocks[block], `記録の索引も同じ塊に分ける（${block}）`);
+    const read = await supa.read();
+    assert.deepEqual(Object.keys(read.league.records.seasons[year].games), [...Array.from({ length: 250 }, (_, i) => String(i + 1)), 'p1'], '塊から戻すと元の並び');
+    uploads.length = 0;
+    downloads.length = 0;
+    await supa.transaction((b) => {
+      b.league.records.seasons[year].games[251] = box(251);
+      b.league.revision += 1;
+    });
+    const after = snap();
+    assert.ok(downloads.includes(before.parts[`games-${year}-0`].path), '軽い読みでも今季の試合の塊を読む');
+    assert.equal(downloads.includes(before.parts.world.path), false, '軽い読みのまま（世界を読まない）');
+    for (const block of ['0', '1', 'x'])
+      assert.equal(after.parts[`games-${year}-${block}`].path, before.parts[`games-${year}-${block}`].path, `変わらない塊 ${block} を上げ直した`);
+    assert.notEqual(after.parts[`games-${year}-2`].path, before.parts[`games-${year}-2`].path, '試合を足した塊を上げ直さない');
+    assert.equal(after.parts.records.path, before.parts.records.path, '試合を足しただけで記録の残りを上げ直した');
+    const archiveAfter = row.views._records.games[year];
+    for (const block of ['0', '1', 'x'])
+      assert.equal(archiveAfter.blocks[block].path, archiveBefore.blocks[block].path, `記録の索引の変わらない塊 ${block} を上げ直した`);
+    assert.notEqual(archiveAfter.blocks['2'].path, archiveBefore.blocks['2'].path);
+    // 塊に分けた索引から、試合の一覧・1試合を読める（世界本体は読まない）
+    downloads.length = 0;
+    const info = await supa.readGameInfo('a', 251, year);
+    assert.equal(info.gameId, 251, '塊に分けた索引から試合を読めない');
+    assert.equal((await supa.readGameInfo('a', 7, year)).teams[team][0].batting.hits, 7 % 3, '前の塊の試合が戻らない');
+    assert.ok(downloads.every((p) => p.startsWith('archives/')), '試合を開くのに世界本体を読んだ');
+    // 前の世代の索引の塊は、3世代のうちは残し、それより古いものは消す
+    for (let i = 0; i < 3; i++) await supa.transaction(edit(`blocks-${i}`));
+    assert.equal(objects.has(archiveBefore.blocks['2'].path), false, '古い索引の塊を消していない');
+    assert.ok(objects.has(archiveBefore.blocks['0'].path), '今も使う索引の塊を消した');
+    for (const ref of Object.values(row.views._records.games[year].blocks)) assert.ok(objects.has(ref.path));
+  }
 }
 // 監査（2026-11-18）: 印のまま残った記録を全体の保存に回したら、保存の前に止める
 // （黙って飛ばすと終わった年の試合が部分に入らず、次に読むとき戻せなくなる）

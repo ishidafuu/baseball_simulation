@@ -74,6 +74,10 @@ class FrontPageWebTest {
             }
             r.shorts.forEach { art("rshort", it) }
         }
+        p.scoutPage?.let { sc ->
+            add("scout", sc.section, sc.headline, sc.lead)
+            sc.rows.forEach { add("srow", it.id, it.teamName, it.name, it.team, it.age, it.position, it.npb, it.hot, it.band, it.mine, it.comment) }
+        }
         return out
     }
 

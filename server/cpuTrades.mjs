@@ -285,6 +285,6 @@ export const dateKey = (date) => (date?.year || 0) * 10000 + (date?.month || 0) 
 export function offerPitch({ give, get, need, fills }) {
   const names = (ps) => ps.map((p) => `${p.name}選手`).join('と');
   const head = `控えの${names(get)}なら、うちでは${need?.label || '主力'}で出番があります。`;
-  const tail = fills ? `代わりに${names(give)}を。そちらでは${fills}に入れるはずです。` : `代わりに${names(give)}でどうでしょう。`;
+  const tail = fills ? `代わりに${names(give)}を。そちらでは${fills}に入れそうです。` : `代わりに${names(give)}でどうでしょう。`;
   return head + tail;
 }

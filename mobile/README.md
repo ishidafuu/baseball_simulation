@@ -49,7 +49,8 @@
 
 ## サーバーとの約束（壊さないために）
 
-- アプリは `?action=login / refresh / view / defaults / team / player / games / game / transactions / command / presence` を使う。`presence` はアプリに戻るたび（10分に1回まで）送り、最終ログインとおるすばんの解除に使う。ビューの項目名を変えるとアプリが壊れる。
+- アプリは `?action=login / refresh / view / viewPart / defaults / team / player / games / game / transactions / command / presence` を使う。`presence` はアプリに戻るたび（10分に1回まで）送り、最終ログインとおるすばんの解除に使う。ビューの項目名を変えるとアプリが壊れる。
+  - `view` と `command` には `lite=1` を付ける（軽いビュー。サーバーの `src/online/viewParts.js`）。通算成績ランキング（`careerLeaders`）・能力ランキング（`abilityLeaders`。紙面の記事のぶんだけ残る）・初期メンバー選択のセットの選手（`phase.packs[].players`・`pendingPack.packs[].players`。要約と年齢の幅 `ages` は残る）が外れ、外した名前がビューの `lazyParts` に載る。その画面を開いたときに `?action=viewPart&part=<名前>`（`careerLeaders`・`abilityLeaders`・`packs`・`pendingPacks`）で取りに行く（答えは `{ part, revision, value }`。`ui/ViewPart.kt` の `rememberViewPart`、名前と場所は `shared/.../ViewParts.kt`）。`lite` を付けない古いアプリには今までどおり全部返す。
   - `presence` の返事は `{ ok: true }`。おるすばんを解いたときは `{ ok: true, returned: true }` で、アプリはそのときもう一度ビューを読む（一緒に走らせた読み直しが解ける前のビューを読んでいて、自分が「おるすばん」のまま見えるため）。`returned` が無ければ解いていない扱い（`shared/.../OnlineApi.kt` の `presence`）。
   - 版（`revision`）は、最終ログインを書いただけなら上がらない（ほかの人の画面を読み直させない）。おるすばんを解いたときは上がる。ただしビューの世代（`viewGeneration`）は、書き込みを保存するたび（`presence` が最終ログインを書いたときも）上がる（`server/storage/supabaseStore.mjs` の `online_publish`。公開は世代を必ず1つ上げる）。なので `since` を添えた次の `view` は中身をまるごと返す。
 - ⚠ `tools/view-contract.mjs`（ビューの約束）は、下の「名前を変えると黙って出なくなる」項目のうち**主なもの**（約70項目。
@@ -97,7 +98,7 @@
   - `ageOutlook`（`src/online/ageOutlook.js`）の `years`・`bands[]`（`label`・`pitchers`・`fielders`）・`grid[]`（`id`・`name`・`position`・`group`・`age`・`later`・`core`・`warn`。年齢 × 守備位置の図。無ければ帯の図）・`core[]`・`lines[]`・`advice`。`null` のとき（名簿が空・途中参加で初期メンバー待ち）は出さない（`AgeOutlook.kt` の `ageOutlookOf`）。
   - `joinedAt`（ISO の時刻。リーグを作ったときの人には無い）と `teamName`。はじめての1週間の期間と、端末に残す鍵（`FirstWeek.kt`）。鍵が変わったら済みの印を捨てるのは、ビューを受け取ったところ（`AppViewModel.applyView`）。
 - 先方5項目（2026-11-21。ドラフトの気配・プロ指名選手の成績・トライアウトの札・休養の目安・コーチ打診）で読む・送る項目。どれも古いサーバーには無く、無ければ出さない（版は上げていない）。名前を変えると黙って出なくなる:
-  - 読む: ビューの `proWatch[]`（`id`・`name`・`team`・`npb`・`level`（`hot` で「接触」、ほかは「注目」）。`server/proDraft.mjs` の `proWatchList`）、`roster[].proWatch`・`team` の窓口の `roster[].proWatch`（名簿の黄色い札）、`phase.candidates[].listedBy[]`（`team`・`wish`・`cpu`（CPU の見込みなら true）・`first`（自分より先に指名する球団なら true））、`chronicle.titles[]`（歴代タイトル。`year`・`titles[]` の `label`・`name`・`team`・`line`・`pro`）。タイトル争いの行（`leaders` の `rows`）にも `pro`（プロへ進んだ選手。名簿に居ないので押せない）が付く。
+  - 読む: ビューの `proWatch[]`（`id`・`name`・`team`・`npb`・`level`（`hot` で「接触」、ほかは「注目」）。新聞の4面（スカウト面、`FrontPageScout.kt`）は評の元の `pos`・`age`・`throws`・`bats`（右は書かない）・`good[]`・`weak`・`band`（`top`・`mid`・`dev`。無い古いサーバーの行は評を書かない）も読む。`server/proDraft.mjs` の `proWatchList`）、`roster[].proWatch`・`team` の窓口の `roster[].proWatch`（名簿の黄色い札）、`phase.candidates[].listedBy[]`（`team`・`wish`・`cpu`（CPU の見込みなら true）・`first`（自分より先に指名する球団なら true））、`chronicle.titles[]`（歴代タイトル。`year`・`titles[]` の `label`・`name`・`team`・`line`・`pro`）。タイトル争いの行（`leaders` の `rows`）にも `pro`（プロへ進んだ選手。名簿に居ないので押せない）が付く。
   - 送る: 契約更改の `coachOffers`（`{ pitching, batting }` → 選手 id。打診が無ければ送らない）、自動采配の `restLine`（`standard`・`early`・`late`）。
   - ⚠ **古いサーバーは自動采配の知らない項目を「未対応の采配項目です」で弾く**（`server/lineupTactics.mjs`）。だからアプリは、既定のままで元の自動采配に無い項目は送らない（`Plan.kt` の `toPayload`）。新しい項目を足すときも同じにする。
   - ⚠ 古いサーバーは `coachOffers` を黙って捨てる（`validatePhasePlan` が `releaseIds` しか返さない）。打診はサーバーを先に出してからアプリで使えるようにする。

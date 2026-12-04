@@ -3,6 +3,7 @@ import { POS } from './api.js';
 import { AbilityGrade, PlayerStatsButton } from './PlayerPerformance.jsx';
 import { useMobile } from './useMobile.js';
 import { TeamNameFields, useTeamNameDraft } from './TeamNameFields.jsx';
+import { useViewPart } from './useRead.js';
 
 // ============================================================
 // 初期メンバーの選択。20セットから1つ選ぶ。
@@ -235,18 +236,35 @@ function Roster({ pack }) {
 }
 
 /**
+ * セットの要約に、取りに行った選手を重ねる（id で合わせる。取り終わるまでは要約のまま＝`players` が無い）。
+ * ⚠ 要約（誰が取ったか `takenBy` など）はビューの方を正にする（取りに行った答えは少し古いことがある）
+ */
+const withPlayers = (summaries, full) => {
+  const list = summaries || [];
+  if (!Array.isArray(full)) return list;
+  const byId = new Map(full.map((p) => [p?.id, p?.players]));
+  return list.map((pack) => (pack.players || !byId.get(pack.id) ? pack : { ...pack, players: byId.get(pack.id) }));
+};
+
+/**
  * 並んでいるセットの年齢の幅（「19〜32」）。セットの版で幅が違う（版1・版2は19〜24歳、
  * 版3は19〜32歳）ので、説明の文は決め打ちにせず中身から数える
  */
 export const packAgeRange = (packs) => {
   const ages = (packs || [])
-    .flatMap((pack) => pack.players || [])
-    .map((p) => p.age)
+    // 選手が無ければ（軽いビューの要約。`viewParts.js`）、要約に残した年齢の幅
+    .flatMap((pack) => (pack.players ? pack.players.map((p) => p.age) : pack.ages || []))
     .filter(Number.isFinite);
   return ages.length ? `${Math.min(...ages)}〜${Math.max(...ages)}` : '19〜24';
 };
 
-export default function PackSelect({ packs, plan, busy, onChange, view, run, command, onShow }) {
+/**
+ * @param part 選手を取りに行くときの名前（`viewParts.js`）。リーグの始まりの手続きは `packs`、途中参加の人は `pendingPacks`。
+ *   ⚠ 軽いビュー（`lite=1`）のセットは要約だけで選手（`players`）が無い。開いたときに取りに行って重ねる
+ */
+export default function PackSelect({ packs: summaries, part = 'packs', plan, busy, onChange, view, run, command, onShow }) {
+  const full = useViewPart(view, part);
+  const packs = withPlayers(summaries, full.data);
   const [open, setOpen] = useState(() => plan?.packId || packs[0]?.id);
   const shown = packs.find((p) => p.id === open) || packs[0];
   // いま中身を見ているセットを知らせる（スマホの下の帯に「決定するのは選択中の…」と添えるため。
@@ -332,7 +350,15 @@ export default function PackSelect({ packs, plan, busy, onChange, view, run, com
               {plan?.packId === shown.id ? '選択中' : 'このセットにする'}
             </button>
           </div>
-          <Roster pack={shown} />
+          {shown.players ? (
+            <Roster pack={shown} />
+          ) : full.error ? (
+            <p className="online-error-text">
+              {full.error} <button onClick={full.retry}>再取得</button>
+            </p>
+          ) : (
+            <p className="online-muted">選手を読み込んでいます…</p>
+          )}
         </section>
       )}
       {/* ⚠ **名前はセットの下**。始める手順は「セットを選ぶ → 名前 → 決定」 */}

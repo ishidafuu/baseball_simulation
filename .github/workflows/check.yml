@@ -7,8 +7,9 @@ name: check
 # 「いちばん長いジョブ」になり、どれが落ちたかも一覧で分かる。
 on:
   push:
-    # claude/** は作業用のフォークで Claude が push するブランチ。PR を作る前に結果が分かるようにする
-    branches: [main, master, 'claude/**']
+    # 作業ブランチ（claude/**）は PR の実行（pull_request）に任せる。2026-12-04 から作業ブランチを ice-north に
+    # 置くので、ここにも入れると同じ変更に検査が2回ずつ走る（監査22）。PR を作る前に見たいときは PR を下書きで作る
+    branches: [main, master]
   pull_request:
 
 # 同じPR（同じブランチ）に新しく push したら、古い実行は止める（main は止めない）。
@@ -30,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       # ⚠ CHECKS の検査は dist を読まない（画面検査は ui ジョブ）。ビルドが通るかだけを1台目で確かめる
@@ -55,7 +56,7 @@ jobs:
         run: git fetch --no-tags https://github.com/ice-north/baseball_simulation main:refs/remotes/upstream/main
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Replay hash check
@@ -71,7 +72,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Progression check
@@ -84,7 +85,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Online actual daily season (year 1 to year 2)
@@ -98,7 +99,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Online save and view size budget
@@ -112,7 +113,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
 
@@ -158,7 +159,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
 

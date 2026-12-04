@@ -56,6 +56,7 @@ import {
 } from './SocialPages.jsx';
 import { rosterGroup } from '../utils/constants.js';
 import { InvitesAdmin } from './Invites.jsx';
+import { ClientErrorsAdmin } from './ClientErrors.jsx';
 import { TickHealthAdmin } from './TickHealth.jsx';
 import { TeamMark } from './look/Art.jsx';
 import { LogoEditor } from './look/LogoEditor.jsx';
@@ -750,6 +751,8 @@ export default function DesktopView(props) {
           <Admin {...props} />
           {/* 自動進行の点検（2026-11-30 開幕の夜に cron が止まっていたのに気づけなかった。`TickHealth.jsx`） */}
           <TickHealthAdmin adminApi={props.invitesApi} />
+          {/* 参加者の画面のエラー（監査 2026-12-04 B5。`ClientErrors.jsx`） */}
+          <ClientErrorsAdmin adminApi={props.invitesApi} />
           <InvitesAdmin {...props} />
           <MembersAdmin {...props} />
         </Page>

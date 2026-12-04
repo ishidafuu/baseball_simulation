@@ -16,6 +16,11 @@
 //                  records の中のその場所には印（`PAST_GAMES`）を置き、全体を読むときに戻す。
 //                  軽い読みでは印を番人に差し替える（触ったら全体を読み直す）。
 //                  世界を読む処理（`{ full: true }`）も、まずはここだけ読まない（`assembleWorld`）
+//   games-<年>-<塊> … 今季（終わっていない年）の試合の記録を、試合 id 100 ごとの塊に分けたもの。
+//                  試合の記録は1年目の終盤で約19MB（展開後）あり、1試合足すたびに記録まるごとを
+//                  文字にして圧縮し直して上げていた（監査 2026-12-04 B3）。塊に分けると、変わった塊
+//                  （その日の試合の入る1〜2個）だけ圧縮して上げればよい。軽い読みでも読む（ビューと
+//                  索引が今季の試合をなめるため）。records の中のその場所には印（`SEASON_GAMES`）を置く
 //
 // 【軽い読み（light）】芯と records だけ読み、world と backup は「触ったら印を付けて
 //   止まる」番人（Proxy）に差し替える。命令やビュー作りが番人に触ったら、
@@ -32,10 +37,82 @@
 //    （2 だと読めてしまい、印の文字列を試合の一覧として読む）
 // ⚠ 4: 今季の試合結果の二重持ちを1つにした形（`SAME_AS_SCHEDULE`）。2・3 の保存もそのまま読める。
 //    上げたのは、この形を知らない古いコードに戻したとき、印の文字列を試合結果として読ませないため
-export const SNAPSHOT_FORMAT = 4;
-const READABLE_FORMATS = [2, 3, 4];
+// ⚠ 5: 記録と試合の部分の数の行を詰め（`recordPacking.mjs`）、今季の試合を塊（`games-<年>-<塊>`）に
+//    分けた形。2〜4 の保存もそのまま読める。上げたのは、この形を知らない古いコードに戻したとき、
+//    詰めた行（配列）や印の文字列を成績・試合として読ませないため
+export const SNAPSHOT_FORMAT = 5;
+const READABLE_FORMATS = [2, 3, 4, 5];
 /** 終わった年の試合の記録を別の部分へ出したあとに残す印 */
 export const PAST_GAMES = '@pastGames';
+/** 今季の試合の記録を塊（`games-<年>-<塊>`）へ出したあとに残す印 */
+export const SEASON_GAMES = '@seasonGames';
+/** 塊1つに入れる試合 id の幅 */
+export const GAME_BLOCK_SIZE = 100;
+const GAME_BLOCK_PREFIX = 'games-';
+/** 今季の試合の塊の部分の名前か */
+export const isGameBlockName = (name) => typeof name === 'string' && name.startsWith(GAME_BLOCK_PREFIX);
+/**
+ * 試合 id の入る塊。1 から始まる整数の id は 100 ごと、ほか（数でない id など）は 'x'。
+ * ⚠ 整数の id（配列の添え字と同じ形）は、JS のオブジェクトでは入れた順に関係なく小さい順に並ぶ。
+ *    塊ごとに入れ直しても並びは元と同じになる。数でない id は 'x' の塊に元の順のまま入れ、
+ *    最後に入れる（元のオブジェクトでも整数の鍵の後ろに入れた順で並んでいる）
+ */
+function gameBlockOf(id) {
+  if (!/^[1-9]\d{0,9}$/.test(id)) return 'x';
+  const n = Number(id);
+  return n < 2 ** 31 ? String(Math.floor((n - 1) / GAME_BLOCK_SIZE)) : 'x';
+}
+const gameBlockName = (year, block) => `${GAME_BLOCK_PREFIX}${year}-${block}`;
+/** 塊の名前（'0'・'1'…・'x'）の並べ方: 数の小さい順、'x' は最後 */
+const blockCompare = (x, y) => (x === y ? 0 : x === 'x' ? 1 : y === 'x' ? -1 : Number(x) - Number(y));
+/**
+ * 試合（id → 何か）を塊ごとに分ける（`[[塊, 試合の一部], …]`、塊の順）。元は変えない。
+ * 記録の索引（`archiveIndex` の年ごとの試合）も同じ分け方で上げる（`SupabaseStore.createArchive`）
+ */
+export function gameBlocksOf(games) {
+  const blocks = {};
+  for (const id of Object.keys(games || {})) (blocks[gameBlockOf(id)] ||= {})[id] = games[id];
+  return Object.entries(blocks).sort(([x], [y]) => blockCompare(x, y));
+}
+/** `gameBlocksOf` で分けたものを1つに戻す（`[[塊, 試合の一部], …]`。並びは塊の順に直す） */
+export function joinGameBlocks(entries) {
+  const games = {};
+  for (const [, part] of [...entries].sort(([x], [y]) => blockCompare(x, y))) Object.assign(games, part);
+  return games;
+}
+
+/**
+ * 記録から、今季（印になっていない年）の試合の記録を塊に分けて抜き出す。元の記録は変えない。
+ * 返す `blocks` は 部分の名前 → 試合（id → 箱）。試合が1つも無い年はそのまま（印にしない）
+ */
+export function splitSeasonGames(records) {
+  if (!isObject(records?.seasons)) return { records, blocks: {} };
+  const blocks = {};
+  let seasons = null;
+  for (const [key, season] of Object.entries(records.seasons)) {
+    const games = season?.games;
+    if (!isObject(games) || Array.isArray(games)) continue;
+    const split = gameBlocksOf(games);
+    if (!split.length) continue;
+    for (const [block, part] of split) blocks[gameBlockName(key, block)] = part;
+    seasons ||= { ...records.seasons };
+    seasons[key] = { ...season, games: SEASON_GAMES };
+  }
+  return seasons ? { records: { ...records, seasons }, blocks } : { records, blocks };
+}
+/** 塊の部分を、印の場所に戻す（記録はその場で書き換える）。`parts` の塊は詰めたままでも戻す */
+function restoreSeasonGames(records, parts) {
+  for (const [key, season] of Object.entries(records?.seasons || {})) {
+    if (season?.games !== SEASON_GAMES) continue;
+    const prefix = gameBlockName(key, '');
+    const entries = Object.keys(parts || {})
+      .filter((name) => name.startsWith(prefix) && /^(\d+|x)$/.test(name.slice(prefix.length)))
+      .map((name) => [name.slice(prefix.length), unpackGamesPart(parts[name])]);
+    if (!entries.length) throw new Error(`今季（${key}）の試合の記録が見つかりません`);
+    season.games = joinGameBlocks(entries);
+  }
+  return records;
+}
 /**
  * 今季の試合結果（`season.results[].result`）が、日程の同じ試合（`season.schedule[].result`）と
  * 同じ中身のときに置く印。
@@ -90,6 +167,14 @@ function unpackResults(core) {
   return { ...core, league: { ...core.league, season: { ...season, results } } };
 }
 const WORLD_KEYS = ['pools', 'world', 'released'];
+import {
+  packRecords,
+  unpackRecords,
+  packPastGames,
+  unpackPastGames,
+  packGamesPart,
+  unpackGamesPart,
+} from './recordPacking.mjs';
 
 export class NeedsFullWorld extends Error {
   constructor(reason) {
@@ -186,8 +271,11 @@ export function splitBundle(bundle, { keepPastGames = false } = {}) {
   const { records, ...leagueRest } = league;
   if (records !== undefined) {
     const split = splitPastGames(records, league.season?.year, { keepPastGames });
-    parts.records = split.records;
-    if (split.pastGames) parts.pastGames = split.pastGames;
+    // 今季の試合は塊に分け、数の行は詰めて保存する（`recordPacking.mjs`。読むときに戻す）
+    const season = splitSeasonGames(split.records);
+    parts.records = packRecords(season.records);
+    for (const [name, games] of Object.entries(season.blocks)) parts[name] = packGamesPart(games);
+    if (split.pastGames) parts.pastGames = packPastGames(split.pastGames);
   }
   return { core: packResults({ ...rest, league: { ...leagueRest, game } }), order, parts };
 }
@@ -219,7 +307,12 @@ export function assembleBundle(core, order, parts, { pastGuardOf = null } = {}) 
     for (const key of WORLD_KEYS)
       if (Object.hasOwn(world, key)) game[key] = world[key];
     const nextLeague = { ...league, game: ordered(order.game, game) };
-    if (parts.records !== undefined) nextLeague.records = restorePastGames(parts.records, parts.pastGames, pastGuardOf);
+    if (parts.records !== undefined)
+      nextLeague.records = restorePastGames(
+        restoreSeasonGames(unpackRecords(parts.records), parts),
+        unpackPastGames(parts.pastGames),
+        pastGuardOf,
+      );
     bundle.league = ordered(order.league, nextLeague);
   }
   return ordered(order?.bundle, bundle);
@@ -366,8 +459,8 @@ export function assembleLight(core, order, parts, refs) {
     const nextLeague = { ...league, game: ordered(order.game, game) };
     if (parts.records !== undefined) {
       // ⚠ 終わった年の試合の記録は読まない。印の場所を番人にする（触ったら全体を読み直す）
-      nextLeague.records = parts.records;
-      for (const [key, season] of Object.entries(parts.records?.seasons || {}))
+      nextLeague.records = restoreSeasonGames(unpackRecords(parts.records), parts);
+      for (const [key, season] of Object.entries(nextLeague.records?.seasons || {}))
         if (season?.games === PAST_GAMES) season.games = pastGuards[key] = guard(`終わった年の試合 ${key}`);
     }
     // 記録も読まなかった（読むだけの処理。`SupabaseStore.readLight`）なら、記録も番人にする
@@ -436,7 +529,11 @@ export function assembleLight(core, order, parts, refs) {
     coreOut.league = { ...leagueRest, game: coreGame };
     nextOrder.league = Object.keys(after.league);
     nextOrder.game = Object.keys(game);
-    return { core: packResults(coreOut), order: nextOrder, records };
+    // 今季の試合は塊に分けて返す（保存側は中身の変わった塊だけ上げ直す）
+    const season = splitSeasonGames(records);
+    const gameBlocks = {};
+    for (const [name, games] of Object.entries(season.blocks)) gameBlocks[name] = packGamesPart(games);
+    return { core: packResults(coreOut), order: nextOrder, records: packRecords(season.records), gameBlocks };
   };
   return { bundle: shaped, tracker, inspect };
 }

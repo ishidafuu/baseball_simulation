@@ -9,9 +9,10 @@
 // ⚠ 中継風（先方 Issue #17 の1段目）: 見出しはスコアボード（点・回・走者の菱形・BSO・投手の球数）、
 //    投手交代・代打のテロップ、打席に入るときの打者の紹介、長打の打球のデータ、チェンジのたびのラインスコア。
 //    結果の文と点は、動きが終わってから出す（先に出すと、見る前に結果が分かってしまう）。
-// ⚠ 2段目（#17）: 実況の一言・勝負所の帯・リプレイ（本塁打・勝ち越し・同点・好守のあとにスロー）。
-//    中身は `playCall.js`。どれも「動きで見る」のときだけ（打席速報の文はアプリの写し元なので変えない）。
-//    自動で次へ進むのは、リプレイまで終わってから（`rested`）。
+// ⚠ 2段目（#17）: 実況の一言・勝負所の帯。中身は `playCall.js`。
+//    どちらも「動きで見る」のときだけ（打席速報の文はアプリの写し元なので変えない）。
+//    ⚠ スローのリプレイ（本塁打・勝ち越し・好守のあと）は先方 Issue #24 で外した（`replayReasonOf` は残してあるが呼ばない）。
+// ⚠ 先方 Issue #24: 見出しの上にその日のスコアボード（いまの打席までの点）。回の数字を押すと、その回の打席だけを送る。
 // ⚠ 3段目（#17）: 状況の数字（得点圏打率・この投手との対戦。中身は `situational.js`、試合の前の分はサーバーが
 //    `situational` として添える）、本塁打の「今季N号」、試合終了のまとめ（勝敗投手・セーブ・決勝打・本塁打）。
 //    客席の応援と花火は絵の側（`motionPaint.js`）。
@@ -20,12 +21,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { PlayField, TeamMark, PlayerFace } from './Art.jsx';
 import { liveScenes, highlightIndexes, orderPosition, basesText } from './playByPlay.js';
 import PlayMotion from './PlayMotion.jsx';
-import { basesBeforeOf, motionOf } from './playMotion.js';
-import { callOf, clutchOf, replayReasonOf, homerNumberOf, milestoneHomer, finalSummaryOf } from './playCall.js';
+import { basesBeforeOf } from './playMotion.js';
+import { callOf, clutchOf, homerNumberOf, milestoneHomer, finalSummaryOf } from './playCall.js';
 import { situationalAt, rispText, vsText } from './situational.js';
 import { liveBoard, inningsText, batterLine, seasonEraText, seasonBatText, orderText, lineScoreUpTo, battedText } from './liveBoard.js';
 import { playTone } from '../gamePlays.js';
 import { teamShort } from '../gameText.js';
+import { GameSpray } from '../GameCharts.jsx';
 import { FORM_SHORT } from '../../utils/constants.js';
 
 const AUTO_MS = 1800;
@@ -164,18 +166,26 @@ function Diamond({ bases, names = [] }) {
 }
 
 /** チェンジのたびにはさむラインスコア（その回まで） */
-function LineScore({ game, line }) {
-  const cols = Math.max(9, line.innings);
+function LineScore({ game, line, cols: colsMin = 9, picked = 0, onPick, testid = 'live-linescore' }) {
+  const cols = Math.max(colsMin, line.innings);
   // ⚠ 裏がまだの回（null）は空欄。以前は `?? 0` で、まだ攻撃していない裏が「0」と出ていた（監査 2026-12-02）
   const cell = (row, k) => (k < line.innings ? (row[k] ?? '') : '');
   return (
-    <table className="online-live-linescore" data-testid="live-linescore">
+    <table className="online-live-linescore" data-testid={testid} data-pickable={onPick ? 'on' : undefined}>
       <thead>
         <tr>
           <th />
-          {Array.from({ length: cols }, (_, k) => (
-            <th key={k}>{k + 1}</th>
-          ))}
+          {Array.from({ length: cols }, (_, k) =>
+            onPick && k + 1 <= colsMin ? (
+              <th key={k} data-picked={picked === k + 1 || undefined}>
+                <button type="button" aria-pressed={picked === k + 1} aria-label={`${k + 1}回だけ見る`} onClick={() => onPick(k + 1)}>
+                  {k + 1}
+                </button>
+              </th>
+            ) : (
+              <th key={k}>{k + 1}</th>
+            ),
+          )}
           <th>計</th>
           <th>安</th>
           <th>失</th>
@@ -240,6 +250,8 @@ function FinalSummary({ game, summary }) {
           ))}
         </dl>
       )}
+      {/* この試合の打球図（先方 Issue #23。打球の記録が無い試合は「記録がありません」） */}
+      <GameSpray game={game} />
     </div>
   );
 }
@@ -254,17 +266,23 @@ export default function LivePlays({ game, motion = false }) {
   const [index, setIndex] = useState(0);
   const [auto, setAuto] = useState(false);
   const [only, setOnly] = useState(false);
+  // 先方 Issue #24: スコアボードで選んだ回（0 = 全部）
+  const [pickedInning, setPickedInning] = useState(0);
   // 動きで見る: 速さ（1・2）、もう一度の鍵、動きが終わった場面
   const [speed, setSpeed] = useState(1);
   const [replay, setReplay] = useState(0);
   const [finished, setFinished] = useState(-1);
-  // リプレイ中の場面と、リプレイまで終わった場面（自動で次へ進む合図）
-  const [replaying, setReplaying] = useState(-1);
+  // 動きが終わった場面（自動で次へ進む合図）
   const [rested, setRested] = useState(-1);
-  const order = useMemo(
-    () => (only && highlights.length ? highlights : scenes.map((_, i) => i)),
-    [only, highlights, scenes],
-  );
+  const lastInning = useMemo(() => scenes.reduce((m, s) => Math.max(m, s.inning), 0), [scenes]);
+  const order = useMemo(() => {
+    const all = scenes.map((_, i) => i);
+    const base = only && highlights.length ? highlights : all;
+    if (!pickedInning) return base;
+    const inInning = base.filter((i) => scenes[i].inning === pickedInning);
+    // その回に見どころが無いときは、その回の打席を全部出す
+    return inInning.length ? inInning : all.filter((i) => scenes[i].inning === pickedInning);
+  }, [only, highlights, scenes, pickedInning]);
   const at = orderPosition(order, index);
   const go = (step) => setIndex(order[Math.max(0, Math.min(order.length - 1, at + step))] ?? 0);
   // 最後の打席で「自動」を押したら頭から
@@ -276,6 +294,17 @@ export default function LivePlays({ game, motion = false }) {
   const toggleOnly = () => {
     setIndex(order[at] ?? 0);
     setOnly(!only);
+  };
+  // スコアボードの回を押す: その回の最初の打席へ。同じ回をもう一度押すと全部に戻す
+  const pickInning = (n) => {
+    setAuto(false);
+    if (pickedInning === n) {
+      setPickedInning(0);
+      return;
+    }
+    setPickedInning(n);
+    const first = scenes.findIndex((s) => s.inning === n);
+    if (first >= 0) setIndex(first);
   };
   // 自動で次の打席へ（最後まで来たら止まる）
   useEffect(() => {
@@ -290,23 +319,16 @@ export default function LivePlays({ game, motion = false }) {
     return () => clearTimeout(timer);
   }, [auto, at, order, motion, rested]);
   const now = order[at];
-  // 場面を移ったら、動きの済み・リプレイの印を消す（描く前に。React の「前の値を覚えて描く間に直す」形）。
-  // ⚠ 2026-12-02 監査。リプレイ中に次へ進んで戻ると、いきなりスローから始まり、結果が出ないまま止まっていた。
-  //    結果まで見た場面へ戻ったときも、動きより先に結果と点が出ていた
+  // 場面を移ったら、動きの済みの印を消す（描く前に。React の「前の値を覚えて描く間に直す」形）。
+  // ⚠ 2026-12-02 監査。結果まで見た場面へ戻ったときも、動きより先に結果と点が出ていた
   const [shownScene, setShownScene] = useState(now);
   if (shownScene !== now) {
     setShownScene(now);
     setFinished(-1);
-    setReplaying(-1);
     setRested(-1);
   }
   const scene = scenes[now];
   const beforeNow = scene ? basesBeforeOf(scenes, now) : 0;
-  // リプレイを流すか（本塁打・勝ち越し・同点・好守）。好守は動きの計算から決めるので、動きで見るときだけ
-  const replayReason = useMemo(
-    () => (motion && scene ? replayReasonOf(scene, motionOf(scene, beforeNow)) : null),
-    [motion, scene, beforeNow],
-  );
   // 三振の結果が出たら、S を3つ目まで灯してから消す（動きで見るのときだけ）
   const [strikeFlash, setStrikeFlash] = useState(-1);
   useEffect(() => {
@@ -323,7 +345,6 @@ export default function LivePlays({ game, motion = false }) {
   const clutch = motion && !revealed ? clutchOf(scene, before) : null;
   // 実況の一言（結果が出たら。動きで見るときだけ）
   const call = motion && revealed ? callOf(scene) : null;
-  const inReplay = motion && replaying === now;
   // BSO: 投球の前は最後の1球の前のカウントと前のアウト。結果が出たら O を進め、B・S を消す
   //（打席速報＝動かない図のときは、カウントを残したまま O だけ進める）
   const bso = !revealed
@@ -337,9 +358,8 @@ export default function LivePlays({ game, motion = false }) {
   // 投手の球数（その打席の前・後。記録の無い古い試合は null）
   const pitches = state.pitcher?.pitches || null;
   // チェンジ（その半回の最後の場面）の結果が出たら、ラインスコアをはさむ
-  const nextScene = scenes[now + 1];
-  const halfEnd = revealed && (!nextScene || nextScene.inning !== scene.inning || nextScene.half !== scene.half);
-  const line = halfEnd ? lineScoreUpTo(scenes, now) : null;
+  // 見出しの上のスコアボード: いまの打席までの点（動きが終わる前は、この打席の前まで）
+  const topLine = lineScoreUpTo(scenes, revealed ? now : now - 1);
   const batted = revealed ? battedText(scene) : '';
   // 状況の数字（打席の前）: 得点圏打率（得点圏のときだけ）・この投手との対戦
   const facts = !revealed ? situationalAt(game.situational, scenes, now) : null;
@@ -361,6 +381,7 @@ export default function LivePlays({ game, motion = false }) {
       data-clutch={clutch ? 'on' : undefined}
       aria-label={motion ? '動きで見る' : '打席速報'}
     >
+      <LineScore game={game} line={topLine} cols={lastInning} picked={pickedInning} onPick={pickInning} testid="live-topboard" />
       <header className="online-live-bug">
         <span className="online-live-score">
           <TeamMark team={game.away} size={24} />
@@ -398,17 +419,9 @@ export default function LivePlays({ game, motion = false }) {
             runners={board[now].before.runners}
             speed={speed}
             replayKey={replay}
-            replay={inReplay ? replayReason : null}
             onDone={() => {
-              if (inReplay) {
-                setReplaying(-1);
-                setRested(now);
-                return;
-              }
               setFinished(now);
-              // 本塁打・勝ち越し・好守は、結果を出したあとにスローでもう1度（リプレイ）
-              if (replayReason && rested !== now) setReplaying(now);
-              else setRested(now);
+              setRested(now);
             }}
           />
           <div className="online-motion-tools">
@@ -417,24 +430,12 @@ export default function LivePlays({ game, motion = false }) {
               onClick={() => {
                 // もう一度: 結果を隠し直し、動きが終わるまで自動で次へ行かない
                 setFinished(-1);
-                setReplaying(-1);
                 setRested(-1);
                 setReplay((n) => n + 1);
               }}
             >
               ↻ もう一度
             </button>
-            {inReplay && (
-              <button
-                type="button"
-                onClick={() => {
-                  setReplaying(-1);
-                  setRested(now);
-                }}
-              >
-                リプレイを飛ばす
-              </button>
-            )}
             <button type="button" aria-pressed={speed === 2} onClick={() => setSpeed(speed === 2 ? 1 : 2)}>
               ×2
             </button>
@@ -495,9 +496,8 @@ export default function LivePlays({ game, motion = false }) {
           </small>
         </div>
       )}
-      {line && <LineScore game={game} line={line} />}
       <FinalSummary game={game} summary={final} />
-      <ol className="online-live-flow" hidden={!!line || !!final}>
+      <ol className="online-live-flow" hidden={!!final}>
         {flow.map(({ s, i }) => (
           <li key={i} data-tone={playTone(s.code, s.runs)} data-now={i === now || undefined}>
             <b>{s.code}</b>

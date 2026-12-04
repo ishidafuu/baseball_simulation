@@ -7,7 +7,7 @@ import { quiet } from './lib/quiet.mjs';
 import { createLeague, defaultPhasePlan, submitPhase, advanceLeagueDay } from '../../server/leagueEngine.mjs';
 import { touchPresence } from '../../server/social.mjs';
 import { projectLeague, projectTeamInfo } from '../../server/projection.mjs';
-import { splitBundle } from '../../server/storage/snapshotParts.mjs';
+import { splitBundle, isGameBlockName } from '../../server/storage/snapshotParts.mjs';
 import { buildArchiveIndex } from '../../server/archiveIndex.mjs';
 import { gzipSync } from 'node:zlib';
 
@@ -21,13 +21,15 @@ const bundle = () => ({ league, sessions: {} });
 const startYear = league.season.year;
 const report = (label) => {
   const { core, parts } = splitBundle(bundle());
+  // 今季の試合の塊（`games-<年>-<塊>`）も軽い読みで読むので、記録に数える。年ごとの内訳は生きた記録から
+  const blocks = Object.entries(parts).filter(([name]) => isGameBlockName(name)).map(([, part]) => part);
   console.log(`\n[${label}] ${league.season.year}年 ${league.season.currentDate?.month}月${league.season.currentDate?.day}日`);
-  console.log(`  芯 ${kb(core)}（gzip ${gz(core)}） / 記録 ${kb(parts.records)}（gzip ${gz(parts.records)}） / 世界 ${kb(parts.world)}（gzip ${gz(parts.world)}）`);
+  console.log(`  芯 ${kb(core)}（gzip ${gz(core)}） / 記録 ${kb([parts.records, ...blocks])}（gzip ${gz([parts.records, ...blocks])}。今季の試合の塊 ${blocks.length}） / 世界 ${kb(parts.world)}（gzip ${gz(parts.world)}）`);
   const lg = core.league;
   console.log(
     `  芯の内訳: 球団12 ${kb(lg.game?.teams)} / 日程 ${kb(lg.season?.schedule)} / 結果 ${kb(lg.season?.results)} / 年代記 ${kb(lg.chronicle)} / 取引 ${kb(lg.transactions)} / お知らせ ${kb(lg.notices)} / 履歴 ${kb(lg.history)} / 指導者 ${kb(lg.coaches)}`,
   );
-  for (const [year, s] of Object.entries(parts.records?.seasons || {}))
+  for (const [year, s] of Object.entries(league.records?.seasons || {}))
     console.log(`  記録 ${year}年: 試合 ${kb(s.games)}（${Object.keys(s.games || {}).length}試合） / 選手 ${kb(s.players)}（${Object.keys(s.players || {}).length}人）`);
   const view = quiet(() => projectLeague(bundle(), 'a', null, null));
   console.log(`  ビュー ${kb(view)}（gzip ${gz(view)}。通算ランキング ${kb(view.careerLeaders)} / 成績ランキング ${kb(view.leaders)} / 能力ランキング ${kb(view.abilityLeaders)}）`);

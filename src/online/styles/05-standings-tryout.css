@@ -315,6 +315,38 @@
   font: 12px/1.5 ui-monospace, monospace;
   white-space: pre;
 }
+/* 自動進行の点検の「処理の時間」（`ServerTimings.jsx`） */
+.online-tick-timings {
+  margin: 4px 0 10px;
+}
+.online-tick-timings h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.online-tick-timings-scroll {
+  max-width: 100%;
+  margin-top: 8px;
+  overflow-x: auto;
+}
+.online-tick-timings-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.online-tick-timings-table th,
+.online-tick-timings-table td {
+  padding: 3px 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  text-align: left;
+}
+.online-tick-timings-table th {
+  color: #9fb0c4;
+  font-weight: 600;
+}
+.online-tick-timings-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .online-ready {
   display: flex;
   flex-wrap: wrap;
@@ -692,4 +724,42 @@
 }
 .online-pager button {
   min-width: 48px;
+}
+/* 画面のエラー（リーグ管理。`ClientErrors.jsx`）。判定の帯は自動進行の点検と同じ `.online-tick-verdict` */
+.online-client-error-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.online-client-error-list > li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 6px;
+}
+.online-client-error-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.online-client-error-head span {
+  color: #9fb0c4;
+}
+.online-client-error-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.online-client-error-list pre {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.online-client-error-list button {
+  justify-self: start;
 }

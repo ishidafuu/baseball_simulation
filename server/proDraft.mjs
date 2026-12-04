@@ -22,6 +22,7 @@ import {
 } from '../src/season/yearProgressionSystem.js';
 import { FULL_SEASON_EXPERIENCE } from '../src/season/campTraining.js';
 import { draftRankText } from '../src/online/chronicleText.js';
+import { scoutNotesOf, scoutBand, handsOf } from '../src/online/paper/scoutNotes.js';
 
 /**
  * 1年に指名される上限（いしだ 2026-11-19「指名数は最大を5名程度に。ただし現実的には
@@ -170,12 +171,21 @@ export function proWatchList(league, teams, skip = new Set()) {
     if (margin < -PRO_WATCH_MARGIN) break;
     const start = MAY_FIRST + Math.floor(unit(league, `watch:${c.player.id}`) * WATCH_START_DAYS);
     if (today < start) continue;
+    // 新聞の4面「スカウト面」の評の元（印と数だけ。文は新聞の側で作る。`src/online/paper/scoutNotes.js`）。
+    // ⚠ 点そのものは載せない（評価の重さ `band` だけ）。ビューだけで保存はしない
+    const notes = scoutNotesOf(c.player);
     rows.push({
       id: c.player.id,
       name: c.player.name,
       team: c.teamName,
       npb: npbShort(npbTeamFor(league, c.player.id)),
       level: margin >= -PRO_HOT_MARGIN ? 'hot' : 'watch',
+      pos: c.player.position,
+      age: c.player.age,
+      ...handsOf(c.player),
+      good: notes.good,
+      ...(notes.weak ? { weak: notes.weak } : {}),
+      band: scoutBand(margin, rankOf),
     });
   }
   return rows;

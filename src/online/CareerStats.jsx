@@ -3,6 +3,7 @@ import { CompactRoster, TeamPlayerButton } from './PlayerPerformance.jsx';
 import { formatStat } from './statsView.js';
 import { teamShort, formatRate as rate3 } from './gameText.js';
 import { Page } from './Page.jsx';
+import { useViewPart } from './useRead.js';
 
 // ============================================================
 // 通算成績（**このリーグを始めてからの積み上げ**）。
@@ -48,7 +49,9 @@ const careerRoster = (roster = []) =>
 /** リーグ全体の通算ランキング（項目ごとの上位50人。退団した選手も残す） */
 export function CareerLeagueBoard({ view }) {
   const [side, setSide] = useState('batting');
-  const shown = (view.careerLeaders || []).filter((f) => f.side === side);
+  // ⚠ ビューには載っていない（開いたときに取りに行く。`src/online/viewParts.js`）
+  const boards = useViewPart(view, 'careerLeaders');
+  const shown = (boards.data || []).filter((f) => f.side === side);
   return (
     <Page
       title="通算成績"
@@ -65,6 +68,12 @@ export function CareerLeagueBoard({ view }) {
             </button>
           ))}
         </div>
+        {boards.loading && !boards.data && <p className="online-muted">読み込んでいます…</p>}
+        {boards.error && (
+          <p className="online-error-text">
+            {boards.error} <button onClick={boards.retry}>再取得</button>
+          </p>
+        )}
         <div className="online-leaders">
           {shown.map((field) => (
             <div key={field.id} className="online-leader-box">

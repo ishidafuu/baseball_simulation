@@ -44,6 +44,7 @@ import {
 } from './local.js';
 import { paperDate, bigHeadOf, bigSubOf, leadHeadOf, photoCaption, heroOf, buildTeamPage, buildRecordPage, splitFront, gb, gamesBehind } from './paper.js';
 import { raceText, worldText } from '../chronicleText.js';
+import { buildScoutPage, SCOUT_INDEX } from './scout.js';
 
 /** 手続きの時期（試合が無く、1面は時期の話にする） */
 export const OFF_PHASES = new Set(['pack_select', 'initial_tryout', 'camp', 'contract', 'tryout', 'offseason']);
@@ -503,12 +504,15 @@ export function buildFrontPage(view, raw, lastGame = null, { history = null, his
   const hero = heroOf(view, detailGame, team, tone, facts);
   const teamPage = !offPhase && last != null ? buildTeamPage(view, raw, team, me, own, tone, sit, detailGame, hero, rest, pen) : null;
   const recordPage = !offPhase && last != null ? buildRecordPage(view, raw, team, sit, detailGame, lineScore, facts, pen) : null;
+  // 4面（スカウト面）。NPB の注目選手がいる日だけ（5月〜指名の日）
+  const scoutPage = buildScoutPage(view, raw, false);
   const ng = view.nextGames.find((x) => x.home === team || x.away === team);
   const nextOpp = ng ? view.teamShort(ng.home === team ? ng.away : ng.home) : null;
   const index = [
     nextOpp != null ? `次は${nextOpp}戦` : null,
     teamPage?.interview ? `2面 ${teamPage.interview.speaker}` : teamPage ? '2面 チームの今' : null,
     recordPage?.boxes?.length ? '3面 成績表' : recordPage ? '3面 順位' : null,
+    scoutPage ? SCOUT_INDEX : null,
   ].filter((x) => x != null);
   const results = sameDay.map((r) => ({ away: view.teamShort(r.away), awayScore: r.awayScore, home: view.teamShort(r.home), homeScore: r.homeScore }));
 
@@ -544,6 +548,7 @@ export function buildFrontPage(view, raw, lastGame = null, { history = null, his
     frontArticles: teamPage == null ? null : front,
     teamPage,
     recordPage,
+    scoutPage,
   };
 }
 

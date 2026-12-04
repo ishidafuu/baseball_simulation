@@ -115,8 +115,11 @@ export async function seasonService({ days = 6 } = {}) {
   return { service, store, userId: 'admin', sessionId };
 }
 
-/** ブラウザの文脈の通信を service へ流す。ログイン済みの保存も入れる */
-export async function routeToService(context, { service, userId, sessionId }) {
+/**
+ * ブラウザの文脈の通信を service へ流す。ログイン済みの保存も入れる。
+ * `patch(value, action)` を渡すと、答えを書き換えてから返す（画面の検査で、その日に無い項目を足して見る用）
+ */
+export async function routeToService(context, { service, userId, sessionId }, { patch = null } = {}) {
   await context.addInitScript(
     ({ key, auth }) => localStorage.setItem(key, JSON.stringify(auth)),
     { key: AUTH_KEY, auth: { userId, sessionId, accessToken: 'fixture' } },
@@ -135,6 +138,7 @@ export async function routeToService(context, { service, userId, sessionId }) {
         const body = method === 'POST' ? request.postDataJSON() || {} : undefined;
         if (action === 'command') commands.push(body);
         value = await routeSignedIn(service, { action, method, url, body, userId, sessionId });
+        if (patch) value = patch(value, action) ?? value;
       }
       return route.fulfill({
         contentType: 'application/json',

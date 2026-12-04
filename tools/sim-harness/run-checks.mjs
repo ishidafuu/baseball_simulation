@@ -4,7 +4,7 @@
 //   node tools/sim-harness/run-checks.mjs check    # コミット前・CI（全部。progression は除く）
 //   node tools/sim-harness/run-checks.mjs full     # check ＋ progression
 //   node tools/sim-harness/run-checks.mjs online   # オンライン版の検査だけ
-//   node tools/sim-harness/run-checks.mjs online-ui  # オンラインの画面検査（dist を開く。サーバー不要。先に vite build）
+//   node tools/sim-harness/run-checks.mjs online-ui  # オンラインの画面検査（dist を開く。サーバー不要。先に npm run build）
 //   node tools/sim-harness/run-checks.mjs check --serial   # 1本ずつ（出力を追いたいとき）
 //   node tools/sim-harness/run-checks.mjs check -j 2       # 同時に走らせる数を決める
 //   node tools/sim-harness/run-checks.mjs check --shard 1/2  # 2台に分けたうちの1台目の分だけ（CI 用）
@@ -27,7 +27,7 @@ const harness = (name) => join('tools', 'sim-harness', `${name}.mjs`);
 
 // group: quick（軽い・毎回）/ check（重い・コミット前）/ full（さらに重い）
 const CHECKS = [
-  { name: 'lint', group: 'quick', slow: 5, args: ['node_modules/eslint/bin/eslint.js', 'src', '--quiet'] },
+  { name: 'lint', group: 'quick', slow: 10, args: ['node_modules/eslint/bin/eslint.js', 'src', 'server', 'api', 'tools', '--quiet'] },
   { name: 'scope-check', group: 'quick', slow: 3 },
   { name: 'save-check', group: 'quick', slow: 4 },
   { name: 'review-check', group: 'quick', slow: 1 },
@@ -36,6 +36,8 @@ const CHECKS = [
   { name: 'managed-game-check', group: 'quick', slow: 2 },
   // 一人用の新聞1面の材料（連勝の数え方）
   { name: 'solo-newspaper-check', group: 'quick', slow: 1 },
+  // オンラインの新聞の4面「スカウト面」（長所・課題・評価の重さの表、面の作り方）
+  { name: 'online-scout-page-check', group: 'quick', slow: 1 },
   { name: 'sim-integrity-check', group: 'quick', slow: 4 },
   { name: 'season-check', group: 'quick', slow: 8 },
   { name: 'draft-check', group: 'quick', slow: 8 },
@@ -73,6 +75,8 @@ const CHECKS = [
   { name: 'online-edit-conflict-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-label-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-inning-plays-check', group: 'check', online: true, slow: 3 },
+  // 試合結果の図（打席ごとのマス目・打球図）の数の答え合わせ（先方 Issue #23）
+  { name: 'online-game-charts-check', group: 'check', online: true, slow: 3 },
   { name: 'online-ability-help-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-read-cache-check', group: 'quick', online: true, slow: 1 },
   { name: 'online-stats-view-check', group: 'quick', online: true, slow: 1 },
@@ -97,6 +101,10 @@ const CHECKS = [
   { name: 'online-deadline-check', group: 'check', online: true, slow: 85 },
   { name: 'online-testmode-check', group: 'check', online: true, slow: 60 },
   { name: 'online-tick-health-check', group: 'quick', online: true, slow: 5 },
+  // サーバーの処理時間の記録と「処理の時間」の表示（監査 2026-12-04 B4）
+  { name: 'online-timings-check', group: 'quick', online: true, slow: 2 },
+  // 画面のエラー（送る係の上限・サーバーのまとめと上限・管理者だけ・本番の1列）
+  { name: 'online-client-error-check', group: 'quick', online: true, slow: 3 },
   { name: 'online-lineup-port-check', group: 'check', online: true, slow: 16 },
   { name: 'online-tryout-plan-check', group: 'check', online: true, slow: 30 },
   { name: 'online-pack-check', group: 'check', online: true, slow: 45 },
@@ -128,12 +136,16 @@ const CHECKS = [
   { name: 'online-rename-check', group: 'check', online: true, slow: 95 },
   { name: 'online-owner-draft-five-check', group: 'check', online: true, slow: 165 },
   { name: 'online-staff-moves-check', group: 'check', online: true, slow: 150 },
+  // 編成会議は1日に2球団まで（開幕日・区切りに全員の番が重なっても1日の進行が重くならない）
+  { name: 'online-staff-report-check', group: 'check', online: true, slow: 20 },
   // 指導者（監督・コーチ）。種・任せ方・人事・40年の入れ替わり・1年を通して翌年のキャンプまで
   { name: 'online-coach-check', group: 'check', online: true, slow: 200 },
   // 監督の方針を球団の行動に（球団の穴・育成の的を数年続ける・球団の状況から時間軸。先方要望 #6・#7）
   { name: 'online-vision-check', group: 'check', online: true, slow: 6 },
   // アプリが読む項目（mobile/tools/view-contract.mjs）が本物のサーバーの答えにあるか。開幕直後だけ（約20秒）
   { name: 'online-view-contract-check', group: 'check', online: true, slow: 22 },
+  // 軽いビュー（lite=1）と開いたときに取りに行く部分（viewPart）。通算・能力ランキング・全国紙（約35秒。src/online/viewParts.js）
+  { name: 'online-view-parts-check', group: 'check', online: true, slow: 35 },
   // 人どうしの関わり（ひとこと・取引の記録・おるすばん・予告先発・練習試合・得点経過）
   { name: 'online-social-check', group: 'check', online: true, slow: 125 },
   { name: 'progression-check', group: 'full', slow: 38 },
@@ -155,11 +167,12 @@ const CHECKS = [
   })),
 ];
 
-// オンラインの画面検査のうち、配布HTML（dist/index.html）を開くだけでサーバーが要らないもの。
+// オンラインの画面検査のうち、オンラインの配布HTML（dist/online.html）を開くだけでサーバーが要らないもの。
 // `online-ui` で1本ずつ回す（ブラウザを開くので同時に走らせない）。1本落ちても残りは回し、
 // 最後にまとめて落ちたものを出す。CI の ui ジョブもこれを呼ぶ（`check:online:dist-ui`）。
 // ⚠ 画面検査を足したら、サーバーが要らないならここ、要るなら SEPARATE に足す
 const DIST_UI = [
+  { name: 'online-dist-split-check', slow: 1 }, // 一人用とオンラインの配布HTMLが分かれているか（ブラウザ不要）
   { name: 'online-lineup-board-ui-check', slow: 25 }, // check:online:lineup-ui
   { name: 'online-mobile-lineup-ui-check', slow: 20 }, // check:online:mobile-lineup-ui
   { name: 'online-trade-ui-check', slow: 35 }, // check:online:trade-ui

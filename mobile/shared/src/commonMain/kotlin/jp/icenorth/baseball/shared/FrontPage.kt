@@ -78,6 +78,8 @@ data class FrontPage(
     val teamPage: TeamPage? = null,
     /** 3面（記録面）。地元紙のシーズン中だけ */
     val recordPage: RecordPage? = null,
+    /** 4面（スカウト面）。NPB の注目選手がいる日だけ（5月〜指名の日。地元紙・全国紙とも） */
+    val scoutPage: ScoutPage? = null,
     /** 速報を見るまで伏せている（新聞風は「ただいま印刷中」） */
     val sealed: Boolean = false,
     /** 1面の写真に描く影絵の場面（[SCENE_HOMER] など）。null なら球場だけ */
@@ -508,11 +510,14 @@ fun buildFrontPage(
         pen = pen,
     ) else null
     val recordPage = if (!offPhase && last != null) buildRecordPage(view, raw, team, sit, detailGame, lineScore, facts, pen) else null
+    // 4面（スカウト面）。NPB の注目選手がいる日だけ（5月〜指名の日）
+    val scoutPage = buildScoutPage(view, raw, national = false)
     val nextOpp = view.nextGames.firstOrNull { it.home == team || it.away == team }?.let { view.teamShort(if (it.home == team) it.away else it.home) }
     val index = listOfNotNull(
         nextOpp?.let { "次は${it}戦" },
         teamPage?.interview?.let { "2面 ${it.speaker}" } ?: teamPage?.let { "2面 チームの今" },
         recordPage?.takeIf { it.boxes.isNotEmpty() }?.let { "3面 成績表" } ?: recordPage?.let { "3面 順位" },
+        scoutPage?.let { SCOUT_INDEX },
     )
     val results = last?.takeIf { !offPhase }?.date?.let { d ->
         view.results.filter { it.date == d && it.home != team && it.away != team && it.homeScore != null && it.awayScore != null }
@@ -561,6 +566,7 @@ fun buildFrontPage(
         column = column,
         teamPage = teamPage,
         recordPage = recordPage,
+        scoutPage = scoutPage,
         scene = if (offPhase) null else sceneOf(tone, facts, hero),
         shots = if (offPhase) emptyList() else shotsOf(tone, sit, facts, hero),
     )

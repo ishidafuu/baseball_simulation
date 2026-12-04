@@ -1,5 +1,5 @@
 // PC版のトレード画面（`src/online/TradeScreen.jsx`）を実画面で操作する。
-// 配布HTML（dist/index.html）を開き、通信はこの検査の中のリーグへつなぐ
+// オンラインの配布HTML（dist/online.html）を開き、通信はこの検査の中のリーグへつなぐ
 // （`lib/serviceRoute.mjs`。サーバーもシーズンの進行も要らない）。
 //
 // 見ること（「比べて決められること」が主目的）:
