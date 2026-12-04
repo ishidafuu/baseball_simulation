@@ -14,7 +14,7 @@
 
 | フォーム | label | すること |
 |---|---|---|
-| 実装・修正 | `実装・修正` | ice-north の main から `claude/issue-<番号>-<英語>` を切って直す → `npm run build` で確かめる → フォークへ push → ice-north へ PR（開いていれば題と本文を書き換え）→ issue に原因・直し方・PR を返事。**マージはしない**（先方かいしだがする）。issue は閉じない。 |
+| 実装・修正 | `実装・修正` | ice-north の main から `claude/issue-<番号>-<英語>` を切って直す → `npm run build` で確かめる → **ice-north に直接 push** → ice-north へ PR（開いていれば題と本文を書き換え）→ issue に原因・直し方・PR を返事。**マージはしない**（先方かいしだがする）。issue は閉じない。 |
 | 調査・相談 | `調査・相談` | コードは変えない（ファイルを書く道具・コミットの道具を渡さない）。ソースを読んで、答えをコメントで返す。 |
 
 前のフォームの `要望` の issue と label の無い issue は「実装・修正」として扱う。
@@ -33,7 +33,7 @@
 
 - ice-north の main を `fetch-depth: 1` で取る（push で親が足りない時だけ少し深くする）。LFS なし・成果物なし。
 - 確かめるのは `npm run build` だけ（JSX を触ったら lint も）。重い検査（`npm run check`・画面・アプリ）は ice-north に出した PR の check / android が回す。
-- push は `GITHUB_TOKEN` なので、フォークの check.yml などは走らない。
+- push は ice-north へ `UPSTREAM_PR_TOKEN` で（いしだは ice-north の collaborator）。フォークからの PR は Vercel の Git Fork Protection で承認待ちになるので、2026-12-04 から ice-north のブランチで出す。同じブランチの前のフォークの PR が開いていれば、新しい PR を指して閉じる。
 - 「調査・相談」は Node も入れない。
 
 ## 守ること
@@ -43,7 +43,7 @@
 
 ## 要る設定（フォークの Settings）
 
-- Secrets and variables → Actions: `CLAUDE_CODE_OAUTH_TOKEN`（手元で `claude setup-token` を流して出る値）、`UPSTREAM_PR_TOKEN`（ice-north へ PR を作る。登録済み）。
+- Secrets and variables → Actions: `CLAUDE_CODE_OAUTH_TOKEN`（手元で `claude setup-token` を流して出る値）、`UPSTREAM_PR_TOKEN`（いしだの classic PAT。ice-north へブランチを push して PR を作る。登録済み）。
 - Actions → General の Workflow permissions は変えなくてよい（ワークフローが自分で権限を書いている。PR は ice-north に `UPSTREAM_PR_TOKEN` で作るので「Allow GitHub Actions to create and approve pull requests」も要らない）。
 
 ## 毎時の巡回との分担

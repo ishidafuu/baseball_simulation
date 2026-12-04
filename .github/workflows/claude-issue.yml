@@ -1,16 +1,17 @@
 # 先方（ice-north）といしだが書いた issue に、Claude がその場で対応する（決まりは docs/issue-flow.md）。
 #
 # このフォークの main はワークフローとフォームを置くだけの場所。コードは ice-north の main を取ってきて直し、
-# 直しは「ice-north への PR」で届ける。マージするのは先方かいしだ（Claude はマージしない）。
+# 直しは ice-north に直接ブランチを置いて「ice-north への PR」で届ける（いしだは ice-north の collaborator。
+# フォークのブランチからの PR は Vercel の Git Fork Protection で止まるため。2026-12-04）。マージするのは先方かいしだ（Claude はマージしない）。
 #
 # label「調査・相談」の issue はコードを変えず、ソースを読んで答えをコメントで返すだけ（ファイルを書く道具を渡さない）。
 # Actions の時間と容量は最小に: 浅い取得（fetch-depth 1）・LFS なし・成果物なし・確かめるのはビルドだけ。
 # 重い検査（npm run check・アプリ）は、ice-north に出した PR の check / android が回す。
-# push は GITHUB_TOKEN なので、フォークの check.yml などは走らない。
+# push は ice-north へ（UPSTREAM_PR_TOKEN）。検査は ice-north の check などが回す。
 #
 # 要る設定（フォークの Settings → Secrets and variables → Actions）:
 #   CLAUDE_CODE_OAUTH_TOKEN … 手元で `claude setup-token` を流して出る値
-#   UPSTREAM_PR_TOKEN       … ice-north へ PR を作る（upstream-pr.yml と同じ。登録済み）
+#   UPSTREAM_PR_TOKEN       … ice-north へブランチを push して PR を作る（いしだの classic PAT。登録済み）
 name: claude-issue
 
 on:
@@ -109,9 +110,9 @@ jobs:
             4. 直すときは、`gh issue edit ${{ github.event.issue.number }} --add-label "claude:対応中"` を付けてから始める。
                - ブランチ: `claude/issue-${{ github.event.issue.number }}-<短い英語>` を main から切る。
                  この issue にすでに開いている PR のブランチがある（前の Claude の返事に PR がある）なら、
-                 `git fetch --depth 1 fork <そのブランチ>` → `git switch -c <そのブランチ> FETCH_HEAD` で取り、その上にコミットを足す。
+                 `git fetch --depth 1 origin <そのブランチ>`（origin は ice-north。前のフォークの PR なら `fork`）→ `git switch -c <そのブランチ> FETCH_HEAD` で取り、その上にコミットを足す。
                  ほかの issue の開いている PR と同じ所を触る・その上に乗る場合も、新しいブランチを作らずそのブランチに足す（入れる順番が要る PR は1本にまとめる決まり）。
-                 開いている PR は `gh api 'repos/ice-north/baseball_simulation/pulls?state=open&per_page=100' --jq '.[]|[.number,.head.label,.title]|@tsv'`（head が ishidafuu: の物）。
+                 開いている PR は `gh api 'repos/ice-north/baseball_simulation/pulls?state=open&per_page=100' --jq '.[]|[.number,.head.label,.title]|@tsv'`（head が ice-north:claude/issue- か ishidafuu: の物）。
                - 確かめるのはビルドだけ: `npm run build`（JSX を触ったら `npm run lint -- --quiet` も）。重い検査（npm run check・画面の検査・アプリ）はここでは回さない（PR の CI が回す）。
                  アプリ（mobile/）の写しの決まり（CLAUDE.md の「変更時の不変条件」）がある所を触ったら、両方を直す。
                - `.github/`・`.claude/`・`supabase/`・`vercel.json`・`.env*` は触らない。
@@ -142,23 +143,34 @@ jobs:
           [[ "$branch" =~ ^claude/issue-[0-9]+(-[A-Za-z0-9._-]+)?$ ]] || { echo "::error::ブランチ名が決まりと違う: $branch"; exit 1; }
           tip=$(git rev-parse "$branch")
           [ "$tip" != "$BASE" ] || { echo "::error::$branch にコミットが無い"; exit 1; }
-          old=$(git ls-remote fork "refs/heads/$branch" | cut -f1)
+          old=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
           [ "$tip" != "$old" ] || { echo "::error::$branch に足したコミットが無い"; exit 1; }
           title=$(head -1 "$d/title")
           [ -n "$title" ] && [ -s "$d/body.md" ] && [ -s "$d/comment.md" ] || { echo "::error::題・本文・返事のどれかが空"; exit 1; }
-          # 浅い取得からの push。フォークに無い親を求められたら少し深くして、やり直す
-          if ! git push fork "$branch:refs/heads/$branch"; then
-            git fetch --deepen=200 origin main
-            git push fork "$branch:refs/heads/$branch"
-          fi
           [ -n "$UP_TOKEN" ] || { echo "::error::Secret UPSTREAM_PR_TOKEN が無い"; exit 1; }
-          owner="${GITHUB_REPOSITORY_OWNER}"
-          num=$(GH_TOKEN="$UP_TOKEN" gh api "repos/$UPSTREAM/pulls?state=open&head=$owner:$branch" --jq '.[0].number // empty')
+          # ice-north に直接 push する（フォークからの PR は Vercel が承認待ちで止まるため）。
+          # checkout が残した GITHUB_TOKEN（フォーク用）の認証ヘッダーを空にして、いしだの PAT で送る
+          up="https://x-access-token:${UP_TOKEN}@github.com/${UPSTREAM}.git"
+          push_up() { git -c http.https://github.com/.extraheader= push "$up" "$branch:refs/heads/$branch"; }
+          # 浅い取得からの push。足りない親を求められたら少し深くして、やり直す
+          if ! push_up; then
+            git fetch --deepen=200 origin main
+            push_up
+          fi
+          up_owner="${UPSTREAM%%/*}"
+          num=$(GH_TOKEN="$UP_TOKEN" gh api "repos/$UPSTREAM/pulls?state=open&head=$up_owner:$branch" --jq '.[0].number // empty')
           if [ -n "$num" ]; then
             GH_TOKEN="$UP_TOKEN" gh api -X PATCH "repos/$UPSTREAM/pulls/$num" -f title="$title" -F body=@"$d/body.md" > /dev/null
           else
-            num=$(GH_TOKEN="$UP_TOKEN" gh api -X POST "repos/$UPSTREAM/pulls" -f base=main -f head="$owner:$branch" \
+            num=$(GH_TOKEN="$UP_TOKEN" gh api -X POST "repos/$UPSTREAM/pulls" -f base=main -f head="$branch" \
                     -f title="$title" -F body=@"$d/body.md" --jq .number)
+            # 同じブランチの前のフォークからの PR が開いていれば、新しい PR を指して閉じる
+            old_num=$(GH_TOKEN="$UP_TOKEN" gh api "repos/$UPSTREAM/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$branch" --jq '.[0].number // empty')
+            if [ -n "$old_num" ]; then
+              GH_TOKEN="$UP_TOKEN" gh api -X POST "repos/$UPSTREAM/issues/$old_num/comments" \
+                -f body="ice-north のブランチから出し直しました: #$num（フォークからの PR は Vercel が承認待ちで止まるため）" > /dev/null || true
+              GH_TOKEN="$UP_TOKEN" gh api -X PATCH "repos/$UPSTREAM/pulls/$old_num" -f state=closed > /dev/null || true
+            fi
           fi
           url="https://github.com/$UPSTREAM/pull/$num"
           echo "### $url" >> "$GITHUB_STEP_SUMMARY"
