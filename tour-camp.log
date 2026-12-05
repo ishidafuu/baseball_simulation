@@ -1,0 +1,40 @@
+--------- beginning of main
+12-05 18:27:16.671  6696  6716 I ScreenTour: shot camp-01-home.png
+12-05 18:27:18.118  6696  6716 I ScreenTour: shot camp-02-home-2.png
+12-05 18:27:19.558  6696  6716 I ScreenTour: shot camp-03-home-3.png
+12-05 18:27:20.944  6696  6716 I ScreenTour: shot camp-04-home-4.png
+12-05 18:27:23.224  6696  6716 W ScreenTour: skip home-page2: Failed to inject touch input.
+12-05 18:27:23.224  6696  6716 W ScreenTour: Can't retrieve node at index '0' of 'Text + InputText + EditableText contains '2面 チーム' (ignoreCase: false)'
+12-05 18:27:23.224  6696  6716 W ScreenTour: There are no existing nodes for that selector.
+12-05 18:27:25.256  6696  6716 W ScreenTour: skip home-page3: Failed to inject touch input.
+12-05 18:27:25.256  6696  6716 W ScreenTour: Can't retrieve node at index '0' of 'Text + InputText + EditableText contains '3面 記録' (ignoreCase: false)'
+12-05 18:27:25.256  6696  6716 W ScreenTour: There are no existing nodes for that selector.
+12-05 18:27:27.256  6696  6716 W ScreenTour: skip home-page1: Failed to inject touch input.
+12-05 18:27:27.256  6696  6716 W ScreenTour: Can't retrieve node at index '0' of 'Text + InputText + EditableText contains '1面' (ignoreCase: false)'
+12-05 18:27:27.256  6696  6716 W ScreenTour: There are no existing nodes for that selector.
+12-05 18:27:31.668  6696  6716 I ScreenTour: shot camp-05-home-national.png
+12-05 18:27:33.033  6696  6716 I ScreenTour: shot camp-06-home-national-2.png
+12-05 18:27:34.379  6696  6716 I ScreenTour: shot camp-07-home-national-3.png
+12-05 18:27:42.082  6696  6716 I ScreenTour: shot camp-08-home-web.png
+12-05 18:27:43.463  6696  6716 I ScreenTour: shot camp-09-home-web-2.png
+12-05 18:27:44.818  6696  6716 I ScreenTour: shot camp-10-home-web-3.png
+12-05 18:27:49.201  6696  6716 I ScreenTour: shot camp-11-home-plain.png
+12-05 18:27:50.629  6696  6716 I ScreenTour: shot camp-12-home-plain-2.png
+12-05 18:27:51.995  6696  6716 I ScreenTour: shot camp-13-home-plain-3.png
+12-05 18:27:56.861  6696  6716 I ScreenTour: shot camp-14-home-menu.png
+12-05 18:28:04.555  6696  6716 I ScreenTour: shot camp-15-home-back-issues.png
+12-05 18:28:12.018  6696  6716 I ScreenTour: shot camp-16-home-inbox.png
+12-05 18:28:17.717  6696  6716 I ScreenTour: shot camp-17-procedures.png
+12-05 18:28:19.237  6696  6716 I ScreenTour: shot camp-18-procedures-2.png
+12-05 18:28:20.701  6696  6716 I ScreenTour: shot camp-19-procedures-3.png
+12-05 18:28:22.067  6696  6716 I ScreenTour: shot camp-20-procedures-4.png
+12-05 18:28:23.437  6696  6716 I ScreenTour: shot camp-21-procedures-5.png
+12-05 18:28:24.801  6696  6716 I ScreenTour: shot camp-22-procedures-6.png
+12-05 18:28:26.847  6696  6716 I ScreenTour: shot camp-23-procedures-camp-fielders.png
+12-05 18:28:28.203  6696  6716 I ScreenTour: shot camp-24-procedures-camp-fielders-2.png
+12-05 18:28:34.502  6696  6716 I ScreenTour: shot camp-25-games-news.png
+12-05 18:28:35.856  6696  6716 I ScreenTour: shot camp-26-games-news-2.png
+12-05 18:28:39.723  6696  6716 I ScreenTour: shot camp-27-plan-order.png
+12-05 18:28:43.530  6696  6716 I ScreenTour: shot camp-28-players.png
+12-05 18:28:52.542  6696  6716 I ScreenTour: shot camp-29-rename-dialog.png
+12-05 18:28:53.968  6696  6716 I ScreenTour: done camp: 29 shots
