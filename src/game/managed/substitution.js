@@ -7,8 +7,11 @@
 //
 // ctx に要るもの:
 //   homeTeam, awayTeam, setHomeTeam, setAwayTeam, gameStarted, isTopInning,
-//   selectedSubstituteHome, selectedSubstituteAway, setSelectedSubstituteHome, setSelectedSubstituteAway,
-//   setCurrentStamina
+//   selectedSubstituteHome, selectedSubstituteAway, setSelectedSubstituteHome, setSelectedSubstituteAway
+//
+// 投手を代えたときのスタミナの棒は、ここでは書かない。useManagedGame.jsx の effect が両チームの
+// state の変化を見て、計算と同じ `staminaOf`（投手ごとの帳簿）から描き直す。
+// ⚠ 以前はここで setTimeout から別の式（最大値と疲労だけ）で書いていて、計算の値とずれることがあった
 // ============================================================
 import { getBestFitPosition } from '../../utils/physics.js';
 import { TEAMS_DATA } from '../../teams-data.js';
@@ -17,7 +20,6 @@ export function executeSubstituteClick(ctx, teamType, playerId) {
   const {
     homeTeam, awayTeam, setHomeTeam, setAwayTeam, gameStarted, isTopInning,
     selectedSubstituteHome, selectedSubstituteAway, setSelectedSubstituteHome, setSelectedSubstituteAway,
-    setCurrentStamina,
   } = ctx;
   const setTeam = teamType === 'home' ? setHomeTeam : setAwayTeam;
   const team = teamType === 'home' ? homeTeam : awayTeam;
@@ -87,7 +89,7 @@ export function executeSubstituteClick(ctx, teamType, playerId) {
         if (player1.isStarter && player2.isStarter) {
           // 試合中の二刀流リリーフ交代：野手→投手にポジションチェンジ
           if (gameStarted && (player1.position === 'pitcher' || player2.position === 'pitcher')) {
-            swapTwoWayReliever({ players, player1, player2, teamType, isTopInning, setCurrentStamina });
+            swapTwoWayReliever({ players, player1, player2 });
           } else {
             // 試合前：打順のみ交換（守備位置はそのまま）
             const tempOrder = player1.battingOrder;
@@ -97,7 +99,7 @@ export function executeSubstituteClick(ctx, teamType, playerId) {
         }
         // スタメンと控えの場合：交代処理
         else {
-          swapStarterAndBench({ player1, player2, teamType, gameStarted, isTopInning, setCurrentStamina });
+          swapStarterAndBench({ player1, player2, gameStarted });
         }
       }
       return { ...prev, players };
@@ -107,7 +109,7 @@ export function executeSubstituteClick(ctx, teamType, playerId) {
 }
 
 // 試合中の二刀流リリーフ交代（スタメン同士で一方が投手）。players は setTeam の中で写した配列で、直接書き換える
-function swapTwoWayReliever({ players, player1, player2, teamType, isTopInning, setCurrentStamina }) {
+function swapTwoWayReliever({ players, player1, player2 }) {
   const pitcher = player1.position === 'pitcher' ? player1 : player2;
   const fielder = player1.position === 'pitcher' ? player2 : player1;
   const oldFieldPos = fielder.position;
@@ -135,20 +137,10 @@ function swapTwoWayReliever({ players, player1, player2, teamType, isTopInning, 
     replacement.battingOrder = oldFieldOrder;
     replacement.position = oldFieldPos;
   }
-
-  // 投手スタミナリセット
-  const isDefenseTeamChange = (teamType === 'home' && isTopInning) || (teamType === 'away' && !isTopInning);
-  if (isDefenseTeamChange) {
-    setTimeout(() => {
-      const maxSt = fielder.pitching?.stamina || 100;
-      const fat = fielder.fatigue || 0;
-      setCurrentStamina(Math.max(Math.floor(maxSt * 0.5), maxSt - fat));
-    }, 0);
-  }
 }
 
 // スタメンと控えの交代。player1 / player2 は setTeam の中で写した選手で、直接書き換える
-function swapStarterAndBench({ player1, player2, teamType, gameStarted, isTopInning, setCurrentStamina }) {
+function swapStarterAndBench({ player1, player2, gameStarted }) {
   // スタメンフラグを交換
   const tempStarter = player1.isStarter;
   player1.isStarter = player2.isStarter;
@@ -180,23 +172,5 @@ function swapStarterAndBench({ player1, player2, teamType, gameStarted, isTopInn
     player2.battingOrder = 0;
     // ベンチに下がる選手の守備位置を最高適正ポジションに戻す
     player2.position = getBestFitPosition(player2);
-  }
-
-  // 試合中：投手交代の場合はスタミナをリセット
-  if (gameStarted) {
-    const isDefenseTeamChange = (teamType === 'home' && isTopInning) || (teamType === 'away' && !isTopInning);
-
-    if (isDefenseTeamChange) {
-      // 守備チームの交代で、投手が交代した場合
-      const newPitcher = tempStarter ? player2 : player1; // スタメンになった選手
-      if (newPitcher.position === 'pitcher') {
-        // 新しい投手のスタミナにリセット（疲労考慮、setTeamの後に実行される）
-        setTimeout(() => {
-          const maxSt = newPitcher.pitching.stamina;
-          const fat = newPitcher.fatigue || 0;
-          setCurrentStamina(Math.max(Math.floor(maxSt * 0.5), maxSt - fat));
-        }, 0);
-      }
-    }
   }
 }

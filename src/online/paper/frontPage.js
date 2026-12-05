@@ -45,6 +45,7 @@ import {
 import { paperDate, bigHeadOf, bigSubOf, leadHeadOf, photoCaption, heroOf, buildTeamPage, buildRecordPage, splitFront, gb, gamesBehind } from './paper.js';
 import { raceText, worldText } from '../chronicleText.js';
 import { buildScoutPage, SCOUT_INDEX } from './scout.js';
+import { proDraftArticle, yearSummaryArticle, DRAFT_KICKER } from './yearNews.js';
 
 /** 手続きの時期（試合が無く、1面は時期の話にする） */
 export const OFF_PHASES = new Set(['pack_select', 'initial_tryout', 'camp', 'contract', 'tryout', 'offseason']);
@@ -419,11 +420,14 @@ export function buildFrontPage(view, raw, lastGame = null, { history = null, his
   }
 
   // リーグ便りの最新1件
+  // ⚠ NPBドラフトはその年の指名の記事（yearNews.js）を1面の頭に置くので、便りの方は書かない
+  const draftArticle = proDraftArticle(view, false);
   const n = obj(list(raw?.notices)[0]);
   if (n) {
     const items = list(n.picks ?? n.moves).map(obj).filter(Boolean);
     switch (str(n.type)) {
       case 'draft': {
+        if (draftArticle) break;
         const ours = items.filter((x) => str(x.team) === team);
         articles.push(
           article(
@@ -499,6 +503,11 @@ export function buildFrontPage(view, raw, lastGame = null, { history = null, his
   // 指導者
   articles.push(...staffLocalArticles(view, me, offPhase, pen));
 
+  // 年の節目（その年のNPBドラフト・前の年の総括）は記事のいちばん上に
+  const summary = yearSummaryArticle(view, me);
+  if (summary) articles.unshift(summary);
+  if (draftArticle) articles.unshift(draftArticle);
+
   // 2面・3面
   const [front, rest] = splitFront(articles);
   const hero = heroOf(view, detailGame, team, tone, facts);
@@ -509,6 +518,7 @@ export function buildFrontPage(view, raw, lastGame = null, { history = null, his
   const ng = view.nextGames.find((x) => x.home === team || x.away === team);
   const nextOpp = ng ? view.teamShort(ng.home === team ? ng.away : ng.home) : null;
   const index = [
+    draftArticle ? DRAFT_KICKER : null,
     nextOpp != null ? `次は${nextOpp}戦` : null,
     teamPage?.interview ? `2面 ${teamPage.interview.speaker}` : teamPage ? '2面 チームの今' : null,
     recordPage?.boxes?.length ? '3面 成績表' : recordPage ? '3面 順位' : null,

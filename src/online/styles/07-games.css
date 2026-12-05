@@ -853,6 +853,13 @@
 .online-chart-legend i[data-tone='walk'] {
   background: #3b82f6;
 }
+.online-chart-legend i[data-tone='error'] {
+  background: #7c5a2a;
+}
+.online-chart-legend i[data-kind='error'] {
+  background: #b45309;
+  border-radius: 50%;
+}
 .online-chart-legend i[data-kind='out'] {
   background: #fff;
   border-radius: 50%;
@@ -953,6 +960,9 @@
 }
 .online-spray-ball[data-kind='hit'] circle {
   fill: #ef4444;
+}
+.online-spray-ball[data-kind='error'] circle {
+  fill: #b45309;
 }
 .online-spray-ball[data-kind='homer'] path {
   fill: #fbbf24;

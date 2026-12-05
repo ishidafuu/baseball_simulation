@@ -47,7 +47,10 @@
     "check:ui:yearend": "npm run build && node tools/sim-harness/singleplayer-yearend-ui-check.mjs",
     "check:ui:managed": "npm run build && node tools/sim-harness/managed-game-ui-check.mjs",
     "scenes": "npm run build && node tools/sim-harness/singleplayer-ui-check.mjs --scenes",
-    "scene": "node tools/sim-harness/open-scene.mjs"
+    "scene": "node tools/sim-harness/open-scene.mjs",
+    "docs:shots": "node tools/docs/capture-screens.mjs",
+    "docs:survey": "node tools/docs/capture-screens.mjs --survey",
+    "docs:sync": "node tools/docs/check-sync.mjs"
   },
   "dependencies": {
     "react": "^18.2.0",

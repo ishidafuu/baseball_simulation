@@ -34,19 +34,23 @@ function halfKeys(plays) {
  */
 export function plateGrid(game) {
   const result = { [game.away]: new Map(), [game.home]: new Map() };
+  // 何人目の打者か（球団ごと）。途中で退いた選手は箱の `battingOrder` が 0 になるので、
+  // その人の打順は「初めて打席に立ったのが何人目か」から 1〜9 に直す（代打はその打順の下に並ぶ）。
+  const seen = { [game.away]: 0, [game.home]: 0 };
   for (const { key, inning, half } of halfKeys(game.plays)) {
     const team = half === 'b' ? game.home : game.away;
     const players = game.teams?.[team] || [];
     for (const row of game.plays[key] || []) {
       if (!Array.isArray(row) || row[0] == null) continue;
       const [index, code, runs] = row;
+      const slot = (seen[team]++ % 9) + 1;
       let entry = result[team].get(index);
       if (!entry) {
         const p = players[index];
         entry = {
           index,
           name: p?.name || '（記録なし）',
-          order: p?.battingOrder || 99,
+          order: p?.battingOrder > 0 ? p.battingOrder : slot,
           first: result[team].size,
           cells: [],
         };
@@ -77,7 +81,7 @@ export const hasPlateGrid = (game) =>
 /**
  * この試合の打球（前へ飛んだ打席）。打席の記録の6〜9個目（守備位置・向き・飛距離・角度）がある行だけ。
  * @returns `[{ team, name, code, text, kind, dir, dist, la, inning, half }]`
- *   `kind` … `homer`（本塁打）・`hit`（安打）・`out`（アウト・失策）
+ *   `kind` … `homer`（本塁打）・`hit`（安打）・`error`（失策で出塁）・`out`（アウト）
  */
 export function battedBalls(game) {
   const balls = [];
@@ -93,7 +97,7 @@ export function battedBalls(game) {
         name: players[index]?.name || '（記録なし）',
         code,
         text: PLAY_TEXT[code] || code,
-        kind: code === '本' ? 'homer' : HIT.has(code) ? 'hit' : 'out',
+        kind: code === '本' ? 'homer' : HIT.has(code) ? 'hit' : code === '失' ? 'error' : 'out',
         dir,
         dist,
         la: Number(la) || 0,

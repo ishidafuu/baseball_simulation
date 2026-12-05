@@ -23,6 +23,7 @@ import { gb, gamesBehind } from './paper.js';
 import { OFF_PHASES, paceLine } from './frontPage.js';
 import { raceText, worldText, honorRows } from '../chronicleText.js';
 import { buildScoutPage, SCOUT_INDEX } from './scout.js';
+import { proDraftArticle, DRAFT_KICKER } from './yearNews.js';
 
 function seasonEnd(view) {
   const tops = ['A', 'B']
@@ -170,6 +171,9 @@ export function buildNationalPage(view, raw, local) {
   }
 
   const articles = [];
+  // その年のNPBドラフト（指名から年度更新まで。yearNews.js）
+  const draftArticle = proDraftArticle(view, true);
+  if (draftArticle) articles.push(draftArticle);
   review?.articles.forEach((a) => articles.push(article(a.kicker ?? '', a.title ?? '', a.body ?? '', LINK_GAMES)));
   // 1部・2部の戦線
   for (const league of ['A', 'B']) {
@@ -429,6 +433,7 @@ export function buildNationalPage(view, raw, local) {
       ...(review != null
         ? review.articles.slice(0, 3).map((a) => a.title)
         : [
+            draftArticle ? DRAFT_KICKER : null,
             articles.find((a) => a.kicker === '1部戦線')?.title ?? null,
             articles.find((a) => a.kicker === '2部戦線')?.title ?? null,
             articles.some((a) => a.kicker === 'タイトル戦線') ? 'タイトル戦線' : null,

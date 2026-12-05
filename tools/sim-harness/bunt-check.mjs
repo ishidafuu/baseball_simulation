@@ -6,7 +6,7 @@
 // 書かれていた（CLAUDE.md は「盗塁阻止の独自式」と誤記していた）。1箇所へ畳んだので、
 // ここで見るのは2つ:
 //   ① 式の性質（足が速いほど刺されにくい・守備が良いほど刺せる・質で動く向き）
-//   ② **両エンジンに式が再び現れていないこと**——マジックナンバーを grep する。
+//   ② **両エンジン（いまは src/game の下の全部）に式が再び現れていないこと**——マジックナンバーを grep する。
 //      関数に畳んだ意味は「片方だけ直る事故」が起きないことなので、そこを番人にする
 // 終了コード: 全PASSで0、FAILで1。
 // ============================================================
@@ -70,7 +70,16 @@ const r = new Report('■ バントの解決モデル（bunting.js）');
 
 // ② 両エンジンに式が再び現れていないこと
 {
-  const files = ['App.jsx', 'game/autoSimulation.js'];
+  // ⚠ バントの中身は自動の試合 `game/autoSim/bunt.js`・采配の試合 `game/managed/bunt.js` に移った（2026-12-04）。
+  //    前は App.jsx と autoSimulation.js だけを見ていて、移した先に式が戻っても気づけなかった（監査23）。
+  //    いまは src/game の下を全部（bunting.js を除く）と App.jsx を見る
+  const walk = (dir) =>
+    fs.readdirSync(path.join(SRC, dir), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.jsx?$/.test(e.name) ? [`${dir}/${e.name}`] : [],
+    );
+  const files = ['App.jsx', ...walk('game').filter((f) => f !== 'game/bunting.js')];
+  for (const must of ['game/autoSim/bunt.js', 'game/managed/bunt.js'])
+    r.assert(`バントの中身のファイルを見ている（${must}）`, files.includes(must), '');
   // 畳んだ式に固有のマジックナンバーの並び
   const smells = [
     [/baseThrowout/, 'baseThrowout（送球アウトの素の値）'],

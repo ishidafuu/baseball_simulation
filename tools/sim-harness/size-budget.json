@@ -1,9 +1,9 @@
 {
   "unit": "KB",
-  "note": "online-size-budget-check.mjs の上限。--update で書き直す（いまの大きさ×1.2）。2026-11-20 の監査で、芯から使わない年齢変化の一覧と試合中の記録を外して芯が 7.8MB→1.5MB になったので、core・records・storedGzip・otherParts を締め直した。2026-12-04 の B1 で軽いビュー（lite=1。Web と新しいアプリ）を足した: 通算・能力ランキングと初期メンバー選択のセットの選手を開いたときに取りに行き、いちばん大きい時点が 392KB→213KB（gzip 51→33KB）。view・viewGzip は lite を付けない古いアプリ向けの全部の形",
+  "note": "online-size-budget-check.mjs の上限。--update で書き直す（いまの大きさ×1.2）。2026-11-20 の監査で、芯から使わない年齢変化の一覧と試合中の記録を外して芯が 7.8MB→1.5MB になったので、core・records・storedGzip・otherParts を締め直した。2026-12-04 の B1 で軽いビュー（lite=1。Web と新しいアプリ）を足した: 通算・能力ランキングと初期メンバー選択のセットの選手を開いたときに取りに行き、いちばん大きい時点が 392KB→213KB（gzip 51→33KB）。view・viewGzip は lite を付けない古いアプリ向けの全部の形。2026-12-05 の監査23で、途中（15日ごと）も測るようにした: 芯と記録（今季の試合の塊を含む）がいちばん大きいのは1年目の終盤（芯 2.1MB・記録 10.7MB）で、3時点だけでは見えていなかったので、core・records をその×1.2 に上げた",
   "budget": {
-    "core": 1830,
-    "records": 6280,
+    "core": 2520,
+    "records": 12870,
     "world": 65670,
     "otherParts": 26150,
     "storedGzip": 9090,

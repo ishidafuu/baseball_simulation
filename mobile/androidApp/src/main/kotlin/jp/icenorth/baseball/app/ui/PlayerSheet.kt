@@ -191,7 +191,7 @@ private fun PlayerDetail(model: AppViewModel, p: JsonObject) {
                 p.at("batterType").str()?.let { TextItem("打者型", it) }
             }
         }
-        Text("能力", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        SheetHeading("能力")
         // ⚠ 本職でない側は畳んでおき、見出しを押して開く（いしだ 2026-11-11: シートが長い）。
         //    二刀流の選手は両方が本職なので、いつも両方を開いておく
         val twoWay = p.at("isTwoWay").bool() == true
@@ -228,11 +228,15 @@ private fun PlayerDetail(model: AppViewModel, p: JsonObject) {
             .filter { (pos, v) -> pos != "pitcher" && v >= 60 }
             .sortedByDescending { it.second }
         if (fitness.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("守れる位置（適性）", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                ABILITY_HELP["守備適性"]?.let { InfoButton("守備適性", listOf(it)) }
+            // ⚠ 見出しと中身の間を詰める（ⓘ の押せる大きさ 48dp の行の下に、さらに列の間が入って大きく空いていた。
+            //    毎晩の見回り 2026-12-03）
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SheetHeading("守れる位置（適性）", Modifier.weight(1f))
+                    ABILITY_HELP["守備適性"]?.let { InfoButton("守備適性", listOf(it)) }
+                }
+                Text(fitness.joinToString("  ") { (pos, v) -> "${positionLabel(pos)} $v" }, style = MaterialTheme.typography.bodyMedium)
             }
-            Text(fitness.joinToString("  ") { (pos, v) -> "${positionLabel(pos)} $v" })
         }
         // ⚠ 経歴の球団は**内部名で記録されている**ので、表示名（参加した人が付けた球団名）に引き直す。
         //    先方指摘: 津田沼ラプリにいるのに、所属履歴が名前を変える前の「新潟ブルズ」と出ていた。
@@ -252,7 +256,7 @@ private fun PlayerDetail(model: AppViewModel, p: JsonObject) {
         })
 
         YearsSection(model, p, years, periods.orEmpty())
-        Text("成績", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        SheetHeading("成績")
         when {
             failure != null -> LoadFailed(failure.orEmpty(), onRetry = { failure = null; attempt += 1 }, title = "成績を読めませんでした")
             periods == null -> Muted("読み込み中…")
@@ -266,7 +270,7 @@ private fun PlayerDetail(model: AppViewModel, p: JsonObject) {
                         Modifier.fillMaxWidth().clickable { openPeriods = if (shown) openPeriods - index else openPeriods + index }.padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(period.at("label").str().orEmpty(), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        SheetSubHeading(period.at("label").str().orEmpty(), Modifier.weight(1f))
                         Text(if (shown) "閉じる ▴" else "開く ▾", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (!shown) return@Column
@@ -299,6 +303,20 @@ private fun PlayerDetail(model: AppViewModel, p: JsonObject) {
 private val ValueWidth = 48.dp
 
 /**
+ * 選手の詳細の見出しは2段だけ: 大＝欄（能力・守れる位置・年ごとの推移・成績）、小＝欄の中の区切り（今季・通算などの期間）。
+ * ⚠ 毎晩の見回り 2026-12-03: 子の「今季」（字の既定 16sp）が親の「成績」（titleSmall 14sp）より大きかった
+ */
+@Composable
+private fun SheetHeading(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = modifier)
+}
+
+@Composable
+private fun SheetSubHeading(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = modifier)
+}
+
+/**
  * 年ごとの推移（年・年齢・所属・成績・能力を1年1行。中身は shared の [playerYearTable]、Web 版 PlayerYears.jsx と同じ）。
  * ⚠ 先方指摘「どれだけ成長し、どれだけの成績を残したか確認できるように」。列が多いので表だけ横に送る。
  *    前の年からの差は上がりを緑・下がりを赤で小さく添える
@@ -311,7 +329,7 @@ private fun YearsSection(model: AppViewModel, player: JsonObject, years: List<Js
     if (table.rows.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("年ごとの推移（能力・成績・所属）", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            SheetHeading("年ごとの推移（能力・成績・所属）", Modifier.weight(1f))
             Text(if (open) "閉じる ▴" else "開く ▾", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!open) return@Column

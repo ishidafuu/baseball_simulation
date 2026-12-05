@@ -61,6 +61,23 @@ const CorporateTournamentTabs = ({ seasonData, userTeamName, activeTournamentTab
     </div>
   );
 
+  // 日本選手権・クラブ選手権の地区予選: 自分の次の試合（勝者側を先に、無ければ敗者復活）
+  const renderQualifierNext = (q, themeColor) => {
+    const umMain = getUserNextMatch(q.mainBracket, userTeamName);
+    const umLosers = !umMain && q.losersBracket ? getUserNextMatch(q.losersBracket, userTeamName) : null;
+    const um = umMain || umLosers;
+    if (!um) return null;
+    const bk = umMain ? q.mainBracket : q.losersBracket;
+    const md = bk?.matchDates?.[um.roundIdx]?.[um.matchIdx] || bk?.roundDates?.[um.roundIdx];
+    const ds = md ? `${md.month}/${md.day}` : '';
+    return (
+      <div className={`mt-2 ${themeBg[themeColor]} border ${themeBorder[themeColor]} rounded-lg p-2`}>
+        <div className={`text-xs ${themeText[themeColor]} font-bold mb-1`}>{umLosers ? '敗者復活 ' : ''}{getRoundName(bk, um.roundIdx)} - あなたの試合 {ds && <span className="text-gray-300 font-normal">({ds})</span>}</div>
+        <span className="text-sm text-white font-bold">{userTeamName} vs {um.match.team1 === userTeamName ? um.match.team2 : um.match.team1}</span>
+      </div>
+    );
+  };
+
   // 各タブの中身
   const renderTabContent = () => {
     if (curTab === 'regional' && rtData?.generated) {
@@ -151,11 +168,11 @@ const CorporateTournamentTabs = ({ seasonData, userTeamName, activeTournamentTab
       }
       if (ns.userRegionId && ns.qualifiers?.[ns.userRegionId]) {
         const q = ns.qualifiers[ns.userRegionId];
-        const umQ = getUserNextMatch(q.mainBracket, userTeamName) || (q.losersBracket ? getUserNextMatch(q.losersBracket, userTeamName) : null);
         return (<div>
           <div className="text-xs text-red-300 font-bold mb-1">{q.regionName}地区予選 ({q.slots}枠)</div>
           {renderBracketWithLines(q.mainBracket, q.teamDefsMap)}
           {q.losersBracket && (<div className="mt-1"><div className="text-xs text-orange-300 font-bold mb-1">敗者復活</div>{renderBracketWithLines(q.losersBracket, q.teamDefsMap)}</div>)}
+          {renderQualifierNext(q, 'red')}
           {q.qualifiedTeams?.length > 0 && (<div className="mt-2 bg-green-900/20 border border-green-700/30 rounded-lg p-2"><div className="text-xs text-green-400 font-bold mb-0.5">本戦出場</div><div className="flex flex-wrap gap-x-2">{q.qualifiedTeams.map((n2, i) => <span key={i} className={`text-xs ${n2 === userTeamName ? 'text-yellow-300 font-bold' : 'text-gray-300'}`}>{n2}</span>)}</div></div>)}
         </div>);
       }
@@ -175,6 +192,7 @@ const CorporateTournamentTabs = ({ seasonData, userTeamName, activeTournamentTab
           <div className="text-xs text-purple-300 font-bold mb-1">{q.regionName}地区予選 ({q.slots}枠)</div>
           {renderBracketWithLines(q.mainBracket, q.teamDefsMap)}
           {q.losersBracket && (<div className="mt-1"><div className="text-xs text-orange-300 font-bold mb-1">敗者復活</div>{renderBracketWithLines(q.losersBracket, q.teamDefsMap)}</div>)}
+          {renderQualifierNext(q, 'purple')}
         </div>);
       }
       return <div className="text-gray-400 text-xs text-center py-2">予選進行中...</div>;

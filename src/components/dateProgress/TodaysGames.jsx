@@ -26,7 +26,7 @@ const TodaysGames = ({ seasonData, userTeamName, todaysGames, todaysTournamentMa
         const c = colorMap[tm.color] || colorMap.yellow;
         return (
         <div key={`tm-${idx}`}
-          onClick={() => setShowTournamentMatchModal({ opponent: tm.opponent, oppDef: tm.oppDef, roundIdx: tm.roundIdx, matchIdx: tm.matchIdx, bracketType: tm.bracketType, regionId: tm.regionId })}
+          onClick={() => setShowTournamentMatchModal(tm)}
           className={`mb-1.5 rounded-lg p-2.5 border shadow-md cursor-pointer hover:brightness-125 transition bg-gradient-to-r ${c.bg} ${c.border} ${c.shadow}`}>
           <div className={`text-xs font-bold mb-1 ${c.text}`}>
             🏆 {tm.label}

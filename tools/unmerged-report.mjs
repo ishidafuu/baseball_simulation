@@ -85,7 +85,7 @@ const ignores = existsSync(ignoreFile)
   : [];
 const ignored = (name) => ignores.some((p) => (p.endsWith('*') ? name.startsWith(p.slice(0, -1)) : p === name));
 
-// 開いている PR（フォークから出したもの）。見られなければ null（「PR の有無は分からない」と出す）
+// 開いている PR（フォーク、または同じ名前の取り込み先のブランチから出したもの）。見られなければ null（「PR の有無は分からない」と出す）
 async function openPrs() {
   const owner = slug(FORK_URL).split('/')[0];
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
@@ -93,8 +93,17 @@ async function openPrs() {
     const res = await fetch_(`https://api.github.com/repos/${UPSTREAM_REPO}/pulls?state=open&per_page=100`, token);
     if (!res.ok) return null;
     const map = new Map();
-    for (const pr of await res.json())
-      if (pr.head?.repo?.owner?.login?.toLowerCase() === owner) map.set(pr.head.ref, { number: pr.number });
+    // ⚠ フォークの `pr/` で頼んだ PR は、ice-north に写したブランチ（同じ名前）から作る（upstream-pr.yml）。
+    //    フォークの持ち主のものだけ見ると、PR のある作業ブランチを「PR 無し」と数えて毎日落ちる（監査23）。
+    //    名前が同じなら取り込み先のブランチの PR も同じ作業として数える（フォークの PR があればそちらを優先）。
+    //    ただし写した後にフォークへ足したコミットは PR に載らないので、先頭が違えば「PR 無し」に数える（下の `copiedSha`）
+    const upstreamOwner = UPSTREAM_REPO.split('/')[0].toLowerCase();
+    for (const pr of await res.json()) {
+      const headOwner = pr.head?.repo?.owner?.login?.toLowerCase();
+      if (headOwner === owner) map.set(pr.head.ref, { number: pr.number });
+      else if (headOwner === upstreamOwner && !map.has(pr.head.ref))
+        map.set(pr.head.ref, { number: pr.number, copiedSha: pr.head.sha });
+    }
     return map;
   } catch {
     return null;
@@ -144,7 +153,9 @@ for (const name of heads) {
     return { sha, time: Number(time) * 1000, subject, key: patchKey(sha) };
   });
   const newest = Math.max(...commits.map((c) => c.time));
-  const pr = prs?.get(name) ?? null;
+  let pr = prs?.get(name) ?? null;
+  // ice-north に写したブランチの PR は、フォークの先頭と同じときだけ「PR に出ている」（写した後に足した分の取りこぼしを拾う）
+  if (pr?.copiedSha && pr.copiedSha !== git('rev-parse', ref)) pr = null;
   branches.push({ name, commits, newest, days: Math.floor((now - newest) / 86400000), pr });
 }
 branches.sort((a, b) => (b.newest ?? 0) - (a.newest ?? 0));

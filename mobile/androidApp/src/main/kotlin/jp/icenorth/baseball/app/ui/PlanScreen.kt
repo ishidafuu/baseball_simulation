@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -835,19 +836,27 @@ private fun PitcherRow(order: String, player: Player?, role: String?, starter: B
     Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (order.isNotEmpty()) Text(order, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
         Column(Modifier.weight(1f).clickable(onClick = onRole)) {
-            // ⚠ 札は折り返す（名前が長い・札が3つ並ぶと、1行に収まらず右の札が切れていた）
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (player != null) PlayerFace(player, size = 28.dp, modifier = Modifier.align(Alignment.CenterVertically))
+            // ⚠ 顔と名前で1行、札（先発の型・野手・飛ばす・休養・次の先発）はその下の1行にまとめる。
+            //    以前は名前と同じ折り返しの並びで、名前の長さと札の数しだいで札が横に入ったり2行目に落ちたりして、
+            //    行の高さがそろわなかった（毎晩の見回り 2026-12-03）。札がもう1行に収まらないときだけ折り返す
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (player != null) PlayerFace(player, size = 28.dp)
                 val (nameText, nameInline) = conditionName(player?.condition, player?.name ?: "?")
-                Text(nameText, inlineContent = nameInline, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically))
-                val tag = Modifier.align(Alignment.CenterVertically)
-                if (role != null) Box(tag) { Tag(roleLabel(role), MaterialTheme.colorScheme.primary) }
+                Text(nameText, inlineContent = nameInline, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val fatigue = player?.fatigue ?: 0
+            val tags = buildList {
+                if (role != null) add(roleLabel(role) to true)
                 // 野手登録の選手（二刀流）。本職の守備位置も出す
-                if (player != null && !player.isPitcher) Box(tag) { Tag("野手・${positionLabel(player.position)}") }
-                val fatigue = player?.fatigue ?: 0
-                if (starter && fatigue >= STARTER_SKIP_FATIGUE) Box(tag) { Tag("飛ばす") }
-                if (!starter && fatigue >= RELIEF_REST_FATIGUE) Box(tag) { Tag("休養") }
-                if (next) Box(tag) { Tag("次の先発") }
+                if (player != null && !player.isPitcher) add("野手・${positionLabel(player.position)}" to false)
+                if (starter && fatigue >= STARTER_SKIP_FATIGUE) add("飛ばす" to false)
+                if (!starter && fatigue >= RELIEF_REST_FATIGUE) add("休養" to false)
+                if (next) add("次の先発" to false)
+            }
+            if (tags.isNotEmpty()) {
+                FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    tags.forEach { (label, primary) -> if (primary) Tag(label, MaterialTheme.colorScheme.primary) else Tag(label) }
+                }
             }
             // 能力（速 制 ス 回転・変化球）と今季成績を両方（野手の行と同じく切り替えずに全部出す。いしだ 2026-11-13）
             player?.let { p ->

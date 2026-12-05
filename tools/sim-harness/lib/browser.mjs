@@ -40,6 +40,7 @@ export async function launchBrowser({ headless = true } = {}) {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
     const context = await newContext(...args);
+    settleShots(context);
     const route = context.route.bind(context);
     context.route = (url, handler, routeOptions) =>
       typeof url === 'string' && url.endsWith('/**')
@@ -51,7 +52,34 @@ export async function launchBrowser({ headless = true } = {}) {
         : route(url, handler, routeOptions);
     return context;
   };
+  // ⚠ `browser.newPage()` も中で上の `browser.newContext` を通るので、写真の待ちはそこで付く
   return browser;
+}
+
+/**
+ * 画面写真は、動き（ページを開いたときにカードが浮かび上がる・並べ替えで行が滑る など）を
+ * **終わった形まで進めてから**撮る（Playwright の `animations: 'disabled'` を既定にする）。
+ * ⚠ 毎晩の見回りで、開いた直後に撮った写真が「ホーム全体に白い膜」「行が重なる」
+ *    「試合成績の投手の行が空」に見えた（2026-12-03〜05）。どれも浮かび上がる途中の
+ *    半透明を撮っただけで、画面の不具合ではなかった。検査の側で1本ずつ待たない。
+ */
+function settleShot(page) {
+  const screenshot = page.screenshot.bind(page);
+  page.screenshot = (options = {}) => screenshot({ animations: 'disabled', ...options });
+  // 部分の写真（`locator.screenshot`。打席速報・動きで見るの写真）も同じにする。Locator の形は1つなので一度だけ
+  const proto = Object.getPrototypeOf(page.locator('body'));
+  if (!proto.__settled) {
+    const shot = proto.screenshot;
+    proto.screenshot = function (options = {}) {
+      return shot.call(this, { animations: 'disabled', ...options });
+    };
+    proto.__settled = true;
+  }
+}
+
+function settleShots(context) {
+  for (const page of context.pages()) settleShot(page);
+  context.on('page', settleShot);
 }
 
 /**

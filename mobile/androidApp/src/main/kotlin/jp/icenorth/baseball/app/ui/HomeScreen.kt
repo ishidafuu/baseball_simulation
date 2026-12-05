@@ -56,6 +56,7 @@ import jp.icenorth.baseball.shared.CAMP_ROUNDS
 import jp.icenorth.baseball.shared.PHASE_LABELS
 import jp.icenorth.baseball.shared.at
 import jp.icenorth.baseball.shared.proDraftOfYear
+import jp.icenorth.baseball.shared.NameRef
 import jp.icenorth.baseball.shared.bool
 import jp.icenorth.baseball.shared.int
 import jp.icenorth.baseball.shared.list
@@ -236,7 +237,18 @@ fun HomeScreen(
         val names = remember(model.raw, team, lastGame, opponent, oppName) {
             paperNameIndex(model.raw, team, lastGame, oppName?.let { n -> opponent?.let { n to it } })
         }
-        val paperLinks = remember(names) { PaperLinks(names) { ref, name -> model.openPlayerOf(ref.team, ref.id, name) } }
+        // ⚠ NPBドラフトの記事の名前は、指名した時点の能力の写し（`proDrafted[].player`）を開く。抜かれた選手は名簿に居ない
+        //   （以前の紙面の上の札と同じ。写しの無い古い行・名簿の誰かと同じ名前は押せない）
+        val draftShots = remember(view.chronicle, view.year) {
+            proDraftOfYear(view.chronicle, view.year).mapNotNull { r -> r.player?.let { r.name to it } }.toMap()
+        }
+        val paperLinks = remember(names, draftShots) {
+            val drafted = draftShots.keys.filter { it.length >= 2 && it !in names }.associateWith { NameRef(DRAFT_REF, null) }
+            PaperLinks(names + drafted) { ref, name ->
+                val shot = if (ref.team == DRAFT_REF) draftShots[name] else null
+                if (shot != null) model.openPlayer = shot else model.openPlayerOf(ref.team, ref.id, name)
+            }
+        }
         // 紙面を画像で共有（D2）。紙面の描画をこの層にも描き、メニューから画像にして送る
         val shareLayer = rememberGraphicsLayer()
         val shareScope = rememberCoroutineScope()
@@ -274,10 +286,8 @@ fun HomeScreen(
                         TextButton(onClick = { model.markCampSeen(campKey) }) { Text("キャンプ結果を閉じる") }
                     }
                 }
-            // その年のNPBドラフト（指名から年度更新まで）と、開幕した月までの「その年のまとめ」
-            // （キャンプで見逃した人のため）。Web 版のホームと同じ
-            if (proDraftOfYear(view.chronicle, view.year).isNotEmpty()) item(key = "proDraft") { ProDraftCard(model) }
-            if (view.phase == null && view.yearSummary != null) item(key = "yearSummary") { YearSummaryCard(model) }
+            // ⚠ その年のNPBドラフトと「その年のまとめ」は**紙面の記事**にした（FrontPageYear.kt。いしだ 2026-12-05
+            //    「新聞の上の情報、これ新聞に書くべきじゃない？」）。札は手続きの画面に残してある
             item(key = "paper") {
                 PaperTabs(paper, localPage.title) { model.changeHomePaper(it.name) }
             }
@@ -307,6 +317,9 @@ fun HomeScreen(
         }
     }
 }
+
+/** NPBドラフトの記事の名前（名簿に居ない、抜かれた選手）の印。球団名には使われない字 */
+private const val DRAFT_REF = "\u0000draft"
 
 /** 地元紙と全国紙の切り替え（紙面の上に小さく。どの見た目でも同じ） */
 @Composable

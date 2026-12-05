@@ -804,7 +804,7 @@ internal fun buildRecordPage(
 
 /** 1面に載せる記事と、2面へ回す記事に分ける（1面は大きなニュースと次戦・警戒だけ。コラムは別に囲む） */
 internal fun splitFront(articles: List<FrontPage.Article>): Pair<List<FrontPage.Article>, List<FrontPage.Article>> {
-    val frontKinds = setOf("記録達成", "決定", "日本一決定戦", "次戦予告", "警戒警報", "現役引退", "ドラフト", "トライアウト", "トレード", "昇格・降格", "新体制", "人事")
+    val frontKinds = setOf("記録達成", "決定", "日本一決定戦", "次戦予告", "警戒警報", "現役引退", DRAFT_KICKER, SUMMARY_KICKER, "ドラフト", "トライアウト", "トレード", "昇格・降格", "新体制", "人事")
     val front = mutableListOf<FrontPage.Article>()
     val rest = mutableListOf<FrontPage.Article>()
     articles.forEach { a ->

@@ -39,6 +39,7 @@ import { seedInitialUniversityClasses, warmUpPlayerPipeline } from '../season/un
 import { universityPool, clearUniversityPool, clearHighSchoolPool } from '../state/schoolPools.js';
 import { assignInitialUniversityBackgrounds } from '../university/universityPipeSystem.js';
 import { UNIVERSITY_REGIONS } from '../university/universityTeamsData.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 // ============================================================
 // ランク別チーム構成
@@ -594,7 +595,7 @@ export const generateCorporateRoster = (teamDef, year = 1, sizeOverride = null) 
     const tgtCtrlCap = RANK_CONTROL_CAP[targetRank] || 65;
     const tgtArsenalMult = RANK_ARSENAL_MULT[targetRank] || 1.0;
     const count = randInt(cfg.standoutCount[0], cfg.standoutCount[1]);
-    const shuffled = [...roster].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleInPlace([...roster]);
     const standouts = shuffled.slice(0, count);
 
     for (const p of standouts) {

@@ -4,6 +4,7 @@
 // 社会人のスカウト（corporate/scoutingSystem.js）と大学のスカウト
 // （university/universityScout.js）の両方が使う（2026-11-24 に scoutingSystem.js から分けた）。
 // ============================================================
+import { shuffleInPlace } from './rng.js';
 
 /**
  * プールから選手の総合力を算出（スカウト候補のソート用）
@@ -51,7 +52,7 @@ export function obscureAbilities(player, accuracy, stage = 'full') {
     const pitcherKeys = ['velocity', 'control', 'stamina'];
     const hitterKeys = ['meet', 'power', 'eye', 'speed', 'defense'];
     const pool = isPitcher ? pitcherKeys : hitterKeys;
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleInPlace([...pool]);
     const visible = new Set(shuffled.slice(0, 2));
 
     return {

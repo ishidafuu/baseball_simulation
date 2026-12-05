@@ -1369,5 +1369,266 @@
     "level": "watch"
    }
   ]
+ },
+ "draft": {
+  "phase": {
+   "id": "contract-1",
+   "kind": "contract",
+   "label": "契約更改"
+  },
+  "chronicle": {
+   "milestones": [
+    {
+     "year": 1,
+     "month": 6,
+     "day": 10,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン30本塁打",
+     "value": 30,
+     "team": "福島ノヴァ",
+     "name": "青木 久貴",
+     "playerId": 20261035648
+    },
+    {
+     "year": 1,
+     "month": 6,
+     "day": 6,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン20本塁打",
+     "value": 20,
+     "team": "川崎ミラージュ",
+     "name": "中島 直親",
+     "playerId": 20261035334
+    },
+    {
+     "year": 1,
+     "month": 5,
+     "day": 25,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン20本塁打",
+     "value": 20,
+     "team": "新潟ブルズ",
+     "name": "岡元 佑典",
+     "playerId": 20261035595
+    },
+    {
+     "year": 1,
+     "month": 5,
+     "day": 11,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン20本塁打",
+     "value": 20,
+     "team": "福島ノヴァ",
+     "name": "青木 久貴",
+     "playerId": 20261035648
+    }
+   ],
+   "retired": [],
+   "world": [],
+   "proDrafted": [
+    {
+     "year": 1,
+     "team": "宮崎アトラス",
+     "name": "福岡 克修",
+     "position": "pitcher",
+     "age": 19,
+     "npbTeam": "日本ハムファイターズ",
+     "round": 2,
+     "ikusei": false,
+     "reason": "19歳の将来性"
+    },
+    {
+     "year": 1,
+     "team": "福島ノヴァ",
+     "name": "成松 一也",
+     "position": "short",
+     "age": 23,
+     "npbTeam": "読売ジャイアンツ",
+     "round": 3,
+     "ikusei": true,
+     "reason": "守備の安定"
+    },
+    {
+     "year": 1,
+     "team": "福島ノヴァ",
+     "name": "古川 太郎",
+     "position": "center",
+     "npbTeam": "広島カープ"
+    },
+    {
+     "year": 0,
+     "team": "宮崎アトラス",
+     "name": "去年 の人",
+     "position": "pitcher",
+     "age": 22,
+     "npbTeam": "広島カープ",
+     "round": 1
+    }
+   ]
+  },
+  "notices": [
+   {
+    "type": "draft",
+    "picks": [
+     {
+      "team": "宮崎アトラス",
+      "name": "福岡 克修",
+      "npbTeam": "日本ハムファイターズ"
+     }
+    ]
+   }
+  ]
+ },
+ "draftOther": {
+  "chronicle": {
+   "milestones": [
+    {
+     "year": 1,
+     "month": 6,
+     "day": 10,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン30本塁打",
+     "value": 30,
+     "team": "福島ノヴァ",
+     "name": "青木 久貴",
+     "playerId": 20261035648
+    },
+    {
+     "year": 1,
+     "month": 6,
+     "day": 6,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン20本塁打",
+     "value": 20,
+     "team": "川崎ミラージュ",
+     "name": "中島 直親",
+     "playerId": 20261035334
+    },
+    {
+     "year": 1,
+     "month": 5,
+     "day": 25,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン20本塁打",
+     "value": 20,
+     "team": "新潟ブルズ",
+     "name": "岡元 佑典",
+     "playerId": 20261035595
+    },
+    {
+     "year": 1,
+     "month": 5,
+     "day": 11,
+     "kind": "season",
+     "side": "batting",
+     "stat": "homeruns",
+     "label": "シーズン20本塁打",
+     "value": 20,
+     "team": "福島ノヴァ",
+     "name": "青木 久貴",
+     "playerId": 20261035648
+    }
+   ],
+   "retired": [],
+   "world": [],
+   "proDrafted": [
+    {
+     "year": 1,
+     "team": "福島ノヴァ",
+     "name": "成松 一也",
+     "position": "short",
+     "age": 23,
+     "npbTeam": "読売ジャイアンツ",
+     "round": 3,
+     "ikusei": true,
+     "reason": "守備の安定"
+    }
+   ]
+  }
+ },
+ "summary": {
+  "year": 2,
+  "currentDate": {
+   "year": 2025,
+   "month": 4,
+   "day": 3
+  },
+  "yearSummary": {
+   "year": 1,
+   "league": "2部",
+   "rank": 5,
+   "record": {
+    "wins": 48,
+    "losses": 70,
+    "draws": 2
+   },
+   "standings": [],
+   "champion": null,
+   "move": null,
+   "joined": [
+    {
+     "side": "in",
+     "how": "トライアウト",
+     "name": "一 太",
+     "position": "pitcher",
+     "other": null
+    },
+    {
+     "side": "in",
+     "how": "トライアウト",
+     "name": "二 太",
+     "position": "pitcher",
+     "other": null
+    },
+    {
+     "side": "in",
+     "how": "トライアウト",
+     "name": "三 太",
+     "position": "pitcher",
+     "other": null
+    },
+    {
+     "side": "in",
+     "how": "トライアウト",
+     "name": "四 太",
+     "position": "pitcher",
+     "other": null
+    },
+    {
+     "side": "in",
+     "how": "トライアウト",
+     "name": "五 太",
+     "position": "pitcher",
+     "other": null
+    }
+   ],
+   "left": [
+    {
+     "side": "out",
+     "how": "プロ入り",
+     "name": "福岡 克修",
+     "position": "pitcher",
+     "other": null
+    }
+   ],
+   "topics": [
+    "2部5位",
+    "青木 久貴がシーズン30本塁打"
+   ]
+  }
  }
 }

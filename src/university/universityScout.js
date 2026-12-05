@@ -13,6 +13,7 @@ import { WORLD_DATA } from '../corporate/worldData.js';
 import { UNIVERSITY_TEAMS } from './universityTeamsData.js';
 import { buildToolNorms, toolProfile } from '../game/scoutTools.js';
 import { evaluatePlayerScore, obscureAbilities, dateDiffDays } from '../game/scoutReport.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 const UNI_SCOUT_SLOTS = { S: 8, A: 7, B: 5, C: 4, D: 3 };
 
@@ -206,12 +207,12 @@ export function generateSelectionCandidates(rank, reputation, count = 15) {
   // 投手比率を約32%に調整（投手過多バグ対策）
   const pitcherCount = Math.round(count * 0.32);
   const fielderCount = count - pitcherCount;
-  const bandPitchers = band.filter(e => e.player.position === 'pitcher').sort(() => Math.random() - 0.5);
-  const bandFielders = band.filter(e => e.player.position !== 'pitcher').sort(() => Math.random() - 0.5);
-  const selected = [
+  const bandPitchers = shuffleInPlace(band.filter(e => e.player.position === 'pitcher'));
+  const bandFielders = shuffleInPlace(band.filter(e => e.player.position !== 'pitcher'));
+  const selected = shuffleInPlace([
     ...bandPitchers.slice(0, pitcherCount),
     ...bandFielders.slice(0, fielderCount),
-  ].sort(() => Math.random() - 0.5);
+  ]);
 
   return selected.slice(0, count).map(entry => {
     const p = JSON.parse(JSON.stringify(entry.player));
@@ -425,7 +426,7 @@ function generateRivals(player, userRank) {
   );
   if (pool.length === 0) return [];
 
-  const shuffled = pool.sort(() => Math.random() - 0.5);
+  const shuffled = shuffleInPlace(pool);
   const picked = shuffled.slice(0, rivalCount);
 
   return picked.map(t => {

@@ -22,6 +22,7 @@ import {
   outcomeFor,
 } from './local.js';
 import { raceText } from '../chronicleText.js';
+import { DRAFT_KICKER, SUMMARY_KICKER } from './yearNews.js';
 
 // ---------------------------------------------------------------------------------------------
 // 日付
@@ -923,7 +924,7 @@ export function buildRecordPage(view, raw, team, s, game, ls, f, pen) {
   };
 }
 
-const FRONT_KINDS = new Set(['記録達成', '決定', '日本一決定戦', '次戦予告', '警戒警報', '現役引退', 'ドラフト', 'トライアウト', 'トレード', '昇格・降格', '新体制', '人事']);
+const FRONT_KINDS = new Set(['記録達成', '決定', '日本一決定戦', '次戦予告', '警戒警報', '現役引退', DRAFT_KICKER, SUMMARY_KICKER, 'ドラフト', 'トライアウト', 'トレード', '昇格・降格', '新体制', '人事']);
 
 /** 1面に載せる記事と、2面へ回す記事に分ける */
 export function splitFront(articles) {

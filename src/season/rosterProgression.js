@@ -23,6 +23,7 @@ import { generateRandomPlayerName } from '../data/playerNames.js';
 import { homeBlockOf, blockOfCorporate, HOME_WINDOW } from '../data/regions.js';
 import { calcPlayerOverall } from './dispatchSystem.js';
 import { reservePlayerIds } from '../state/playerIds.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 // ============================================================
 // プールからの補充の物差し（社会人・独立で共有）
@@ -507,12 +508,12 @@ function generateUniversityFreshmen(count, rank, teamName, teamData, currentYear
     // 投手比率を約35%に制限（能力スコアで投手に偏らないよう位置別均等選出）
     const pitcherTarget = Math.round(count * 0.35);
     const fielderTarget = count - pitcherTarget;
-    const bandPitchers = band.filter(e => e.p.position === 'pitcher').sort(() => Math.random() - 0.5);
-    const bandFielders = band.filter(e => e.p.position !== 'pitcher').sort(() => Math.random() - 0.5);
-    const picks = [
+    const bandPitchers = shuffleInPlace(band.filter(e => e.p.position === 'pitcher'));
+    const bandFielders = shuffleInPlace(band.filter(e => e.p.position !== 'pitcher'));
+    const picks = shuffleInPlace([
       ...bandPitchers.slice(0, pitcherTarget),
       ...bandFielders.slice(0, fielderTarget),
-    ].sort(() => Math.random() - 0.5);
+    ]);
 
     if (picks.length > 0) {
       const takenIds = new Set(picks.map(({ p }) => p.id));
@@ -930,7 +931,7 @@ export function replenishIndependentLeagueRosters(allTeams, currentYear) {
   const availableFromPool = Math.min(maxTake, totalNeeded);
 
   // チーム順をシャッフルして公平に配分（ラウンドロビン）
-  const shuffled = [...teamsNeedingPlayers].sort(() => Math.random() - 0.5);
+  const shuffled = shuffleInPlace([...teamsNeedingPlayers]);
   shuffled.forEach(t => { t.taken = { university: 0, highschool: 0, other: 0 }; t.added = 0; });
   const recruitedIds = new Set();
   const recruited = new Set();   // ⚠ 取った判定は実体で（id はプール間で衝突する）

@@ -93,7 +93,7 @@ class FrontPageWebTest {
         val national = buildNationalPage(v, r, local)
         val wantLocal = lines(scene, "local")
         val wantNational = lines(scene, "national")
-        assertTrue(wantLocal.size > if (patch == "camp") 10 else 20, "期待値が空に近い（$scene）")
+        assertTrue(wantLocal.size > if (patch == "camp" || patch == "draft") 10 else 20, "期待値が空に近い（$scene）")
         // ⚠ 1行ずつ比べる（全部を1つの文にすると、どこがずれたか読めない）
         assertEquals(wantLocal.joinToString("\n"), paperLines(local).joinToString("\n"), "地元紙（$scene）が PC 版と違う")
         assertEquals(wantNational.joinToString("\n"), paperLines(national).joinToString("\n"), "全国紙（$scene）が PC 版と違う")
@@ -119,4 +119,16 @@ class FrontPageWebTest {
     /** ドラフトの気配（`proWatch`）があるときのプロ注目の記事（地元紙・全国紙） */
     @Test
     fun watchMatchesPc() = check("watch", game, history, opponent, patch = "watch")
+
+    /** その年のNPBドラフトの記事（以前は紙面の上の札。FrontPageYear.kt） */
+    @Test
+    fun draftMatchesPc() = check("draft", null, history, opponent, patch = "draft")
+
+    /** 他球団だけ指名された日（地元紙は「指名はなかった」） */
+    @Test
+    fun draftOtherMatchesPc() = check("draftOther", game, history, opponent, patch = "draftOther")
+
+    /** 開幕した月の「その年の総括」（以前は紙面の上の札） */
+    @Test
+    fun summaryMatchesPc() = check("summary", null, null, null, patch = "summary")
 }

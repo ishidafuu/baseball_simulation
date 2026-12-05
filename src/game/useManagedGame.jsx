@@ -23,6 +23,7 @@ import { executeBunt } from './managed/bunt.js';
 import { executeSubstituteClick } from './managed/substitution.js';
 import { useEscapeToClose } from '../components/useEscapeToClose.js';
 import { setAutoManagerPref } from './managedGamePrefs.js';
+import { appendGameLog } from './managed/gameLog.js';
 
 export function useManagedGame(app) {
   const {
@@ -364,10 +365,7 @@ export function useManagedGame(app) {
     if (updates.home.size) setHomeTeam(patch(updates.home));
     if (updates.away.size) setAwayTeam(patch(updates.away));
     if (messages.length) {
-      setGameLog(prev => {
-        const updated = [...prev, ...messages.map(description => ({ description, isSpecial: true }))];
-        return updated.length > 50 ? updated.slice(-50) : updated;
-      });
+      setGameLog(prev => appendGameLog(prev, ...messages.map(description => ({ description, isSpecial: true }))));
     }
     return changed;
   };
@@ -565,11 +563,15 @@ export function useManagedGame(app) {
   //    という推定で勝敗を付けており、0-0で5回に降りた先発に勝ちが付いていた
   const currentPitcherIdOf = (team) =>
     team?.players?.find(p => p.isStarter && p.position === 'pitcher')?.id ?? null;
-  // 画面のスタミナの棒は、いま守っている投手のもの（スタミナは投手ごとに帳簿に持つ）
+  // 画面のスタミナの棒は、いま守っている投手のもの（スタミナは投手ごとに帳簿に持つ）。
+  // 人の継投・CPU の継投・攻守交代のどれでも、ここが計算と同じ `staminaOf` から描き直す。
+  // ⚠ `pitching` の無い選手（野手を投手の位置に入れた）でも計算は `staminaOf` の既定値で投げるので、
+  //    ここで飛ばすと前の投手の棒が残っていた
   useEffect(() => {
     if (!gameStarted) return;
     const p = getCurrentPitcher();
-    if (p?.pitching) setCurrentStamina(staminaOf(tacticsMemoryRef.current, p));
+    // `getCurrentPitcher` は投手が見つからないと9番目の選手を返すので、投手の位置に居る選手に限る
+    if (p?.position === 'pitcher') setCurrentStamina(staminaOf(tacticsMemoryRef.current, p));
   }, [gameStarted, isTopInning, homeTeam, awayTeam]);
   useEffect(() => {
     if (!gameStarted) return;

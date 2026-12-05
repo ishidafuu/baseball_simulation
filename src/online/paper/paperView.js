@@ -133,7 +133,15 @@ export function paperView(raw) {
       world: (c.world || []).map((w) => withDefaults(w, { kind: '', year: 0, month: 0, day: 0, champion: '', teams: 0 })),
       honors: c.honors ? withDefaults(c.honors, { year: 0, titles: [], leagues: [] }) : null,
       proNews: (c.proNews || []).map((n) => withDefaults(n, { name: '', team: '', npbTeam: '', text: '', highlight: null })),
+      // その年のNPBドラフト（yearNews.js。アプリ Chronicle.kt の ProDrafted）
+      proDrafted: (c.proDrafted || []).map((r) =>
+        withDefaults(r, { year: 0, team: '', name: '', position: null, age: null, npbTeam: '', round: null, ikusei: false, reason: null }),
+      ),
     },
+    // その年のまとめ（yearNews.js。アプリ YearSummary.kt）
+    yearSummary: v.yearSummary
+      ? withDefaults(v.yearSummary, { year: 0, league: null, rank: null, record: null, joined: [], left: [], topics: [] })
+      : null,
     seasonReview: v.seasonReview ? withDefaults(v.seasonReview, { year: 0, headline: '', lead: '', articles: [] }) : null,
     ties: (v.ties || []).map((t) => withDefaults(t, { kicker: '', title: '', body: '' })),
     staff: v.staff || null,

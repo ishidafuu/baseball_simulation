@@ -2,6 +2,7 @@
 // サーバー・ブラウザ不要（先に `npm run build`）。
 //
 // - オンラインに一人用の選手名の表（`src/data/playerNames.js`）が入っていない
+// - オンラインに一人用の画面（日程画面。`src/components/dateProgress/`）が入っていない
 // - 一人用にオンラインの入口（`OnlineApp.jsx`）が入っていない
 // - オンラインの配布HTMLが上限より小さい（分ける前は1枚で 3.39MB、分けて 1.33MB）
 //
@@ -21,6 +22,10 @@ const { size } = await stat(dist('online.html'));
 const NAMES = /name:"佐藤",weight:1\.671\b/;
 assert.match(solo, NAMES, '一人用に選手名の表が無い（表の先頭や書き出しの形が変わったなら、この検査の印を直す）');
 assert.doesNotMatch(online, NAMES, 'オンラインの配布HTMLに一人用の選手名の表が入った');
+// 一人用の画面（日程画面の欄の印）。CLAUDE.md の「一人用の画面を import しない」はここで見る（監査23）
+const SOLO_SCREEN = 'other-worlds';
+assert.ok(solo.includes(SOLO_SCREEN), '一人用に日程画面の印が無い（印の data-testid が変わったなら、この検査の印を直す）');
+assert.ok(!online.includes(SOLO_SCREEN), 'オンラインの配布HTMLに一人用の日程画面が入った');
 // オンラインの入口にだけある文
 assert.ok(online.includes('進行が止まっています'), 'オンラインの配布HTMLにオンラインの画面が無い');
 assert.ok(!solo.includes('進行が止まっています'), '一人用の配布HTMLにオンラインの入口が入った');

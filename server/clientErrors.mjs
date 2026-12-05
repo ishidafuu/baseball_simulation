@@ -34,10 +34,18 @@ const SECRET_KEYS = /([?&#;\s]|^)(invite|token|access_token|refresh_token|apikey
  * ⚠ 完全な URL は `?` から後を全部落とす。相対の URL（`/api/online?action=…&invite=…`）や文の中に
  *    書かれた鍵は、名前で見つけて値を隠す
  */
+/** JSON に書かれた鍵（`"access_token":"…"`）と `Bearer …`（アプリの JSON の読み違いの文に、元の文の抜粋が入る） */
+//    名前はアプリとサーバーの書き方（`accessToken`・`refreshToken`）も。文に入れ直した JSON（`\"token\":\"…\"`）も
+const SECRET_JSON = /(\\?"(?:invite|token|access_?token|refresh_?token|api_?key|key|code|password|secret)\\?"\s*:\s*)\\?"(?:[^"\\]|\\[^"])*\\?"/gi;
+const BEARER = /\b(Bearer\s+)[\w.~+/=-]+/gi;
 export const stripQueries = (text) =>
   text
-    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s?#()'"<>]*)[?#][^\s()'"<>]*/gi, '$1')
-    .replace(SECRET_KEYS, '$1$2=…');
+    // 末尾の `:行:列` は残す（配布 HTML に JS を埋め込んでいるので、呼び出し履歴の場所は開いたページの URL になる。
+    // `?invite=…` ごと行・列まで落とすと、どこで落ちたか読めない。監査23）
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s?#()'"<>]*)[?#][^\s()'"<>]*?((?::\d+){1,2})?(?=[\s()'"<>]|$)/gi, '$1$2')
+    .replace(SECRET_KEYS, '$1$2=…')
+    .replace(SECRET_JSON, '$1"…"')
+    .replace(BEARER, '$1…');
 
 const clip = (value, max) => {
   if (typeof value !== 'string') return '';

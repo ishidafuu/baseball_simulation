@@ -1,6 +1,8 @@
 // オンラインの保存とビューの大きさが、決めた上限（予算）を超えていないかを確かめる。
-// 2人のリーグを1年目の開幕から2年目の20試合まで進め、開始・年度更新の直後・終わりの3時点で
-// 保存の部分（芯・記録・世界…）と、画面へ返すビュー・球団の情報の大きさを測る。
+// 2人のリーグを1年目の開幕から2年目の20試合まで進め、開始・年度更新の直後・終わりの3時点と、
+// 途中の `EVERY` 日ごとに、保存の部分（芯・記録・世界…）と、画面へ返すビュー・球団の情報の大きさを測る。
+// ⚠ 途中も測るのは、今季の試合の塊（記録に数える）がいちばん大きいのが年度更新の直前だから
+//    （3時点だけだと、1年目の終盤の約11MB を見ずに「50%・下げどき」と出していた。監査23）
 //
 //   node tools/sim-harness/online-size-budget-check.mjs            # 測って上限と比べる（約3分）
 //   node tools/sim-harness/online-size-budget-check.mjs --update   # いまの大きさ×1.2 を上限に書き直す
@@ -70,10 +72,12 @@ function measure() {
   return { sizes, detail };
 }
 
+const EVERY = 15;
 const points = [];
-const mark = (label) => {
+const mark = (label, { silent = false } = {}) => {
   const m = measure();
   points.push({ label, ...m });
+  if (silent) return;
   const parts = Object.entries(m.detail)
     .map(([name, kb]) => `${name} ${Math.round(kb)}KB`)
     .join(' / ');
@@ -104,6 +108,9 @@ while (days < 800) {
   if (league.season.year !== seenYear) {
     mark(`${seenYear}年目を終えて`);
     seenYear = league.season.year;
+  } else if (days % EVERY === 0) {
+    const d = league.season.currentDate;
+    mark(`${league.season.year - startYear + 1}年目の${d?.month}月${d?.day}日`, { silent: true });
   }
 }
 if (league.season.year <= startYear) {
@@ -159,7 +166,7 @@ for (const key of Object.keys(LABELS)) {
   else if (state === '下げどき') loose.push(LABELS[key]);
 }
 
-console.log('\n大きさと上限（3時点の最大）');
+console.log(`\n大きさと上限（3時点と${EVERY}日ごと、${points.length}回の最大）`);
 for (const r of rows) console.log(`  ${r.state === 'OK' ? '  ' : r.state.startsWith('✗') ? '✗ ' : '・'}${r.label}: ${r.kb}KB / 上限 ${r.limit}KB（${r.percent}%・${r.at}）`);
 
 // CI では実行のまとめに表を出す（PR を開かなくても増え方が分かる）
