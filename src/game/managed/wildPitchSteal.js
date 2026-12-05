@@ -11,12 +11,10 @@
 // ============================================================
 import { stealSuccessRate, stealAttemptRate } from '../stealing.js';
 import { runnerOf, unearnedAt } from '../baseState.js';
+import { appendGameLog } from './gameLog.js';
 
 const pushSpecialLog = (setGameLog, description) => {
-  setGameLog(prev => {
-    const updated = [...prev, { description, isSpecial: true }];
-    return updated.length > 50 ? updated.slice(-50) : updated;
-  });
+  setGameLog(prev => appendGameLog(prev, { description, isSpecial: true }));
 };
 
 // ワイルドピッチ/パスボール判定（打席が続いていて、走者が居るとき）

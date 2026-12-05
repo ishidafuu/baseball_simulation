@@ -5,7 +5,7 @@ import { readAuth } from './authState.js';
 //
 // ⚠ 監査 2026-12-04 B5: 参加者の画面でエラーが出ても、こちらには何も届かなかった。
 //    捕まえていない例外（`error`）・捕まえていない Promise の失敗（`unhandledrejection`）・
-//    画面の描画の失敗（`main.jsx` の `OnlineBoundary`）を `?action=clientError` で送る。
+//    画面の描画の失敗（`onlineMain.jsx` の `OnlineBoundary`）を `?action=clientError` で送る。
 // ⚠ **送りすぎない**: 1回の表示で送るのは `MAX_PER_PAGE` 件まで、同じエラーは1回だけ。
 //    サーバー側でも1人1時間の上限と、同じエラーのまとめがある。
 // ⚠ **送ることがまたエラーにならない**: 失敗しても投げない・知らせない・送り直さない（その1件は捨てる）。
@@ -99,7 +99,8 @@ export function createErrorReporter({ post, getAuth, page = () => '', agent = ''
     seen.add(key);
     if (sent + queue.length >= MAX_PER_PAGE) return false;
     queue.push(report);
-    flush();
+    // ⚠ 送る係の失敗は捨てる（受けないと、それ自体が unhandledrejection になって毎分出る。監査23）
+    flush().catch(() => {});
     return true;
   };
   return { capture, flush, pending: () => queue.length };
@@ -118,7 +119,7 @@ export function reportRenderError(error, componentStack) {
   });
 }
 
-/** ブラウザで1回だけ入れる（`main.jsx`。オンラインの入口だけ） */
+/** ブラウザで1回だけ入れる（`onlineMain.jsx`。オンラインの入口だけ） */
 export function installErrorReporting(win = globalThis.window) {
   if (installed || !win?.addEventListener) return installed;
   const post = async (auth, report) => {
@@ -138,7 +139,14 @@ export function installErrorReporting(win = globalThis.window) {
   };
   installed = createErrorReporter({
     post,
-    getAuth: () => readAuth(win.localStorage),
+    // ⚠ 保存領域を使えないブラウザ（第三者 Cookie の制限など）は `localStorage` を読むだけで投げる（監査23）
+    getAuth: () => {
+      try {
+        return readAuth(win.localStorage);
+      } catch {
+        return null;
+      }
+    },
     page: () => win.location?.pathname || '',
     agent: win.navigator?.userAgent || '',
   });
@@ -157,7 +165,7 @@ export function installErrorReporting(win = globalThis.window) {
   });
   // ログイン前にためたもの・鍵の期限切れで待ったものを、あとで送る
   win.setInterval(() => {
-    if (installed.pending()) installed.flush();
+    if (installed.pending()) installed.flush().catch(() => {});
   }, RETRY_MS);
   return installed;
 }

@@ -20,6 +20,7 @@ import TutorialHint from '../components/TutorialHint.jsx';
 import { formatDate } from '../season/seasonManager.js';
 import { TeamMemberPanel } from '../components/GameUIComponents.jsx';
 import { useKeyAction, KEY_HINT_CLASS } from '../components/useKeyAction.js';
+import { appendGameLog } from '../game/managed/gameLog.js';
 
 const getPositionColor = (pos) => POSITION_COLORS[pos] || 'bg-gray-700';
 const getPositionColorHighlighted = (pos, isCurrentBatter) => {
@@ -83,7 +84,6 @@ export default function ManagedGameScreen(props) {
     setBatGuessType,
     setBatGuessZone,
     setBattingApproach,
-    setCurrentStamina,
     setGameLog,
     setGameStarted,
     setHomeTeam,
@@ -909,10 +909,10 @@ export default function ManagedGameScreen(props) {
             const fieldPlayer = userTeam.players.find(p => p.id === fieldId);
             const benchPlayer = userTeam.players.find(p => p.id === benchId);
             const posLabel = { pitcher: '投手', catcher: '捕手', first: '一塁', second: '二塁', short: '遊撃', third: '三塁', left: '左翼', center: '中堅', right: '右翼', dh: 'DH' };
-            setGameLog(prev => [...prev, {
+            setGameLog(prev => appendGameLog(prev, {
               description: `[選手交代] ${fieldPlayer?.name} → ${benchPlayer?.name} (${posLabel[fieldPlayer?.position] || ''})`,
               isSpecial: true
-            }]);
+            }));
             setUserTeam(prev => {
               const players = prev.players.map(p => ({...p}));
               const fieldP = players.find(p => p.id === fieldId);
@@ -931,16 +931,8 @@ export default function ManagedGameScreen(props) {
               benchP.battingOrder = oldOrder;
               benchP.position = oldPos;
 
-              if (oldPos === 'pitcher') {
-                const isDefense = (isUserHome && isTopInning) || (!isUserHome && !isTopInning);
-                if (isDefense) {
-                  setTimeout(() => {
-                    const maxSt = benchP.pitching?.stamina || 100;
-                    const fat = benchP.fatigue || 0;
-                    setCurrentStamina(Math.max(Math.floor(maxSt * 0.5), maxSt - fat));
-                  }, 0);
-                }
-              }
+              // 投手を代えたときのスタミナの棒は useManagedGame.jsx の effect が、計算と同じ
+              // `staminaOf` から描き直す（ここで別の式で書くと、計算とずれることがあった）
               return { ...prev, players };
             });
             setSubModalSelected(null);

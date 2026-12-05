@@ -96,7 +96,7 @@ export function PlateGridTable({ game, ownTeam }) {
         </table>
       </div>
       <p className="online-chart-legend">
-        <i data-tone="hit" />安打　<i data-tone="walk" />四死球　<i data-tone="out" />アウト　（枠が太い＝点が入った打席）
+        <i data-tone="hit" />安打　<i data-tone="walk" />四死球　<i data-tone="out" />アウト　<i data-tone="error" />失策　（枠が太い＝点が入った打席）
       </p>
     </section>
   );
@@ -154,7 +154,7 @@ export function SprayChart({ balls, colorOf, label = '打球図' }) {
           : '点を押すと打者と結果が出ます。'}
       </figcaption>
       <p className="online-chart-legend">
-        <i data-kind="hit" />安打　<i data-kind="out" />アウト　<i data-kind="homer" />本塁打（外野の外）
+        <i data-kind="hit" />安打　<i data-kind="out" />アウト　<i data-kind="error" />失策　<i data-kind="homer" />本塁打（外野の外）
       </p>
     </figure>
   );

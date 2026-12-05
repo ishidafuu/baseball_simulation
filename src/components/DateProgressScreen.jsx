@@ -44,7 +44,7 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
   const [showGameChoiceModal, setShowGameChoiceModal] = useState(false);  // 試合選択モーダル
   const [rankingLeague, setRankingLeague] = useState('all');
   const panels = useTournamentPanels(seasonData);
-  const [isGeneratingTournament, setIsGeneratingTournament] = useState(false);
+  const [isGeneratingTournament, setIsGeneratingTournament] = useState(false); // 作っている大会の名前（文字）か false
   const [koshienNotice, setKoshienNotice] = useState(null);   // 夏の甲子園の結果ダイアログ
   const [skipNoticeGameId, setSkipNoticeGameId] = useSkipNotice();
   const [watchTick, setWatchTick] = useState(0);              // 注目リスト更新の再描画トリガー
@@ -155,11 +155,13 @@ const DateProgressContent = ({ seasonData, setSeasonData, onForceEvent, onSetupM
   // ユーザーチームの成績取得
   if (isGeneratingTournament) {
     return (
-      <div className="p-3 min-h-screen flex items-center justify-center">
+      <div className="p-3 min-h-screen flex items-center justify-center" data-testid="tournament-generating">
         <div className="text-center">
           <div className="text-4xl mb-4">⚾</div>
-          <div className="text-ink text-xl font-bold mb-2">都市対抗予選を開催中...</div>
-          <div className="text-ink-sub text-sm">全12地区の予選トーナメントをシミュレーション中</div>
+          {/* isGeneratingTournament は作っている大会の名前（dayEvents.js が渡す。false で閉じる）。
+              画面検査（lib/singleplayer.mjs の devIdle）は data-testid でこの画面を待つ */}
+          <div className="text-ink text-xl font-bold mb-2">{typeof isGeneratingTournament === 'string' ? isGeneratingTournament : '大会'}を準備中...</div>
+          <div className="text-ink-sub text-sm">トーナメントの組み合わせを作っています</div>
           <div className="mt-4 w-48 h-1 bg-gray-700 rounded-full mx-auto overflow-hidden">
             <div className="h-full bg-blue-500 rounded-full animate-pulse" style={{width: '70%'}}></div>
           </div>

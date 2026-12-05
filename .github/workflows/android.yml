@@ -8,8 +8,10 @@ name: android
 # 画面の見回りは android-screens.yml（別の実行。APK のリンクを待たせないため）
 on:
   push:
-    # pr/** は PR を頼むためだけのブランチ（upstream-pr.yml）
-    branches-ignore: ['pr/**']
+    # ⚠ push で動くのは main だけ。作業ブランチは ice-north に置いて PR を出すので、push でも動かすと
+    #    同じ変更に Gradle と APK のビルドが2本ずつ走っていた（check.yml は監査22 A1 で直した。監査23）。
+    #    PR を出す前に見たいときは Actions の「Run workflow」（workflow_dispatch）
+    branches: [main, master]
     paths:
       - 'mobile/**'
       - '.github/workflows/android.yml'

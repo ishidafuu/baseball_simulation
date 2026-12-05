@@ -153,6 +153,9 @@ fun buildNationalPage(view: LeagueView, raw: JsonObject?, local: FrontPage): Fro
     }
 
     val articles = mutableListOf<FrontPage.Article>()
+    // その年のNPBドラフト（指名から年度更新まで。以前は紙面の上の別の札だった。FrontPageYear.kt）
+    val draftArticle = proDraftArticle(view, national = true)
+    draftArticle?.let { articles += it }
     review?.articles?.forEach { articles += FrontPage.Article(it.kicker, it.title, it.body, LINK_GAMES) }
     // 1部・2部の戦線（1部は首位争いと降格、2部は昇格争い）
     for (league in listOf("A", "B")) {
@@ -359,6 +362,7 @@ fun buildNationalPage(view: LeagueView, raw: JsonObject?, local: FrontPage): Fro
         // ⚠ 4面は総括号でも足す（括弧が無いと `+` が else の側にだけ掛かる。Web の national.js と同じ）
         index = (
             if (review != null) review.articles.take(3).map { it.title } else listOfNotNull(
+                draftArticle?.let { DRAFT_KICKER },
                 articles.firstOrNull { it.kicker == "1部戦線" }?.title,
                 articles.firstOrNull { it.kicker == "2部戦線" }?.title,
                 articles.firstOrNull { it.kicker == "タイトル戦線" }?.let { "タイトル戦線" },

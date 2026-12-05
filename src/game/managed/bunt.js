@@ -4,15 +4,18 @@
 // useManagedGame.jsx の handleBunt の中身（2026-12-04 に中身は動かさず移した）。
 // 局面（カウント・アウト・塁・得点・打席が終わったか）は play に写して回し、最後にまとめて state へ入れる
 // （throwPitch.js と同じ形。前は newCount / newOuts / newBases / newScore / atBatOver の変数だった）。
+// 守備記録（刺殺・補殺）は自動の試合と同じく bunting.js の buntFielderOf で付ける（以前は付いていなかった）。
 // ⚠ 3アウトの処理は1球のほう（pitchInningEnd.js）と書き方が違う（>= 3・判定の並び・回の得点の数え方）。
 //    動きを変えないために別のまま置いている。
 //
 // ctx はフックが描画のたびに作る managedCtx（その描画の時点の state の値）。
 // ============================================================
-import { classifyBuntContact, rollBuntQuality, buntFieldDefense, buntThrowOutChance, squeezeHomeThrowChance } from '../bunting.js';
+import { classifyBuntContact, rollBuntQuality, buntFieldDefense, buntThrowOutChance, squeezeHomeThrowChance, buntFielderOf, BUNT_POPUP_FIELDER } from '../bunting.js';
+import { recordFielding } from './runners.js';
 import { forceAdvance, isUnearnedRunner, unearnedAt } from '../baseState.js';
 import { conditionBattingMod } from '../condition.js';
 import { noteAtBatEnd, noteHalfInningEnd, staminaOf, setStamina } from '../managedTactics.js';
+import { appendGameLog } from './gameLog.js';
 
 export function executeBunt(ctx) {
   const {
@@ -81,6 +84,7 @@ export function executeBunt(ctx) {
       updateBatterStats(currentBatter.id, offenseTeamType, { atBats: 1 });
       updatePitcherStats(currentPitcher.id, defenseTeamType, { outs: 1 });
     }
+    recordFielding(ctx, BUNT_POPUP_FIELDER, { chance: 1 });
     setLastResult({ description: 'バントフライ アウト' });
     addAtBatResult(currentBatter.id, isTopInning ? 'away' : 'home', 'バ飛');
     play.atBatOver = true;
@@ -101,13 +105,14 @@ export function executeBunt(ctx) {
           strikeouts: 1
         });
       }
+      recordFielding(ctx, 'catcher', { chance: 1 });   // 三振は捕手の刺殺（1球のほうと同じ）
       setLastResult({ description: 'バントファウル → 三振！' });
       addAtBatResult(currentBatter.id, isTopInning ? 'away' : 'home', '三振');
       play.atBatOver = true;
     } else {
       play.count = { ...count, strikes: count.strikes + 1 };
       setLastResult({ description: 'バントファウル' });
-      setGameLog(prev => [...prev, { description: 'バントファウル' }]);
+      setGameLog(prev => appendGameLog(prev, { description: 'バントファウル' }));
     }
   } else {
     // フェアバント
@@ -149,6 +154,12 @@ function resolveFairBunt(ctx, play, { buntType, buntSkill, meet, speed, currentB
 
   const offenseTeamType = isTopInning ? 'away' : 'home';
   const defenseTeamType = isTopInning ? 'home' : 'away';
+  // 守備記録（刺殺＋補殺）。一塁で刺したら処理した野手と一塁手、本塁で刺したら処理した野手と捕手
+  // （自動の試合 autoSim/atBat.js の playBunt と同じ）
+  const creditOut = (base) => {
+    recordFielding(ctx, buntFielderOf(quality), { chance: 1 });
+    recordFielding(ctx, base, { chance: 1 });
+  };
 
   if (buntType === 'squeeze') {
     // スクイズ: 3塁ランナーの生還判定
@@ -165,6 +176,7 @@ function resolveFairBunt(ctx, play, { buntType, buntSkill, meet, speed, currentB
         play.outs++;
         updatePitcherStats(currentPitcher.id, defenseTeamType, { outs: 1 });
         play.bases[2] = false;
+        creditOut('catcher');
       }
     }
 
@@ -174,6 +186,7 @@ function resolveFairBunt(ctx, play, { buntType, buntSkill, meet, speed, currentB
       updateBatterStats(currentBatter.id, offenseTeamType, {
         sacrificeBunts: 1
       });
+      creditOut('first');
       const qualityText = quality === 'dead' ? '絶妙な' : quality === 'hard' ? '強い' : '';
       setLastResult({ description: `${qualityText}スクイズ${squeezeRunnerSafe ? '成功！' : '（本塁封殺）'}` });
       addAtBatResult(currentBatter.id, offenseTeamType, '犠打');
@@ -195,6 +208,7 @@ function resolveFairBunt(ctx, play, { buntType, buntSkill, meet, speed, currentB
       updateBatterStats(currentBatter.id, offenseTeamType, {
         sacrificeBunts: 1
       });
+      creditOut('first');
       if (play.outs < 3) {
         if (play.bases[1]) { play.bases[2] = play.bases[1]; play.bases[1] = false; }
         if (play.bases[0]) { play.bases[1] = play.bases[0]; play.bases[0] = false; }
@@ -219,6 +233,7 @@ function resolveFairBunt(ctx, play, { buntType, buntSkill, meet, speed, currentB
       play.outs++;
       updateBatterStats(currentBatter.id, offenseTeamType, { atBats: 1 });
       updatePitcherStats(currentPitcher.id, defenseTeamType, { outs: 1 });
+      creditOut('first');
       setLastResult({ description: 'セーフティバント失敗' });
       addAtBatResult(currentBatter.id, offenseTeamType, 'バ失');
     } else {

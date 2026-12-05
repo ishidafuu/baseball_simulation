@@ -1,3 +1,5 @@
+import { v8Sort } from './v8Sort.js';
+
 // 同じシードから同じ乱数列を得る。セーブ移行と自動試合の再現で共用する。
 export function hashSeed(value) {
   let hash = 2166136261;
@@ -71,4 +73,17 @@ export function hashBell(key, seed) {
   const b = unit(hash32(key, seed ^ 0x9e3779b9));
   const c = unit(hash32(key, seed ^ 0x85ebca6b));
   return (a + b + c - 1.5) / 1.5;
+}
+
+/**
+ * 配列をその場で混ぜて、同じ配列を返す。`arr.sort(() => Math.random() - 0.5)` と**同じ結果**
+ * （Node の並べ替えと同じ順番・回数で乱数を引く）を、ブラウザでも毎回同じに出す。
+ * ⚠ `arr.sort(() => Math.random() - 0.5)` と直に書かないこと（lint が止める）。ブラウザでは同じ乱数列でも
+ *    並びが回すたびに変わることがあった（2026-12-05。開幕日の早送りで、高校生5000人の守備適性の
+ *    「ユーティリティ型」の位置が入れ替わり、以後の結果がずれた）。理由と写し方は `v8Sort.js` の頭。
+ * ⚠ 混ぜ方を Fisher–Yates などに変えないこと。乱数の引き方が変わり、オンラインの初期メンバーセット
+ *    （種から作り直す。online-pack-check の指紋）が変わって、待っている人の選手が入れ替わる。
+ */
+export function shuffleInPlace(arr) {
+  return v8Sort(arr, () => Math.random() - 0.5);
 }

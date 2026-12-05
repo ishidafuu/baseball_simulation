@@ -3,6 +3,7 @@
 // ============================================================
 
 import { getRandomSurname, getRandomGivenName } from '../data/playerNames.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 // スタッフ能力項目（10項目）
 export const STAFF_ABILITIES = {
@@ -151,7 +152,7 @@ export const generateStaff = (role, grade = null, maxGrade = null) => {
   const strongCount = specialtyKey === 'allrounder'
     ? Math.min(combinedStrong.length, 5 + Math.floor(Math.random() * 3))
     : 2 + (Math.random() < 0.5 ? 1 : 0);
-  const shuffledStrong = [...combinedStrong].sort(() => Math.random() - 0.5);
+  const shuffledStrong = shuffleInPlace([...combinedStrong]);
   const personalStrengths = new Set(shuffledStrong.slice(0, strongCount));
   // 専門の primary は必ず含める
   if (specialty.primary) specialty.primary.forEach(k => personalStrengths.add(k));
@@ -160,7 +161,7 @@ export const generateStaff = (role, grade = null, maxGrade = null) => {
   // 弱み: 専門タイプの weak + 役職 weakPool
   const combinedWeak = [...new Set([...(specialty.weak || []), ...profile.weakPool])];
   const weakCount = specialtyKey === 'allrounder' ? 0 : (Math.random() < 0.7 ? 2 : 1);
-  const shuffledWeak = combinedWeak.filter(k => !personalStrengths.has(k)).sort(() => Math.random() - 0.5);
+  const shuffledWeak = shuffleInPlace(combinedWeak.filter(k => !personalStrengths.has(k)));
   const personalWeaknesses = new Set(shuffledWeak.slice(0, weakCount));
 
   for (const key of STAFF_ABILITY_KEYS) {

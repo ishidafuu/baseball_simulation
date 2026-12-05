@@ -19,11 +19,21 @@ import {
   summarizeTimings,
   timingVerdict,
   seconds,
+  SAVE_WHAT,
 } from '../../src/online/serverTimings.js';
 import { createTestStore } from './lib/testStore.mjs';
 import { LeagueService } from '../../server/leagueService.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+// --- ⓪ 命令の種類はどれも日本語で出す（名前のまま「convert」と出ていた。監査23） ---------
+{
+  const service = readFileSync(join(here, '../../server/leagueService.mjs'), 'utf8');
+  const types = [...new Set([...service.matchAll(/command\.type === '(\w+)'/g)].map((m) => m[1]))];
+  assert.ok(types.length >= 20, `前提: 命令の種類が読めない（${types.length}）`);
+  const missing = types.filter((t) => !SAVE_WHAT[t]);
+  assert.deepEqual(missing, [], `処理の時間の画面で名前のまま出る命令: ${missing.join('・')}（serverTimings.js の SAVE_WHAT に足す）`);
+}
 
 // --- ① 記録の積み方 -------------------------------------------------------
 {

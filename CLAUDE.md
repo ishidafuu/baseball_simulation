@@ -2,13 +2,15 @@
 
 総合監査を頼まれたら [docs/review-routine.md](docs/review-routine.md) の手順に従い、記録は `docs/audit/` に残す。
 
+遊ぶ人向けの説明書は [docs/baseball/](docs/baseball/README.md)。**総合監査のたびに `npm run docs:sync` を流し**、合わせた版から後の見える変化を説明書へ書いて（絵は `npm run docs:shots` で撮り直す。手で撮らない）、`npm run docs:sync -- --mark` で合わせた版を進める。絵の場面と赤い枠は `docs/baseball/screens.tsv`・`marks.tsv` に書く（書き方は `tools/docs/capture-screens.mjs` の頭）。
+
 過去の設計判断・実測記録は [詳細アーカイブ](docs/archive/CLAUDE-full.md) に保存している。数値や行番号は履歴として扱い、変更時は現在のコードとハーネスで確かめる。
 
 ## 起動と検証
 
 - `npm run dev`: 開発サーバー。保存領域のオリジンを固定するため `vite.config.js` の `strictPort` を維持する。
-- `npm run build`: 配布用のHTMLを2枚作る。一人用 `dist/index.html`（`src/main.jsx`）とオンライン `dist/online.html`（`online.html` → `src/onlineMain.jsx`。本番は `vercel.json` の rewrites で `/online` をここへ、開発サーバーと `vite preview` は `vite.config.js` の `onlinePath` が同じ振り分け）。オンラインの画面検査は `dist/online.html` を開く（`lib/browser.mjs` の `distHtml`）。オンラインの画面から一人用の大きなもの（選手名の表・一人用の画面）を import しない（`online-dist-split-check` が見る）。
-- `npm run lint -- --quiet`: React Hooks の呼出順と、定義の無い名前（`no-undef`。`src`・`server`・`api`・`tools`）を検査する。
+- `npm run build`: 配布用のHTMLを2枚作る。一人用 `dist/index.html`（`src/main.jsx`）とオンライン `dist/online.html`（`online.html` → `src/onlineMain.jsx`。本番は `vercel.json` の rewrites で `/online` をここへ、開発サーバーと `vite preview` は `vite.config.js` の `onlinePath` が同じ振り分け）。オンラインの画面検査は `dist/online.html` を開く（`lib/browser.mjs` の `distHtml`）。オンラインの画面から一人用の大きなもの（選手名の表・一人用の画面）を import しない（`online-dist-split-check` が選手名の表と日程画面の印・大きさの上限で見る）。
+- `npm run lint -- --quiet`: React Hooks の呼出順と、定義の無い名前（`no-undef` と、JSX の部品の名前を見る `eslint.config.js` の `local/jsx-no-undef`。`src`・`server`・`api`・`tools`）を検査する。
 - `npm run check:quick`（約30秒）: 普段の作業で回す。lint と軽い検査。
 - `npm run check`（4コアで約6分。いちばん長い online-coach-check が約4分）: コミット前に回す。全検査を CPU の数だけ並列に走らせる。`check:full` は複数年進行も足す。
 - `npm run check:ui`（約2分）: 一人用の通し検査。ビルドしてブラウザで開幕からドラフト会議まで進める。
@@ -16,7 +18,7 @@
 
 - 動きを変えない整理（関数の移動・写しの片付け）は `npm run check:replay -- --strict` で確かめる（約1分半）。固定の種で一人用の試合とオンラインの開幕40回を回し、結果のハッシュを**ice-north の main との分かれ目のコミット**（`--base` で変えられる）を同じように回したものと比べる。年度更新をまたぐ分は `--year`。記録のファイルは持たない（前は `replay-hashes.json` に記録していて、動きを変える PR が毎回書き直してぶつかった）。CI は check.yml の replay ジョブで、PR の題かブランチ名に「整理」「tidy」「refactor」があるときだけ違いで落とし、ほかは知らせるだけ。
 - 取りこぼし検知: `npm run check:unmerged` で、作業ブランチにあって ice-north の main に無いコミットが一覧になる（手元にフォークの remote があればフォークのブランチ、無ければ ice-north のブランチを見る）。**PR を出す前と、総合監査の最初に回す**。直しは別のブランチに置かず、開いている PR のブランチに載せる（別のブランチに置いた直しは、PR に入らないまま忘れられたことがある）。
-- PR: **ice-north/baseball_simulation に直接ブランチを push して、そこから main へ PR を作る**（いしだは 2026-12-04 から Collaborator。フォークからの PR は Vercel の Git Fork Protection で毎回プレビューが承認待ちになるため。Fork Protection は切らない: 切ると誰のフォークの PR でも、承認なしで Vercel の環境変数を読めるコードが動く）。main は ruleset「main を緑に保つ」で、PR を通さないマージ・直接の push・強制の上書き・削除ができず、必須の検査（check・progression・ui・ui-yearend）が緑のときだけマージできる。ice-north へ push できないセッション（フォークしか触れない）だけ、従来の道を使う: 題と本文だけのコミットを作業ブランチの先頭に載せてフォークの `pr/<ブランチ名>` へ push すると作られる（`.github/workflows/upstream-pr.yml` の先頭）。
+- PR: **ice-north/baseball_simulation に直接ブランチを push して、そこから main へ PR を作る**（いしだは 2026-12-04 から Collaborator。フォークからの PR は Vercel の Git Fork Protection で毎回プレビューが承認待ちになるため。Fork Protection は切らない: 切ると誰のフォークの PR でも、承認なしで Vercel の環境変数を読めるコードが動く）。main は ruleset「main を緑に保つ」で、PR を通さないマージ・直接の push・強制の上書き・削除ができず、必須の検査（check・progression・ui・ui-yearend）が緑のときだけマージできる。ice-north へ push できないセッション（フォークしか触れない）だけ、従来の道を使う: 題と本文だけのコミットを作業ブランチの先頭に載せてフォークの `pr/<ブランチ名>` へ push すると、作業ブランチを ice-north の同じ名前のブランチへ写して PR が作られる（`.github/workflows/upstream-pr.yml` の先頭。ワークフローを変えるブランチだけはフォークのブランチから作る）。**写した後にフォークへ足したコミットは PR に載らない**ので、足したらもう一度 `pr/` で頼む。
 
 触った場所ごとに、少なくとも回す検査:
 
@@ -24,7 +26,8 @@
 |---|---|
 | `src/game/autoSimulation.js`（場面ごとの中身は `src/game/autoSim/`）・`src/simulation-logic.js`・投球判断 | `check:season`・`check:replay -- --strict`（動きを変えないつもりの整理のとき） |
 | ドラフト・成長・年次進行（`src/season/`） | `check:draft`・`check:progression`・`check:ui:yearend` |
-| 日程画面・大会・フェーズ（`DateProgressScreen.jsx`・`dateProgression.js`） | `check:bracket`・`check:ui` |
+| 日程画面・大会・フェーズ（`DateProgressScreen.jsx` と中身の `src/components/dateProgress/`・`dateProgression.js`） | `check:bracket`・`check:ui` |
+| 采配の試合（`src/game/useManagedGame.jsx` と中身の `src/game/managed/`・`managedTactics.js`） | `check:quick`・`check:ui:managed`（`check:replay` は采配の試合を回さない） |
 | セーブ（`src/game/saveSystem.js`・`saveMigration.js`） | `check:quick`・`check:ui` |
 | オンライン（`server/`・`src/online/`） | `check:online`・`check:online:season` |
 | オンラインの保存する項目・ビューの項目を足した | `check:online:size`（約3分。上限は `tools/sim-harness/size-budget.json`） |

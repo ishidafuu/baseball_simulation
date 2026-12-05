@@ -576,7 +576,7 @@ export function executeHandleManagedGameEnd(ctx) {
   }
 
   // ⚠ **ここで日付を進めないこと**。以前は `progressDate` だけ呼んで日程進行へ戻っており、
-  //    通常の日送り（`DateProgressScreen.executeSkipDay`）が行う
+  //    通常の日送り（`src/components/dateProgress/useDayAdvance.js` の `executeSkipDay`）が行う
   //    他リーグ・大学リーグの試合 / 背景の社会人大会 / 推薦スカウトの日次処理 /
   //    2ヶ月ごとの注目度 / `checkAndTriggerEvents` が**采配した日だけ丸ごと抜けていた**。
   //    それらは日付の完全一致でしか消化しないので、後からも拾われない

@@ -15,10 +15,15 @@ export function recordFielding(ctx, position, { chance = 0, error = 0, assist = 
   if (!position) return;
   const defenseTeamType = isTopInning ? 'home' : 'away';
   const setTeam = defenseTeamType === 'home' ? setHomeTeam : setAwayTeam;
+  // 守っている選手だけに付ける。投手は打順で見ない（DH制では打順が無い）。DH は守らないので除く
+  // （DH は登録の守備位置のままなので、除かないと同じ位置の野手と二重に付いていた）
+  const fields = (p) => (position === 'pitcher'
+    ? p.isStarter && p.position === 'pitcher'
+    : p.position === position && p.battingOrder > 0 && !p._isDH);
   setTeam(prev => ({
     ...prev,
     players: prev.players.map(p => {
-      if (p.position !== position || !(p.battingOrder > 0)) return p;
+      if (!fields(p)) return p;
       const g = p.gameStats || {};
       return { ...p, gameStats: {
         ...g,

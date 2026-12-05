@@ -21,6 +21,7 @@ import { reservePlayerIds } from '../state/playerIds.js';
 // 選手1人を作る部品とスカウトコメントは別のファイルに分けた（playerFactory.js の頭の注）
 import { createCandidatePlayer } from './playerFactory.js';
 import { generateScoutComment } from '../game/scoutComment.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 // 2年目以降トライアウトの1チームあたり基準受験者数
 // 構成比はリーグ注目度(developmentReputation)で変動する（下記 generateTryoutCandidates 参照）:
@@ -185,7 +186,7 @@ function getReleasedCandidatesFromPool(maxPlayers = null, exProFirst = false) {
   if (!releasedPlayersPool || releasedPlayersPool.length === 0) return [];
 
   // シャッフルして上限を設ける: 複数チームの並行初期化時に同一選手が全チームに選ばれるのを防ぐ
-  const shuffled = () => [...releasedPlayersPool].sort(() => Math.random() - 0.5);
+  const shuffled = () => shuffleInPlace([...releasedPlayersPool]);
   const sourcePool =
     maxPlayers === null
       ? releasedPlayersPool
@@ -267,7 +268,7 @@ function getClubTryoutCandidates(count) {
     }
   }
   if (pool.length === 0) return [];
-  pool.sort(() => Math.random() - 0.5);
+  shuffleInPlace(pool);
   return pool.slice(0, count).map(({ p, teamName }) => {
     const c = JSON.parse(JSON.stringify(p));
     c.origin = 'club';

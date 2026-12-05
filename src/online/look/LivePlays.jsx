@@ -7,7 +7,7 @@
 // ⚠ `motion` のときは球場の図の代わりに「動きで見る」（`PlayMotion.jsx`）。自動は動きが終わってから次へ。
 // ⚠ 点の帯の下に、いつも出ている情報欄（カウント・投手・打者・走者。中身は `liveBoard.js`。先方 Issue #15）。
 // ⚠ 中継風（先方 Issue #17 の1段目）: 見出しはスコアボード（点・回・走者の菱形・BSO・投手の球数）、
-//    投手交代・代打のテロップ、打席に入るときの打者の紹介、長打の打球のデータ、チェンジのたびのラインスコア。
+//    投手交代・代打のテロップ、打席に入るときの打者の紹介、長打の打球のデータ、上のスコアボード（回を押すとその回だけ）。
 //    結果の文と点は、動きが終わってから出す（先に出すと、見る前に結果が分かってしまう）。
 // ⚠ 2段目（#17）: 実況の一言・勝負所の帯。中身は `playCall.js`。
 //    どちらも「動きで見る」のときだけ（打席速報の文はアプリの写し元なので変えない）。
@@ -42,7 +42,9 @@ const Lamps = ({ n, on, kind }) =>
 
 /**
  * BSO（中継の並び。B 3つ・S 2つ・O 2つ）。`count` が無い（カウントの記録の無い古い試合・走塁だけの行）ときは O だけ。
- * 三振で S を3つ目まで灯すときは `strikes` が 3（そのときだけ S の丸を3つにする）
+ * 三振で S を3つ目まで灯すときは `strikes` が 3（そのときだけ S の丸を3つにする）。
+ * 3つ目のアウトの結果も同じで、O の丸を3つにして全部灯す（毎晩の見回り 2026-12-04。
+ * 試合終了・チェンジの打席で灯が2つのままだった）
  */
 function Bso({ count, outs }) {
   const label = `${count ? `${count.balls}ボール${count.strikes}ストライク` : ''}${outs}アウト`;
@@ -62,7 +64,7 @@ function Bso({ count, outs }) {
       )}
       <span>
         <b>O</b>
-        <Lamps n={2} on={Math.min(2, outs)} kind="out" />
+        <Lamps n={outs >= 3 ? 3 : 2} on={outs} kind="out" />
       </span>
     </div>
   );
@@ -165,9 +167,14 @@ function Diamond({ bases, names = [] }) {
   );
 }
 
-/** チェンジのたびにはさむラインスコア（その回まで） */
-function LineScore({ game, line, cols: colsMin = 9, picked = 0, onPick, testid = 'live-linescore' }) {
-  const cols = Math.max(colsMin, line.innings);
+/**
+ * スコアボード（いまの打席までの点）。列は9回か、いまの回までの多いほう。
+ * ⚠ 列の数を試合の最後の回にしない: 1回から12列・7列と出ると、延長・コールドが見る前に分かる（監査23）。
+ *    押して効くのは試合にある回（`pickMax`）まで。9回より前に終わった試合の残りの列も同じ見た目のボタンにして、
+ *    押しても何もしない（disabled にするとスマホ幅で薄く出て、見る前にコールドと分かる）。
+ */
+function LineScore({ game, line, pickMax = 0, picked = 0, onPick, testid = 'live-linescore' }) {
+  const cols = Math.max(9, line.innings);
   // ⚠ 裏がまだの回（null）は空欄。以前は `?? 0` で、まだ攻撃していない裏が「0」と出ていた（監査 2026-12-02）
   const cell = (row, k) => (k < line.innings ? (row[k] ?? '') : '');
   return (
@@ -176,9 +183,14 @@ function LineScore({ game, line, cols: colsMin = 9, picked = 0, onPick, testid =
         <tr>
           <th />
           {Array.from({ length: cols }, (_, k) =>
-            onPick && k + 1 <= colsMin ? (
+            onPick ? (
               <th key={k} data-picked={picked === k + 1 || undefined}>
-                <button type="button" aria-pressed={picked === k + 1} aria-label={`${k + 1}回だけ見る`} onClick={() => onPick(k + 1)}>
+                <button
+                  type="button"
+                  aria-pressed={picked === k + 1}
+                  aria-label={`${k + 1}回だけ見る`}
+                  onClick={() => k + 1 <= pickMax && onPick(k + 1)}
+                >
                   {k + 1}
                 </button>
               </th>
@@ -357,7 +369,6 @@ export default function LivePlays({ game, motion = false }) {
   const shownBases = revealed ? scene.basesAfter || 0 : before;
   // 投手の球数（その打席の前・後。記録の無い古い試合は null）
   const pitches = state.pitcher?.pitches || null;
-  // チェンジ（その半回の最後の場面）の結果が出たら、ラインスコアをはさむ
   // 見出しの上のスコアボード: いまの打席までの点（動きが終わる前は、この打席の前まで）
   const topLine = lineScoreUpTo(scenes, revealed ? now : now - 1);
   const batted = revealed ? battedText(scene) : '';
@@ -381,7 +392,7 @@ export default function LivePlays({ game, motion = false }) {
       data-clutch={clutch ? 'on' : undefined}
       aria-label={motion ? '動きで見る' : '打席速報'}
     >
-      <LineScore game={game} line={topLine} cols={lastInning} picked={pickedInning} onPick={pickInning} testid="live-topboard" />
+      <LineScore game={game} line={topLine} pickMax={lastInning} picked={pickedInning} onPick={pickInning} testid="live-topboard" />
       <header className="online-live-bug">
         <span className="online-live-score">
           <TeamMark team={game.away} size={24} />

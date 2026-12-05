@@ -1,0 +1,37 @@
+# 絵に描く赤い枠（タブ区切り）。場所は css:<セレクタ>・cssall:<セレクタ>・x,y,w,h（画面の CSS px）。note は書く人の覚え（絵には出ない）
+file	no	where	note
+solo/title.png	1	css:text=つづきから	前のセーブから
+solo/title.png	2	css:text=はじめから	
+solo/title.png	3	css:text=オンラインペナント	
+solo/title.png	4	css:text=箱庭モード	
+solo/title.png	5	css:text=エディット	
+solo/title.png	6	css:text=マニュアル	
+online/home-pc.png	1	css:.online-nav-clock	進行の札
+online/home-pc.png	2	cssall:.online-nav-group	左メニュー
+online/home-pc.png	3	css:.online-today-game	今日の一戦
+online/home-pc.png	4	css:.online-reporter-memo	番記者メモ
+online/home-pc.png	5	css:.online-home-games	直近・今後の5ターン
+online/home-pc.png	6	css:.online-inbox	お知らせ
+online/home-pc.png	7	css:.online-card:has(.online-standings)	順位
+online/lineup-pc.png	1	css:.online-page-actions	保存など
+online/lineup-pc.png	2	css:.online-lineup-next	相手先発
+online/lineup-pc.png	3	css:.online-lineup-row	1行
+online/lineup-pc.png	4	css:.online-lineup-bench	控え
+online/moves-pc.png	1	css:.online-season-flow	1年の流れ
+online/moves-pc.png	2	css:.online-next-procedure	次の手続き
+online/moves-pc.png	3	css:.online-free-agents	自由契約
+online/trade-pc.png	1	css:.online-trade-search	補強から探す
+online/trade-pc.png	2	css:.online-trade-partners	相手の球団
+solo/modes.png	1	css:.lift-card >> nth=0	大学
+solo/modes.png	2	css:.lift-card >> nth=1	社会人
+solo/modes.png	3	css:.lift-card >> nth=2	独立
+online/pitching-pc.png	1	css:.online-pitch-rolecell button	役割の札
+online/pitching-pc.png	2	css:.online-pitch-next	次
+online/pitching-pc.png	3	css:.online-page-actions	保存
+online/game-box.png	1	css:.online-replay-launch	見せ方
+online/game-box.png	2	css:.online-scoreboard	スコア
+online/game-box.png	3	css:.online-stat-tools	切替
+online/home-phone.png	1	css:.online-reporter-memo	番記者
+online/home-phone.png	2	css:.online-team-brief	前回次回
+online/home-phone.png	3	css:.online-home-actions	入口
+online/home-phone.png	4	css:.online-mobile-controls	下の操作欄

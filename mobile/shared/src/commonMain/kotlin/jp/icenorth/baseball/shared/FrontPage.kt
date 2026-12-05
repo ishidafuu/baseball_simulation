@@ -454,10 +454,12 @@ fun buildFrontPage(
     }
 
     // リーグ便りの最新1件（全件は試合タブ）
+    // ⚠ NPBドラフトはその年の指名の記事（[proDraftArticle]）を1面の頭に置くので、便りの方は書かない（同じ話が2本になる）
+    val draftArticle = proDraftArticle(view, national = false)
     raw?.at("notices").list().mapNotNull { it.obj() }.firstOrNull()?.let { n ->
         val items = (n["picks"] ?: n["moves"]).list().mapNotNull { it.obj() }
         when (n.at("type").str()) {
-            "draft" -> {
+            "draft" -> if (draftArticle == null) {
                 val ours = items.filter { it.at("team").str() == team }
                 articles += FrontPage.Article(
                     "ドラフト",
@@ -501,6 +503,10 @@ fun buildFrontPage(
     // 指導者（オフは自球団の人事と新体制。シーズン中はときどきベンチの空気）
     articles += staffLocalArticles(view, me, offPhase, pen)
 
+    // 年の節目（その年のNPBドラフト・前の年の総括）は記事のいちばん上に。以前は紙面の上の別の札だった
+    yearSummaryArticle(view, me)?.let { articles.add(0, it) }
+    draftArticle?.let { articles.add(0, it) }
+
     // 新聞風の2面・3面（地元紙のシーズン中で、自球団の試合があるとき）
     val (front, rest) = splitFront(articles)
     val hero = heroOf(view, detailGame, team, tone, facts)
@@ -514,6 +520,7 @@ fun buildFrontPage(
     val scoutPage = buildScoutPage(view, raw, national = false)
     val nextOpp = view.nextGames.firstOrNull { it.home == team || it.away == team }?.let { view.teamShort(if (it.home == team) it.away else it.home) }
     val index = listOfNotNull(
+        draftArticle?.let { DRAFT_KICKER },
         nextOpp?.let { "次は${it}戦" },
         teamPage?.interview?.let { "2面 ${it.speaker}" } ?: teamPage?.let { "2面 チームの今" },
         recordPage?.takeIf { it.boxes.isNotEmpty() }?.let { "3面 成績表" } ?: recordPage?.let { "3面 順位" },

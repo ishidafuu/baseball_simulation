@@ -16,6 +16,7 @@ import { buildToolNorms, toolProfile, toolHuntRateForRound, TOOL_HUNT_RATE_IKU,
          huntScoreWeight, scoreStats, randomHuntTool, toolDevOf, isSpecialist,
          TOOL_LABELS, TOOL_NOUNS } from '../game/scoutTools.js';
 import { amateurRoute, CORPORATE_DRAFT_MIN_AGE, ABILITY_CAP } from '../utils/constants.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 /**
  * 育成指名の「大穴出身」加点（`ikuScore` の素点に足す）。
@@ -279,7 +280,7 @@ export function processNPBDraft(allTeams, gameYear = 1) {
 
   const draftedPlayers = [];
   const nearMissPlayers = [];
-  const shuffledTeams = [...NPB_TEAMS].sort(() => Math.random() - 0.5);
+  const shuffledTeams = shuffleInPlace([...NPB_TEAMS]);
   const takenIds = new Set();
 
   // === チーム構成バランス追跡 ===
@@ -390,8 +391,8 @@ export function processNPBDraft(allTeams, gameYear = 1) {
   // セ・パ別に順位をランダム決定（NPBシーズンは未シミュレーションのため）
   const CE_TEAMS = NPB_TEAMS.slice(0, 6);
   const PA_TEAMS = NPB_TEAMS.slice(6, 12);
-  const ceStandings = [...CE_TEAMS].sort(() => Math.random() - 0.5);
-  const paStandings = [...PA_TEAMS].sort(() => Math.random() - 0.5);
+  const ceStandings = shuffleInPlace([...CE_TEAMS]);
+  const paStandings = shuffleInPlace([...PA_TEAMS]);
   // セパの左右配置を半々でランダム決定
   const ceFirst = Math.random() < 0.5;
   // グリッド表示用（セ1位,パ1位,セ2位,パ2位,...の順 or パ1位,セ1位,...の順）

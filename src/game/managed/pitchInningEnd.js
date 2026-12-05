@@ -9,14 +9,14 @@
 // ============================================================
 import { noteHalfInningEnd } from '../managedTactics.js';
 
-// 3アウトになったら、回の得点を記録して試合終了か攻守交代にする
+// 3アウトになったら、回の得点を記録して試合終了か攻守交代にする。3アウトで回を終えたら true
 export function endHalfInningAfterPitch(ctx, play) {
   const {
     inning, isTopInning, inningScores, extraInningScores, homeTeam, awayTeam, maxExtraInnings,
     tacticsMemoryRef, setInningScores, setExtraInningScores, setGameOver, setLastResult,
     setIsTopInning, setInning, resetEarnedRunTracking,
   } = ctx;
-  if (play.outs !== 3) return;
+  if (play.outs !== 3) return false;
   play.outs = 0;
   play.bases = [false, false, false];
   // 打席の途中の3アウト（盗塁死・牽制死など）でもカウントは0-0に戻す。打者は次の回の先頭に残る。
@@ -94,9 +94,12 @@ export function endHalfInningAfterPitch(ctx, play) {
       setInning(inning + 1);
     }
   }
+  return true;
 }
 
 // サヨナラ勝ち判定（9回裏以降、ホームが得点してリードした瞬間）
+// ⚠ 同じ1球で3アウトになったときは呼ばない（throwPitch.js）。3アウトの側が回の得点と試合終了を
+//    もう済ませていて、ここも通ると結果の文がサヨナラで上書きされていた（バントの bunt.js と同じ並び）
 export function checkWalkOffAfterPitch(ctx, play) {
   const {
     inning, isTopInning, gameOver, inningScores, extraInningScores, homeTeam,

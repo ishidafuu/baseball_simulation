@@ -657,7 +657,10 @@ const simulateGame = (homeTeamName, awayTeamName, isCupGame = false, observer = 
   // 守備機会（刺殺・補殺）を1つ記録する。守備位置が取れないものは無視する
   const addFieldingChance = (team, position) => {
     if (!position || !team) return;
-    const f = team.players.find(p => p.position === position && p.battingOrder >= 1 && !p._isDH);
+    // 投手は打順で探さない（DH制では打順が無い）。いまマウンドにいる投手に付ける
+    const f = position === 'pitcher'
+      ? getCurrentPitcher(team)
+      : team.players.find(p => p.position === position && p.battingOrder >= 1 && !p._isDH);
     if (f?.gameStats?.fielding) f.gameStats.fielding.chances++;
   };
 

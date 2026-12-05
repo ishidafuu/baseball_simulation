@@ -384,7 +384,7 @@ try {
     await stale.context.close();
   }
 
-  // 画面のエラーの報告（描画で落ちたとき、`main.jsx` の `OnlineBoundary` から送られる）
+  // 画面のエラーの報告（描画で落ちたとき、`onlineMain.jsx` の `OnlineBoundary` から送られる）
   const clientErrorReports = [];
   // 認証済みで開く画面（ビューの答えと、残したビューを決められる）
   const plainPage = async ({ respond, saved = null, handle = null }) => {

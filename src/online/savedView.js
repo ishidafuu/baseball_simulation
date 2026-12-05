@@ -14,7 +14,7 @@
  *    （ログアウトしたのに前の人の名簿・成績が端末に残る）。
  * ⚠ **版（`schema`）が今のコードと違うビューは出さない**。ゲームを更新した直後に前の形の
  *    ビューをそのまま描くと、無い項目を読んで画面ごと落ちうる。落ちたときは
- *    `main.jsx` の `OnlineBoundary` が残したビューを忘れる（再読込でまた同じビューで落ちないように）。
+ *    `onlineMain.jsx` の `OnlineBoundary` が残したビューを忘れる（再読込でまた同じビューで落ちないように）。
  */
 import { ONLINE_SCHEMA } from './shared.js';
 import { readAuth, sameSession } from './authState.js';

@@ -47,6 +47,19 @@ const NOW = '2026-12-04T00:00:00.000Z';
   const relative = cleanReport({ message: 'GET /api/online?action=inviteCheck&invite=SECRET failed; token=ABC' });
   assert.doesNotMatch(relative.message, /SECRET|ABC/, '相対の URL の合言葉を残している');
   assert.match(relative.message, /action=inviteCheck/, '鍵でない問い合わせまで消している');
+  // 配布 HTML に埋め込んだ JS の場所はページの URL になる: 合言葉は消し、行・列は残す（監査23）
+  const inline = cleanReport({ message: 'x', stack: 'at f (https://x.app/online?invite=SECRET:1:4567)\nat g (https://x.app/online#a:2:9)' });
+  assert.doesNotMatch(inline.stack, /SECRET/, '埋め込みの JS の場所に合言葉を残している');
+  assert.match(inline.stack, /x\.app\/online:1:4567\)/, '呼び出し履歴の行・列まで消している');
+  assert.match(inline.stack, /x\.app\/online:2:9\)/, '断片の後の行・列まで消している');
+  // JSON の形・Bearer の鍵も隠す
+  const json = cleanReport({ message: 'JSON input: {"access_token":"AAA","refresh_token":"BBB","name":"ok"} Bearer eyJ.abc-def' });
+  assert.doesNotMatch(json.message, /AAA|BBB|eyJ/, 'JSON・Bearer の鍵を残している');
+  assert.match(json.message, /"name":"ok"/, '鍵でない項目まで消している');
+  // アプリとサーバーの書き方（accessToken）・文に入れ直した JSON
+  const camel = cleanReport({ message: 'Unexpected JSON: {"accessToken":"AAA","refreshToken":"BBB"} / {\\"token\\":\\"CCC\\",\\"x\\":\\"ok\\"}' });
+  assert.doesNotMatch(camel.message, /AAA|BBB|CCC/, 'アプリの書き方の鍵を残している');
+  assert.match(camel.message, /x\\":\\"ok/, '鍵でない項目まで消している');
 }
 
 // --- ② 送りすぎ・ためすぎ ---------------------------------------------------
@@ -226,6 +239,20 @@ const NOW = '2026-12-04T00:00:00.000Z';
   });
   failing.capture({ message: 'x' });
   await failing.flush();
+  // 鍵を読むところで投げても、送る係の失敗が unhandledrejection にならない（監査23）
+  let unhandled = 0;
+  const onUnhandled = () => unhandled++;
+  process.on('unhandledRejection', onUnhandled);
+  const noStorage = createErrorReporter({
+    post: async () => true,
+    getAuth: () => {
+      throw new Error('SecurityError: localStorage');
+    },
+  });
+  noStorage.capture({ message: 'y' });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  process.off('unhandledRejection', onUnhandled);
+  assert.equal(unhandled, 0, '送る係の失敗を受けていない（毎分 unhandledrejection が出る）');
   // 投げられたものの読み方
   assert.equal(describeThrown(new TypeError('bad')).message, 'TypeError: bad');
   assert.equal(describeThrown('plain').message, 'plain');

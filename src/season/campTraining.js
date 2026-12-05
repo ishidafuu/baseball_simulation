@@ -15,6 +15,7 @@ import { syncPositionToFitness, getVelocityCap, getVelocityCatchupMult } from '.
 import { stochasticRound, dampBreakingGain, MUSCLE_DAMP } from './growthSystem.js';
 // 打撃フォーム（オープン/スクエア/クローズ）。得意ゾーンへの効き目は `batterZone.js` が持つ
 import { BATTING_STANCES, battingStanceOf } from '../game/batterZone.js';
+import { shuffleInPlace } from '../game/rng.js';
 
 /**
  * 覚えられる変化球（直球は除く）。
@@ -1107,7 +1108,7 @@ export function executeSubTraining(player, rawSubType, options = {}, staffBonus 
             const base = Math.floor(effectivePool / count);
             const extraCount = effectivePool - base * count;
             const extraSet = new Set(
-              [...Array(count).keys()].sort(() => Math.random() - 0.5).slice(0, extraCount)
+              shuffleInPlace([...Array(count).keys()]).slice(0, extraCount)
             );
 
             growable.forEach((pitch, i) => {
@@ -1862,7 +1863,7 @@ export function executeCampTraining(player, trainingType, newPitchType, staffBon
     const pool = menu.penaltyPool.filter(s => !menu.targets.includes(s) && getStatPath(s));
     let cost = stochasticRound(Math.max(0, intensiveGain) * INTENSIVE_COST);
     if (cost > 0 && pool.length > 0) {
-      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const shuffled = shuffleInPlace([...pool]);
       const taken = new Map();
       for (let i = 0; cost > 0 && i < shuffled.length * 3; i += 1) {
         const penaltyStat = shuffled[i % shuffled.length];

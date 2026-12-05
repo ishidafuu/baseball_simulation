@@ -32,7 +32,7 @@ export const TIMING_PHASES = [
 /** 定期処理が何をしたか（`tickWhat`） */
 const TICK_WHAT = { day: '1ターン進行', phase: '締め切りの自動決定', other: 'そのほか' };
 /** 命令の種類（`LeagueService.command` の `type`）の言い方。無いものは名前のまま */
-const SAVE_WHAT = {
+export const SAVE_WHAT = {
   lineup: 'スタメン・起用の保存',
   submit: '手続きの提出',
   tradeOffer: 'トレードの申し込み',
@@ -55,6 +55,11 @@ const SAVE_WHAT = {
   pause: '止める',
   resume: '再開',
   migrate: '移行',
+  convert: '守備位置の変更',
+  teamFace: '主将・永久欠番',
+  releaseMember: '球団をCPUに戻す',
+  pack: '初期メンバーの選択',
+  testmode: '検証モードの切り替え',
 };
 
 export const timingWhat = (kind, what) =>

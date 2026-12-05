@@ -47,6 +47,22 @@ import { fenceOf } from '../../src/online/look/motionField.js';
   assert.equal(ballsOf(balls, 'all').length, 3);
 }
 
+// ②' 途中で退いた先発（箱の打順が 0）は、出た順の打順に並び、代打がその下に来る（一番下に回らない）
+{
+  const team = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ name: `先${n}`, battingOrder: n }));
+  team[2] = { name: '先3', battingOrder: 0 };
+  team.push({ name: '代3', battingOrder: 3 });
+  const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 9].map((i) => [i, '凡', 0, 1]);
+  const game = { home: 'H', away: 'A', teams: { A: team, H: [] }, plays: { '1t': rows.slice(0, 9), '2t': rows.slice(9) } };
+  const grid = plateGrid(game).A;
+  assert.deepEqual(
+    grid.map((r) => r.name),
+    ['先1', '先2', '先3', '代3', '先4', '先5', '先6', '先7', '先8', '先9'],
+    '退いた先発・代打の並びが打順どおりでない',
+  );
+  assert.ok(grid.every((r) => r.order >= 1 && r.order <= 9), '打順が 1〜9 の外の行がある');
+}
+
 // ③ 本物の試合: 全試合で数が合う
 let now = new Date('2026-10-28T00:00:00Z');
 const league = quiet(() => createLeague({ members: [{ userId: 'a' }], now: now.toISOString() }));
@@ -86,6 +102,7 @@ for (const game of games) {
       .reduce((n, [, list]) => n + list.filter((r) => r[0] != null).length, 0);
     assert.equal(total, expected, `${game.gameId} ${team}: マスの数${total}が打席の行${expected}と違う`);
     cells += total;
+    assert.ok(rows.every((r) => r.order >= 1 && r.order <= 9), `${game.gameId} ${team}: 打順が 1〜9 の外の行がある（退いた選手が一番下に回る）`);
     // 安打の数は箱の成績と同じ
     const hits = rows.reduce((n, r) => n + r.cells.filter((c) => c.tone === 'hit').length, 0);
     const boxHits = (game.teams[team] || []).reduce((n, p) => n + (p.batting?.hits || 0), 0);

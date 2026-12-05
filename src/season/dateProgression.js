@@ -37,7 +37,7 @@ export const progressDate = (seasonData, days = 1) => {
 //    イベント判定に加えて、`progressDate` の日数ループ
 //    （`recoverAllPitcherFatigue` と `updateAllPlayersCondition`）まで抜けていた。
 //    イベントは日付の完全一致でしか発火しないので、飛ばした日の分は戻ってこない。
-//    「次の試合まで」は `DateProgressScreen` 側で**1日進行を繰り返す**形に作り直した。
+//    「次の試合まで」は日程画面の `useAutoAdvance`（`src/components/dateProgress/autoAdvance.js`）で**1日進行を繰り返す**形に作り直した。
 //    呼び出し元（`handleProgressToNextGame` → `ScheduleScreen` の未使用プロップ）も
 //    まとめて除去済み。復活させないこと。
 // ⚠ **`progressToNextPhase`（次のフェーズの開始日まで一気に進める）も同じ理由で除去した**

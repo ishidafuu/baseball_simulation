@@ -89,6 +89,12 @@ const scenes = {
   win: { patch: patches.win, game: null, history: null, historyComplete: false, opponent },
   // ドラフトの気配（`proWatch`。自球団の2人と他球団の1人）
   watch: { patch: patches.watch, game, history: history[0], historyComplete: history[1], opponent },
+  // その年のNPBドラフト（契約更改の時期。自球団1人＋他球団2人＋去年の行。リーグ便りのドラフトは書かない）
+  draft: { patch: patches.draft, game: null, history: history[0], historyComplete: history[1], opponent },
+  // シーズン中に他球団だけ指名された日（地元紙の「指名はなかった」）
+  draftOther: { patch: patches.draftOther, game, history: history[0], historyComplete: history[1], opponent },
+  // 開幕した月の「その年の総括」（地元紙だけ）
+  summary: { patch: patches.summary, game: null, history: null, historyComplete: false, opponent: null },
 };
 const result = {};
 for (const [name, s] of Object.entries(scenes)) {

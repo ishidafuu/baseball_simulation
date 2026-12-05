@@ -67,3 +67,11 @@ export function squeezeHomeThrowChance(quality = 'normal', avgFieldDef = 50) {
   return Math.max(5, 15 + (avgFieldDef - 50) * 0.4
     - (quality === 'dead' ? 15 : quality === 'hard' ? -5 : 0));
 }
+
+/**
+ * バントの守備記録（刺殺・補殺）を付ける野手。乱数は引かない（固定の種の検査の乱数の順番を変えないため）。
+ * 小フライは捕手、勢いを殺した打球（dead）は三塁手、ほかは投手が処理したことにする。
+ * 自動の試合（autoSim/atBat.js）と采配の試合（managed/bunt.js）で同じ決め方を使う
+ */
+export const BUNT_POPUP_FIELDER = 'catcher';
+export const buntFielderOf = (quality) => (quality === 'dead' ? 'third' : 'pitcher');

@@ -23,6 +23,7 @@ import { simulateManagedPitch } from './simulatePitch.js';
 import { applyPitchResult } from './pitchResult.js';
 import { rollWildPitch, rollSteals } from './wildPitchSteal.js';
 import { endHalfInningAfterPitch, checkWalkOffAfterPitch } from './pitchInningEnd.js';
+import { appendGameLog } from './gameLog.js';
 
 export function executeThrowPitch(ctx) {
   const {
@@ -111,29 +112,26 @@ export function executeThrowPitch(ctx) {
     });
   }
 
-  setGameLog(prev => {
-    const updated = [...prev, {
-      inning,
-      isTop: isTopInning,
-      count: { ...count },
-      result: result.description,
-      pitchType: result.pitchType,
-      velocity: result.velocity,
-      // コース表示用。paKey は打席の識別子（打者が変わったら描き直す）
-      pitchLoc: result.pitchLoc,
-      resultType: result.type,
-      paKey: pitchSeqRef.current.key,
-      // 打球物理データ（インプレー時のみ）
-      exitVelocity: result.exitVelocity,
-      launchAngle: result.launchAngle,
-      distance: result.distance,
-      meetQuality: result.meetQuality,
-      bases: asFlags(bases),
-      outs
-    }];
-    // 最新50球のみ保持（パフォーマンス最適化）
-    return updated.length > 50 ? updated.slice(-50) : updated;
-  });
+  // 最新50球のみ保持（パフォーマンス最適化）
+  setGameLog(prev => appendGameLog(prev, {
+    inning,
+    isTop: isTopInning,
+    count: { ...count },
+    result: result.description,
+    pitchType: result.pitchType,
+    velocity: result.velocity,
+    // コース表示用。paKey は打席の識別子（打者が変わったら描き直す）
+    pitchLoc: result.pitchLoc,
+    resultType: result.type,
+    paKey: pitchSeqRef.current.key,
+    // 打球物理データ（インプレー時のみ）
+    exitVelocity: result.exitVelocity,
+    launchAngle: result.launchAngle,
+    distance: result.distance,
+    meetQuality: result.meetQuality,
+    bases: asFlags(bases),
+    outs
+  }));
   setLastResult(result);
 
   // 投球の後の局面（前の newCount / newOuts / newBases / newScore / atBatOver）
@@ -154,10 +152,10 @@ export function executeThrowPitch(ctx) {
   rollSteals(ctx, play, { result, batter, pitcher, defense, doForceSteal });
 
   // 3アウト（回の得点・試合終了・攻守交代）
-  endHalfInningAfterPitch(ctx, play);
+  const halfInningEnded = endHalfInningAfterPitch(ctx, play);
 
-  // サヨナラ勝ち判定（9回裏以降、ホームが得点してリードした瞬間）
-  checkWalkOffAfterPitch(ctx, play);
+  // サヨナラ勝ち判定（9回裏以降、ホームが得点してリードした瞬間）。3アウトで終えた回は上で済んでいる
+  if (!halfInningEnded) checkWalkOffAfterPitch(ctx, play);
 
   if (play.atBatOver) {
     play.count = { balls: 0, strikes: 0 };

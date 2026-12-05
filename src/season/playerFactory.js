@@ -15,7 +15,7 @@ import { generateRandomPlayerName } from '../data/playerNames.js';
 import { generateCatcherLead, createEmptyStats } from '../utils/constants.js';
 import { generateBats } from '../utils/handedness.js';
 import { fillPlayerOrigin } from './playerOrigin.js';
-import { withSeededRandom, hashSeed } from '../game/rng.js';
+import { withSeededRandom, hashSeed, shuffleInPlace } from '../game/rng.js';
 import { generateScoutComment } from '../game/scoutComment.js';
 
 /**
@@ -759,7 +759,7 @@ export const generatePositionFitness = (mainPosition) => {
     let pool = isOF
       ? [...outfield, ...(Math.random() < 0.4 ? ['second', 'third', 'first'] : [])]
       : [...infield, ...(Math.random() < 0.4 ? outfield : [])];
-    pool = pool.filter(p => p !== mainPosition).sort(() => Math.random() - 0.5);
+    pool = shuffleInPlace(pool.filter(p => p !== mainPosition));
     const extra = randRange(2, 4);
     for (let i = 0; i < Math.min(extra, pool.length); i++) {
       const pos = pool[i];

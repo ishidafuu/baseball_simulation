@@ -9,7 +9,9 @@ name: upstream-pr
 # 使い方: 作業ブランチ claude/foo の先頭に「題と本文だけのコミット」を1つ載せて、pr/claude/foo へ push する。
 #   git commit-tree 'claude/foo^{tree}' -p claude/foo -F 本文.txt   # 1行目が題、3行目から本文。出たコミットを
 #   git push fork <そのコミット>:refs/heads/pr/claude/foo
-# 頼みのコミットは作業ブランチに入らない（PR は claude/foo から作る）。同じブランチの PR が開いていれば、
+# 頼みのコミットは作業ブランチに入らない（PR は claude/foo から作る）。
+# ⚠ 写した後にフォークの claude/foo へ足したコミットは PR に載らない。足したらもう一度 pr/ で頼む
+#   （先へ足しただけなら写し直せる。rebase で食い違ったら止まる）。同じブランチの PR が開いていれば、
 # 題と本文を書き換える。同じブランチの前のフォークからの PR が開いていれば、新しい PR を指して閉じる。
 # 済んだら（失敗しても）pr/ のブランチは消す。
 #
@@ -71,12 +73,21 @@ jobs:
           # checkout が残したフォーク用の認証ヘッダーを空にして、いしだの PAT で送る。
           # ワークフロー（.github/workflows/）を変えるブランチは、PAT に workflow の権限が無いので断られる。
           # その時だけ、前のようにフォークのブランチから PR を作る（Vercel は承認待ちになる）
+          # ⚠ フォークへ落とすのは workflow の権限で断られたときだけ（監査23）。前はどの失敗でも落としていて、
+          #    rebase した後の頼み（ice-north の同じ名前のブランチと食い違う）で、古い中身の ice-north の PR と
+          #    新しいフォークの PR が両方開いたままになった。食い違いは強制で上書きせずに止める
           if git -c http.https://github.com/.extraheader= push \
-              "https://x-access-token:${UP_TOKEN}@github.com/${UPSTREAM}.git" "$tip:refs/heads/$BRANCH"; then
+              "https://x-access-token:${UP_TOKEN}@github.com/${UPSTREAM}.git" "$tip:refs/heads/$BRANCH" 2> "$RUNNER_TEMP/push.err"; then
+            cat "$RUNNER_TEMP/push.err"
             echo "head=${UPSTREAM%%/*}" >> "$GITHUB_OUTPUT"
-          else
+          elif grep -qiE 'refusing to allow .*workflow|without .?workflow.? scope' "$RUNNER_TEMP/push.err"; then
+            cat "$RUNNER_TEMP/push.err"
             echo "::warning::ice-north に push できなかったので、フォークのブランチから PR を作る（ワークフローを変えるブランチは PAT の権限が足りない）"
             echo "head=${GITHUB_REPOSITORY_OWNER}" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/push.err"
+            echo "::error::ice-north の $BRANCH に push できない（rebase などで食い違ったなら、ice-north のブランチを直接直すか、別の名前で頼む）"
+            exit 1
           fi
       - name: PR を作る（開いていれば書き換える）
         env:

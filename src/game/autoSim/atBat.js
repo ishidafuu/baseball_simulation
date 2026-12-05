@@ -13,12 +13,15 @@ import { simulatePitch, pitchArsenalOf } from '../pitchEngine.js';
 import { advanceRunners } from './runnerAdvance.js';
 import { attemptStolenBase } from './steal.js';
 import { decideBunt, executeBunt } from './bunt.js';
+import { buntFielderOf, BUNT_POPUP_FIELDER } from '../bunting.js';
 import { watchAtBat, basesMask } from './atBatObserver.js';
 
 // バントを決めた打席: 1球目に転がす（ファウルなら 0-1 から普通の打席に戻る）。
 // 戻り値: over＝打席が終わったか、damage＝先発のダメージポイント
-const playBunt = (env, { buntDecision, batter, pitcher, catcher, defense, observed, observeSituation }) => {
-  const { gameState, scoreRun, advanceOnBuntHit } = env;
+const playBunt = (env, { buntDecision, batter, pitcher, catcher, defense, defenseTeam, observed, observeSituation }) => {
+  const { gameState, scoreRun, advanceOnBuntHit, addFieldingChance } = env;
+  // 守備記録（刺殺＋補殺）。一塁で刺したら処理した野手と一塁手、本塁で刺したら処理した野手と捕手
+  const fielder = buntResult => buntFielderOf(buntResult.quality);
   let over = false;
   let damage = 0;
   // `pitcher` は `defenseTeam.players` の中の選手そのもの（`getCurrentPitcher`）
@@ -38,6 +41,7 @@ const playBunt = (env, { buntDecision, batter, pitcher, catcher, defense, observ
     batter.gameStats.batting.atBats++;
     pitcher.gameStats.pitching.outs++;
     gameState.outs++;
+    addFieldingChance(defenseTeam, BUNT_POPUP_FIELDER);
     over = true;
   } else if (buntResult.type === 'bunt_foul') {
     // ファウル → 0-1カウントで通常打席へ
@@ -53,11 +57,15 @@ const playBunt = (env, { buntDecision, batter, pitcher, catcher, defense, observ
         gameState.outs++;
         pitcher.gameStats.pitching.outs++;
         gameState.bases[2] = false;
+        addFieldingChance(defenseTeam, fielder(buntResult));
+        addFieldingChance(defenseTeam, 'catcher');
       }
       if (buntResult.batterOut) {
         pitcher.gameStats.pitching.outs++;
         gameState.outs++;
         batter.gameStats.batting.sacrificeBunts = (batter.gameStats.batting.sacrificeBunts || 0) + 1;
+        addFieldingChance(defenseTeam, fielder(buntResult));
+        addFieldingChance(defenseTeam, 'first');
       } else {
         batter.gameStats.batting.atBats++;
         batter.gameStats.batting.hits++;
@@ -71,6 +79,8 @@ const playBunt = (env, { buntDecision, batter, pitcher, catcher, defense, observ
         pitcher.gameStats.pitching.outs++;
         gameState.outs++;
         batter.gameStats.batting.sacrificeBunts = (batter.gameStats.batting.sacrificeBunts || 0) + 1;
+        addFieldingChance(defenseTeam, fielder(buntResult));
+        addFieldingChance(defenseTeam, 'first');
         // 走者進塁（アウト3未満の場合）
         if (gameState.outs < 3) {
           if (gameState.bases[1]) {
@@ -95,6 +105,8 @@ const playBunt = (env, { buntDecision, batter, pitcher, catcher, defense, observ
         batter.gameStats.batting.atBats++;
         pitcher.gameStats.pitching.outs++;
         gameState.outs++;
+        addFieldingChance(defenseTeam, fielder(buntResult));
+        addFieldingChance(defenseTeam, 'first');
       } else {
         batter.gameStats.batting.atBats++;
         batter.gameStats.batting.hits++;
@@ -408,7 +420,7 @@ export const createAtBat = (env) => {
     // AI監督: バント判定（投球ループ前に決定）
     const buntDecision = decideBunt(batter, offenseTeam, gameState);
     if (buntDecision) {
-      const bunt = playBunt(env, { buntDecision, batter, pitcher, catcher, defense, observed, observeSituation });
+      const bunt = playBunt(env, { buntDecision, batter, pitcher, catcher, defense, defenseTeam, observed, observeSituation });
       atBatOver = bunt.over;
       atBatDamagePoints += bunt.damage;
     }

@@ -21,6 +21,8 @@ import jp.icenorth.baseball.shared.widgetSummary
  */
 class SummaryWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // ウィジェットだけで起きたプロセスでも、落ちたら記録する（監査23）
+        CrashLog.install(context)
         draw(context, manager, ids)
     }
 
