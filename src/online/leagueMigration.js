@@ -1,3 +1,4 @@
+import { markHeavyBall } from '../game/heavyBall.js';
 import { generateRosterPacks, LEGACY_PACK_STYLE } from './rosterPack.js';
 import { createCoaches, upgradeCoach } from './coaches.js';
 import { nextMemberIndex } from './membership.js';
@@ -345,6 +346,19 @@ export const MIGRATIONS = [
       //    - 選手の `freeSignedYear`（その年に自由契約で獲った）… 無ければ印なし（ふつうの値段）
       //    - プールの選手の `selfTrained`（自主トレで伸びた年）… 無ければ印なし
       //    どれも動いたときだけ載るので、ここで作るものは無い
+    },
+  },
+  {
+    from: 24,
+    to: 25,
+    note: '重い球（生まれつきの低回転の投手の印）を、いまの回転が20以下の投手に付けた',
+    apply(league) {
+      // ⚠ いしだ 2026-12-05「スピンの低い球は作ることができない。ある意味才能」「20以下に付ける」。
+      //    新しく生まれる選手は作るときに付く（`src/game/heavyBall.js`）。前からいる選手は生まれたときの
+      //    回転が残っていないので、**いまの回転**で決める（何度当てても同じ。印は外さない）
+      for (const team of Object.values(league.game?.teams || {}))
+        for (const p of team?.players || []) markHeavyBall(p);
+      for (const p of league.game?.released || []) markHeavyBall(p);
     },
   },
 ];

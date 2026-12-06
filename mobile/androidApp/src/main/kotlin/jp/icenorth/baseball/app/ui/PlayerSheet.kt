@@ -145,6 +145,8 @@ private fun PlayerDetail(model: AppViewModel, p: JsonObject) {
                     POSITION_LABELS[p.at("position").str()]?.let { "本職 $it" },
                     "${hand(p.at("physical", "throws").str())}投${hand(p.at("batting", "bats").str())}打",
                     if (pitcher) FORM_SHORT[p.at("pitching", "form").str()] else null,
+                    // 重い球（生まれつきの低回転。Web 版 src/online/playerInfo.js の「球質」と同じ）
+                    if (p.at("pitching", "heavyBall").bool() == true) "重い球" else null,
                     if (p.at("isTwoWay").bool() == true) "二刀流" else null,
                     condition?.let { "調子 $it" },
                     p.at("fatigue").int()?.let { "疲労 $it" },

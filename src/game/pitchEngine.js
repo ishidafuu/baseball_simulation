@@ -149,7 +149,9 @@ const pitchCore = ({ batterPlayer, pitcherPlayer, catcherPlayer, defense, count,
     velocity: Math.round((pitcherPlayer.pitching?.velocity || 140) * (pitcherFormEffect.velocityMult || 1.0)) - pitcherFatiguePenalty,
     control: (pitcherPlayer.pitching?.control || 50) + pitcherCondMod - pitcherFatiguePenalty + pitcherClutchMod,
     throws: pitcherPlayer.physical?.throws || 'right',
-    spinRate: pitcherPlayer.pitching?.spinRate ?? 50
+    spinRate: pitcherPlayer.pitching?.spinRate ?? 50,
+    // 重い球（生まれつきの低回転。打たれたときだけ効く。`heavyBall.js`）
+    heavyBall: !!pitcherPlayer.pitching?.heavyBall
   };
 
   // スタミナによる能力低下（2次曲線: スタミナ50%以下で急激に低下）

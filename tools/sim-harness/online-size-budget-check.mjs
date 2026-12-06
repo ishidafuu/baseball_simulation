@@ -11,6 +11,8 @@
 // （内訳は online-size-probe.mjs で見られる）。要る増え方なら --update で上限を上げ、
 // 何が増えたかを PR に書く。上限よりずっと小さくなったら（60%未満）下げどきを知らせる。
 // ⚠ 記録（records）は軽い読みでも毎回読む。芯も毎回読み書きする。ここが増えると全員の待ち時間が延びる
+// ⚠ 今季の試合の塊（seasonGames）は、試合を足す処理と、軽い読みで要約（`gamesDigest`）で答えられない
+//    ときだけ読む（監査23 判断2）。前は記録に数えていた
 import { quiet } from './lib/quiet.mjs';
 import { createLeague, defaultPhasePlan, submitPhase, advanceLeagueDay } from '../../server/leagueEngine.mjs';
 import { touchPresence } from '../../server/social.mjs';
@@ -33,7 +35,8 @@ const gzKb = (v) => gzipSync(JSON.stringify(v ?? null)).length / 1024;
 // 測るもの。key は size-budget.json の名前
 const LABELS = {
   core: '芯（毎回読み書き）',
-  records: '記録（軽い読みでも毎回読む）',
+  records: '記録（軽い読みでも毎回読む。今季の試合の要約を含む）',
+  seasonGames: '今季の試合の塊（試合を足す処理だけ読む）',
   world: '世界',
   otherParts: 'そのほかの部分の合計',
   storedGzip: '保存の合計（gzip 後）',
@@ -52,13 +55,14 @@ const startYear = league.season.year;
 /** いまの大きさ（KB）。部分は名前を決め打ちしない（保存の分け方が増えても合計に入る） */
 function measure() {
   const { core, parts } = splitBundle(bundle());
-  const sizes = { core: rawKb(core), records: 0, world: 0, otherParts: 0, storedGzip: gzKb(core) };
+  const sizes = { core: rawKb(core), records: 0, seasonGames: 0, world: 0, otherParts: 0, storedGzip: gzKb(core) };
   const detail = {};
   for (const [name, part] of Object.entries(parts)) {
     const kb = rawKb(part);
     detail[name] = kb;
-    // 今季の試合の塊（`games-<年>-<塊>`）も軽い読みで毎回読むので、記録に数える
-    if (name === 'records' || isGameBlockName(name)) sizes.records += kb;
+    // 今季の試合の塊（`games-<年>-<塊>`）は軽い読みでは読まない（監査23 判断2）ので、記録と分けて数える
+    if (name === 'records') sizes.records += kb;
+    else if (isGameBlockName(name)) sizes.seasonGames += kb;
     else if (name === 'world') sizes.world = kb;
     else sizes.otherParts += kb;
     sizes.storedGzip += gzKb(part);

@@ -27,7 +27,7 @@ import { SEASON_TURNS } from './pyramidLeague.js';
 //    1 = 固定4球団・2人・1日7枠）。
 // ⚠ 上げてもリーグは**作り直せない**（`create` は既存リーグがあると拒む）。
 //    `docs/online/PRODUCTION_SETUP.md` の作り直し手順で制御行を空にすること。
-export const ONLINE_SCHEMA = 24;
+export const ONLINE_SCHEMA = 25;
 /**
  * 試合の計算方法の版（`online-N`）。
  * ⚠ 前は**上げると「リーグを作り直してください」で止まる**作りだったので、計算をこの1か月で何度も

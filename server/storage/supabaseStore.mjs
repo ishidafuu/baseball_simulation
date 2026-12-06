@@ -31,6 +31,7 @@ import {
   assembleWorld,
   runWithLightRead,
   isGameBlockName,
+  keepsGameBlock,
   gameBlocksOf,
   joinGameBlocks,
 } from './snapshotParts.mjs';
@@ -215,7 +216,7 @@ export class SupabaseStore {
    * 世代を読む。古い形（bundle をまるごと1つ）も分けた形（芯＋部分）も読める。
    * `light` なら芯と記録だけ読み、世界の部分は番人にする（`assembleLight`）。
    */
-  async loadSnapshot(row, { light = false, records = true, world = false, watch } = {}) {
+  async loadSnapshot(row, { light = false, records = true, games = false, world = false, watch } = {}) {
     if (!row?.snapshot_path)
       return { bundle: { league: null, sessions: {}, receipts: {} }, refs: {} };
     const snapshot = await this.object(row.snapshot_path, watch);
@@ -223,10 +224,11 @@ export class SupabaseStore {
     const { core, order, parts: refs } = snapshot;
     // `world`: 終わった年の試合（pastGames）だけ読まない（`assembleWorld`）
     const skipPast = world && !light && Boolean(refs.pastGames);
-    // 軽い読みは記録と今季の試合の塊（`games-<年>-<塊>`）だけ読む
+    // 軽い読みは記録だけ読む。`games` なら今季の試合の塊（`games-<年>-<塊>`）も読む
+    // （読まなければ番人と要約。`runWithLightRead` の 'light-games'）
     const names = Object.keys(refs).filter((name) =>
       light
-        ? records && (name === 'records' || isGameBlockName(name))
+        ? records && (name === 'records' || (games && isGameBlockName(name)))
         : !(skipPast && name === 'pastGames'),
     );
     const data = Object.fromEntries(
@@ -855,7 +857,7 @@ export class SupabaseStore {
         full,
         load: async (light, mode) => {
           const loaded = await watch.time('read', () =>
-            this.loadSnapshot(row, { light, world: mode === 'world', watch }),
+            this.loadSnapshot(row, { light, games: mode === 'light-games', world: mode === 'world', watch }),
           );
           return { ...loaded, run: loaded.light || null };
         },
@@ -953,9 +955,11 @@ export class SupabaseStore {
       core = prepared.core;
       order = prepared.order;
       // 軽い読みで読んでいない部分（world・backup）は前のまま。記録と今季の試合の塊は、
-      // 中身が変わったものだけ上げ直す（`publishPart` がハッシュで見分ける）
+      // 中身が変わったものだけ上げ直す（`publishPart` がハッシュで見分ける）。
+      // 塊を読まなかった年（`keepsGameBlock`）は前の塊の参照をそのまま使う
       refs = { ...previous };
-      for (const name of Object.keys(refs)) if (isGameBlockName(name)) delete refs[name];
+      for (const name of Object.keys(refs))
+        if (isGameBlockName(name) && !keepsGameBlock(name, prepared)) delete refs[name];
       if (prepared.whole || prepared.records === undefined) delete refs.records;
       else {
         const blocks = Object.entries(prepared.gameBlocks || {});

@@ -1,5 +1,6 @@
 import { strategyMark } from '../src/online/strategyStats.js';
 import { createHash } from 'node:crypto';
+import { seasonDigestOf } from './storage/seasonGuard.mjs';
 import {
   PA_KEYS,
   BATTING_KEYS,
@@ -18,12 +19,13 @@ export function observedSeason(league) {
   return league.records?.seasons?.[league.season.year] || null;
 }
 export function completeCoverage(league, season) {
-  return (
-    !!season?.complete &&
-    (season.year !== league.season.year ||
-      league.season.results.every((game) =>
-        Object.hasOwn(season.games, String(game.gameId)),
-      ))
+  if (!season?.complete) return false;
+  if (season.year !== league.season.year) return true;
+  // 軽い読みで試合を読んでいなければ、要約の試合 id で見る（`storage/seasonGuard.mjs`）
+  const ids = seasonDigestOf(season.games)?.ids;
+  const has = ids ? new Set(ids) : null;
+  return league.season.results.every((game) =>
+    has ? has.has(String(game.gameId)) : Object.hasOwn(season.games, String(game.gameId)),
   );
 }
 function seasonFor(league) {

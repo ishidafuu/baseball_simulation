@@ -184,6 +184,8 @@ class LookTest {
             val order = c.at("order").list().map { it.int()!! }
             assertEquals(c.at("at").int(), orderPosition(order, c.at("index").int()!!), "送りの位置 $order ${c.at("index")}")
         }
+        // O の丸: ふだん2つ、3つ目のアウトの結果だけ3つ（Web の Bso と同じ）
+        assertEquals(listOf(2, 2, 2, 3), (0..3).map { outLampCount(it) }, "O の丸の数")
         val games = s3.at("live").list()
         assertEquals(3, games.size)
         for ((g, c) in games.withIndex()) {

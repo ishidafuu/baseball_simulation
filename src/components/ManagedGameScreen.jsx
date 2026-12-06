@@ -21,6 +21,7 @@ import { formatDate } from '../season/seasonManager.js';
 import { TeamMemberPanel } from '../components/GameUIComponents.jsx';
 import { useKeyAction, KEY_HINT_CLASS } from '../components/useKeyAction.js';
 import { appendGameLog } from '../game/managed/gameLog.js';
+import { takeOverFieldSpot } from '../game/managed/substitution.js';
 
 const getPositionColor = (pos) => POSITION_COLORS[pos] || 'bg-gray-700';
 const getPositionColorHighlighted = (pos, isCurrentBatter) => {
@@ -910,7 +911,7 @@ export default function ManagedGameScreen(props) {
             const benchPlayer = userTeam.players.find(p => p.id === benchId);
             const posLabel = { pitcher: '投手', catcher: '捕手', first: '一塁', second: '二塁', short: '遊撃', third: '三塁', left: '左翼', center: '中堅', right: '右翼', dh: 'DH' };
             setGameLog(prev => appendGameLog(prev, {
-              description: `[選手交代] ${fieldPlayer?.name} → ${benchPlayer?.name} (${posLabel[fieldPlayer?.position] || ''})`,
+              description: `[選手交代] ${fieldPlayer?.name} → ${benchPlayer?.name} (${posLabel[fieldPlayer?._isDH ? 'dh' : fieldPlayer?.position] || ''})`,
               isSpecial: true
             }));
             setUserTeam(prev => {
@@ -919,17 +920,15 @@ export default function ManagedGameScreen(props) {
               const benchP = players.find(p => p.id === benchId);
               if (!fieldP || !benchP) return prev;
 
-              const oldOrder = fieldP.battingOrder;
-              const oldPos = fieldP.position;
+              // 守りの場所（DH の印も）を先に渡す（位置だけ写すと本来の野手と重なる。substitution.js）
+              takeOverFieldSpot(fieldP, benchP);
+              benchP.isStarter = true;
+              benchP.battingOrder = fieldP.battingOrder;
 
               fieldP.isStarter = false;
               fieldP.hasSubbedOut = true;
               fieldP.battingOrder = 0;
               fieldP.position = getBestFitPosition(fieldP);
-
-              benchP.isStarter = true;
-              benchP.battingOrder = oldOrder;
-              benchP.position = oldPos;
 
               // 投手を代えたときのスタミナの棒は useManagedGame.jsx の effect が、計算と同じ
               // `staminaOf` から描き直す（ここで別の式で書くと、計算とずれることがあった）

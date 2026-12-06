@@ -12,7 +12,7 @@
   - 大きさ: `npm run check:online:size`（保存とビューの大きさの上限。約3分）
 - 型検査は無い（JavaScript）。Kotlin はビルドが型検査を兼ねる。
 - エラーログ: リポジトリ内には集める仕組みが無い。本番は Vercel の関数ログと Supabase のログ（`docs/online/PRODUCTION_SETUP.md`）。見られないときは飛ばして記録に書く。
-- 決まりの文書: `CLAUDE.md`（変更時の不変条件）、`仕様書.md`・`開発ガイド.md`・`ゲームフロー.md`、`docs/online/*.md`、`mobile/README.md`（サーバーとの約束）。過去のレビュー記録は `docs/online/REVIEWS.md`・`docs/online/REVIEW_*.md` と `docs/audit/`。
+- 決まりの文書: `CLAUDE.md`（変更時の不変条件）、`仕様書.md`・`ゲームフロー.md`、`docs/online/*.md`、`mobile/README.md`（サーバーとの約束）。過去のレビュー記録は `docs/online/REVIEWS.md`・`docs/online/REVIEW_*.md` と `docs/audit/`。
 
 ## 1. 範囲
 

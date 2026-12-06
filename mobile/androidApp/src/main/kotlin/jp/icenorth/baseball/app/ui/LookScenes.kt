@@ -62,6 +62,7 @@ import jp.icenorth.baseball.shared.TodayGame
 import jp.icenorth.baseball.shared.homeCrowd
 import jp.icenorth.baseball.shared.at
 import jp.icenorth.baseball.shared.hasLivePlays
+import jp.icenorth.baseball.shared.outLampCount
 import jp.icenorth.baseball.shared.str
 import jp.icenorth.baseball.shared.fieldArt
 import jp.icenorth.baseball.shared.highlightIndexes
@@ -406,9 +407,12 @@ fun LivePlays(view: LeagueView, game: JsonObject) {
             TeamMark(home, size = 22.dp, modifier = Modifier.padding(start = 4.dp))
             Spacer(Modifier.weight(1f))
             Text("${scene.inning}回${if (scene.half == "t") "表" else "裏"}", color = Slate300, fontSize = 13.sp)
-            val outs = minOf(2, scene.outs)
+            // 3つ目のアウトの結果（チェンジ・試合終了）は丸を3つにして全部灯す（outLampCount。
+            // 以前は2つまでで、試合終了の打席でも「2アウト」だった）
+            val outs = minOf(3, scene.outs)
+            val lamps = outLampCount(outs)
             Row(Modifier.padding(start = 6.dp).semantics { contentDescription = "${outs}アウト" }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(2) { i -> Box(Modifier.size(9.dp).background(if (outs > i) ScoreRed else Color(0xFF334155), CircleShape)) }
+                repeat(lamps) { i -> Box(Modifier.size(9.dp).background(if (outs > i) ScoreRed else Color(0xFF334155), CircleShape)) }
             }
         }
         PlayField(scene, home, Modifier.padding(horizontal = 12.dp).widthIn(max = 400.dp).fillMaxWidth().align(Alignment.CenterHorizontally))

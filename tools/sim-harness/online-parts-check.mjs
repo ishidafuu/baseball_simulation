@@ -606,12 +606,23 @@ assert.equal(store.lastMode, 'light', 'ログインは世界を読まない');
       b.league.revision += 1;
     });
     const after = snap();
-    assert.ok(downloads.includes(before.parts[`games-${year}-0`].path), '軽い読みでも今季の試合の塊を読む');
+    assert.ok(downloads.includes(before.parts[`games-${year}-0`].path), '今季の試合に触れたら塊まで読む');
     assert.equal(downloads.includes(before.parts.world.path), false, '軽い読みのまま（世界を読まない）');
     for (const block of ['0', '1', 'x'])
       assert.equal(after.parts[`games-${year}-${block}`].path, before.parts[`games-${year}-${block}`].path, `変わらない塊 ${block} を上げ直した`);
     assert.notEqual(after.parts[`games-${year}-2`].path, before.parts[`games-${year}-2`].path, '試合を足した塊を上げ直さない');
-    assert.equal(after.parts.records.path, before.parts.records.path, '試合を足しただけで記録の残りを上げ直した');
+    // （試合を足すと、記録の部分に置く今季の試合の要約 `gamesDigest` が変わるので、記録は上げ直す。
+    //   本当の試合の日は選手の成績も変わるので、どのみち上げ直している）
+    // 試合に触れない軽い読み（編成の保存など）は、今季の試合の塊を読まずに前の塊をそのまま指す
+    // （監査23 判断2。ビュー・索引は保存の時に作った要約で答える）
+    downloads.length = 0;
+    // （編成の保存と同じく、記録の索引は変わらない命令。索引の作り直しは全試合をなめる）
+    await supa.transaction((b) => (edit('no-games')(b), { value: null, archiveUnchanged: true }));
+    const kept = snap();
+    assert.equal(downloads.some((p) => p.startsWith('parts/games-')), false, '試合に触れない軽い読みで今季の試合の塊を読んだ');
+    for (const block of ['0', '1', '2', 'x'])
+      assert.equal(kept.parts[`games-${year}-${block}`].path, after.parts[`games-${year}-${block}`].path, `読まなかった塊 ${block} の参照が変わった`);
+    assert.ok(kept.parts.records.path !== undefined && JSON.stringify((await supa.read()).league.records.seasons[year].games[251]) === JSON.stringify(box(251)), '読まなかった塊が保存から消えた');
     const archiveAfter = row.views._records.games[year];
     for (const block of ['0', '1', 'x'])
       assert.equal(archiveAfter.blocks[block].path, archiveBefore.blocks[block].path, `記録の索引の変わらない塊 ${block} を上げ直した`);

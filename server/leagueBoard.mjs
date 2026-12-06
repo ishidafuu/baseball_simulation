@@ -13,6 +13,7 @@
 // ============================================================
 import { observedSeason, completeCoverage, recordedStats } from './recordedStats.mjs';
 import { conditionValue } from '../src/online/statsView.js';
+import { seasonDigestOf } from './storage/seasonGuard.mjs';
 
 /**
  * 試合ごとの先発予定（`{ home: { player, mark }, away: { player, mark } }` の並び）。
@@ -228,40 +229,50 @@ export function leagueLeaders(league, statsOf, labelOf = (n) => n, top = 10) {
  * ⚠ 288人をなめるので、`leagueLeaders` と**同じ成績の引き当て**を渡すこと
  *    （投影で2回数え直さない）。
  */
+const emptyTeamTotal = () => ({ hits: 0, atBats: 0, earnedRuns: 0, outs: 0, onBase: 0, onBaseDenom: 0, bases: 0 });
+function addTeamTotal(total, stats) {
+  total.hits += stats?.batting?.hits || 0;
+  total.atBats += stats?.batting?.atBats || 0;
+  total.earnedRuns += stats?.pitching?.earnedRuns || 0;
+  total.outs += stats?.pitching?.inningsPitched || 0;
+  // 出塁率・長打率（新しい見た目で、選手の成績をリーグ平均と比べる物差し）
+  const b = stats?.batting || {};
+  const free = (b.walks || 0) + (b.hitByPitch || 0);
+  total.onBase += (b.hits || 0) + free;
+  total.onBaseDenom += (b.atBats || 0) + free + (b.sacrificeFlies || 0);
+  total.bases += (b.hits || 0) + (b.doubles || 0) + 2 * (b.triples || 0) + 3 * (b.homeruns || 0);
+}
+/**
+ * 今季の試合の箱から、球団ごとの合計（出場当時の球団で足す）と、全試合に両球団の行があるか（`twoSided`）。
+ * `teamSeasonStats` と、軽い読みの要約（`server/seasonDigest.mjs`）が同じこれを使う（書き写さない）
+ */
+export function seasonTeamTotals(games) {
+  const list = Object.values(games || {});
+  const totals = {};
+  const twoSided = list.every((game) => Array.isArray(game.teams?.[game.home]) && Array.isArray(game.teams?.[game.away]));
+  if (twoSided)
+    for (const game of list)
+      for (const name of [game.home, game.away]) {
+        const total = (totals[name] ||= emptyTeamTotal());
+        for (const stats of game.teams[name]) addTeamTotal(total, stats);
+      }
+  return { twoSided, totals };
+}
 export function teamSeasonStats(league, statsOf) {
   const names = league.season.settings.teamNames || [];
   const season = observedSeason(league);
-  const games = season ? Object.values(season.games || {}) : [];
-  const recorded = completeCoverage(league, season) && games.every((game) =>
-    Array.isArray(game.teams?.[game.home]) && Array.isArray(game.teams?.[game.away]),
-  );
-  const totals = Object.fromEntries(
-    names.map((name) => [
-      name,
-      { hits: 0, atBats: 0, earnedRuns: 0, outs: 0, onBase: 0, onBaseDenom: 0, bases: 0 },
-    ]),
-  );
-  const add = (total, stats) => {
-    total.hits += stats?.batting?.hits || 0;
-    total.atBats += stats?.batting?.atBats || 0;
-    total.earnedRuns += stats?.pitching?.earnedRuns || 0;
-    total.outs += stats?.pitching?.inningsPitched || 0;
-    // 出塁率・長打率（新しい見た目で、選手の成績をリーグ平均と比べる物差し）
-    const b = stats?.batting || {};
-    const free = (b.walks || 0) + (b.hitByPitch || 0);
-    total.onBase += (b.hits || 0) + free;
-    total.onBaseDenom += (b.atBats || 0) + free + (b.sacrificeFlies || 0);
-    total.bases += (b.hits || 0) + (b.doubles || 0) + 2 * (b.triples || 0) + 3 * (b.homeruns || 0);
-  };
+  // 軽い読みで試合を読んでいなければ、保存の時に作った要約から（`storage/seasonGuard.mjs`）
+  // ⚠ 記録が揃っていない（`completeCoverage`）なら試合をなめない（なめても使わず、軽い読みでは番人に触れる）
+  const covered = completeCoverage(league, season);
+  const summary = covered ? seasonDigestOf(season.games)?.teamTotals || seasonTeamTotals(season.games) : null;
+  const recorded = covered && !!summary?.twoSided;
+  const totals = Object.fromEntries(names.map((name) => [name, emptyTeamTotal()]));
   if (recorded) {
-    for (const game of games)
-      for (const name of [game.home, game.away])
-        if (Object.hasOwn(totals, name))
-          for (const stats of game.teams[name]) add(totals[name], stats);
+    for (const name of names) if (summary.totals[name]) totals[name] = { ...summary.totals[name] };
   } else {
     for (const name of names)
       for (const player of league.game.teams[name]?.players || [])
-        add(totals[name], statsOf(name, player));
+        addTeamTotal(totals[name], statsOf(name, player));
   }
   const out = {};
   for (const name of names) {

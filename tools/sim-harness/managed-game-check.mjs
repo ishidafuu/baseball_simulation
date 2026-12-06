@@ -12,6 +12,8 @@
 //   ④ 捕手の代打を本職の捕手に戻したとき、代打に「守っていない」印（_neverFielded）が画面の state へ戻る
 //   ⑤ 回の途中に入った救援は、この回の失点を自分の失点で数える（CPU の継投・人の継投とも）
 //   ⑥ 人の継投でも救援に登板疲労（+50・上限150）が付く（CPU の継投と同じ）
+//   ⑦ 人の交代で DH に代わった選手は DH の印を受け継ぎ、本来の野手と守備位置で重ならない
+//      （以前は位置だけ写し、守備の記録が二重に付いた。監査24）
 //
 // 使い方: node tools/sim-harness/managed-game-check.mjs
 // ============================================================
@@ -26,6 +28,7 @@ import {
   createManagedTacticsMemory, runManagedTactics, noteAtBatEnd, noteHalfInningEnd, staminaOf, setStamina, startStaminaOf,
 } from '../../src/game/managedTactics.js';
 import { isPitcherPlayer } from '../../src/utils/constants.js';
+import { takeOverFieldSpot } from '../../src/game/managed/substitution.js';
 
 const names = buildLeague(4, 28, 1);
 const [homeName, awayName] = names;
@@ -211,6 +214,25 @@ const applyUpdates = (team, map) => ({
   assert.equal(rotation.reliefFatigue[reliever.id], 150);
   rotation.reliefFatigue[reliever.id] = savedFatigue;
   console.log('  ⑤⑥ 回の途中の救援はこの回の失点を自分の失点で数え、人の継投でも登板疲労が付く');
+}
+
+{
+  const dh = { id: 1, position: 'first', battingOrder: 4, _isDH: true };
+  const ph = { id: 2, position: 'left', battingOrder: 0 };
+  takeOverFieldSpot(dh, ph);
+  assert.equal(ph._isDH, true, 'DH に代わった選手に DH の印が渡らない');
+  // 位置は写す（守備の検索は _isDH で外れる。控えの投手が自分の 'pitcher' のまま入ると投手が2人に見える）
+  const pitcherPh = { id: 5, position: 'pitcher', battingOrder: 0 };
+  takeOverFieldSpot({ id: 6, position: 'catcher', battingOrder: 3, _isDH: true }, pitcherPh);
+  assert.equal(pitcherPh.position, 'catcher', 'DH に入った控えの投手が投手の位置のまま');
+  assert.equal(pitcherPh._isDH, true);
+  assert.equal(dh._isDH, undefined, '退いた DH に印が残る');
+  const fielder = { id: 3, position: 'short', battingOrder: 6 };
+  const sub = { id: 4, position: 'second', battingOrder: 0, _isDH: true };
+  takeOverFieldSpot(fielder, sub);
+  assert.equal(sub.position, 'short', '野手に代わった選手がその守備位置に就かない');
+  assert.equal(sub._isDH, undefined, '野手に代わった選手に古い DH の印が残る');
+  console.log('  ⑦ 人の交代で DH の印が入る選手へ渡る');
 }
 
 console.log('■ 采配の試合: OK（1球の計算は人の指示を受ける / CPU の継投は自動の試合と同じ決まりで、人の球団は代えない / スタミナは投手ごと / 捕手の代打の印 / 救援の失点の基準と登板疲労）');

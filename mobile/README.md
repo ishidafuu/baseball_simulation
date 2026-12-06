@@ -58,7 +58,7 @@
   画面の主な表・通知・ウィジェット・チーム分析・年代記・指導者の入口の項目）を載せた一覧で、下の文の項目を全部は載せていない
   （例: `trades[]` の中の項目・`chronicle.face` の中身・`seasonReview`・`transactions` の `items[]` の中身）。
   載っている項目は、本物のサーバーの答えにあるかを `online-view-contract-check`（`check`。開幕直後の `live`）と
-  `--year`（`check:full`。1年通して `when`）が確かめる（どちらも無い項目は検査が落とす）。サーバーで項目を足す・変えるときは、
+  `--year`（`check:full` と CI の online-season。1年通して `when`）が確かめる（どちらも無い項目は検査が落とす）。サーバーで項目を足す・変えるときは、
   載っていればそこも直し、載っていなければ下の文を正として読むところを確かめる。
 - 画面が読む項目のうち、名前を変えると黙って空になるもの（どれも無ければ出さないだけなので、画面の検査では気づきにくい）:
   - ビュー: `careerLeaders`（通算成績ランキング）、`chronicle.proDrafted`（プロ入りした選手。指名順位は `round`（数）と `ikusei`（育成指名なら true）で「4位」「育成2位」と出す）、`lastCamp`（キャンプの結果）、`stage.key`（`season` かどうかでキャンプ直後の案内を出す）、`trades[]` の `fromCpu`・`expires`（CPU球団からの提案とその期限）、`rosterLimit`・`rosterStandard`（選手枠。下の項目）、`yearSummary`（その年のまとめ。`year`・`league`・`rank`・`record`・`standings[]`（`rank`・`label`・`wins`・`losses`・`draws`・`mine`）・`joined[]`/`left[]`（`side`・`how`・`name`・`position`・`other`）・`topics[]`。`server/yearSummary.mjs`。年度更新から開幕した月の間だけ載る）、`roster[].naturalGrowth`（自球団の選手の自然成長。次の年度替わりに主な能力が1つあたり何点動くかの見込みで、選手情報の「自然成長」に `+1.20/年` の形で出す。`server/projection.mjs` の `playerViewWithGrowth`。他球団の名簿（`team`）には載らない）。
@@ -133,6 +133,7 @@
 ## ビルド
 
 - GitHub Actions（`.github/workflows/android.yml`）が `mobile/`（と写し元）を触った PR と main への push で検査と APK のビルドをする（作業ブランチの push では動かない。PR の前に見たいときは Actions の「Run workflow」）。APK は実行結果の Artifacts から落とす。
+- 画面の見回り（`.github/workflows/android-screens.yml`、約20分）も `mobile/` を触った PR と main への push で動き、エミュレーターで全画面のスクショを撮る。スクショはブランチではなく git の隠れた置き場に置く（main の分は `refs/screens/main`、PR・手動の分は `refs/screens/pr` をいちばん新しい実行で上書き。どの版かはコミットの題）。取り出し方: `git fetch --depth 1 origin refs/screens/main` → `git show FETCH_HEAD:shots/<名前>.png > x.png`（一覧は `git ls-tree --name-only FETCH_HEAD shots/`）。
 - 手元: Android Studio で `mobile/` を開く。または `./gradlew :androidApp:assembleDebug`。
 - Android SDK の無い環境では `./gradlew -PsharedOnly :shared:jvmTest` で共通部分だけ検査できる。
 - `ONLINE_TEST_ENDPOINT=http://127.0.0.1:3002/` を付けると、開発サーバー（開幕済みのリーグ）に繋いで打順の保存まで通す検査も動く。

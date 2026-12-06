@@ -179,12 +179,14 @@ export function catchRates(line) {
  *    別の部分に分けて保存し、軽い読みでは読まない（`snapshotParts.mjs`）ので、球団史を作るたびに
  *    試合の記録をなめると、編成を1つ保存するだけで全体を読み直すことになる
  */
+/** 年の途中で球団を移った選手の記録の鍵（`teamSplitsOf` が足し直す人。並びは記録の順） */
+export const movedKeysOf = (season) =>
+  Object.values(season?.players || {})
+    .filter((rec) => (rec.teams?.length || 0) > 1)
+    .map((rec) => rec.key);
+
 export function teamSplitsOf(season) {
-  const moved = new Set(
-    Object.values(season?.players || {})
-      .filter((rec) => (rec.teams?.length || 0) > 1)
-      .map((rec) => rec.key),
-  );
+  const moved = new Set(movedKeysOf(season));
   const out = {};
   if (!moved.size) return out;
   for (const box of Object.values(season.games || {}))

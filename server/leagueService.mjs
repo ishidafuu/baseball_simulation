@@ -919,7 +919,9 @@ export class LeagueService {
       try {
         view = projectLeague(bundle, userId, sessionId, this.adminId);
       } catch (error) {
-        console.error('online: 返事のビューを作れませんでした:', error.message);
+        // 軽い読みの番人に触れた（`NeedsFullWorld`）なら、保存側が読み直してやり直すので知らせない
+        if (error?.name !== 'NeedsFullWorld')
+          console.error('online: 返事のビューを作れませんでした:', error.message);
       }
       return {
         value: view ? { ...value, view } : value,

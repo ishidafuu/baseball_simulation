@@ -2,6 +2,16 @@
 
 リアルタイム物理演算による野球シミュレーションゲーム
 
+## 🧭 入口
+
+| 知りたいこと | 読む場所 |
+| --- | --- |
+| どの画面で何ができるか（遊ぶ人向け。一人用・オンライン・スマホアプリ） | [docs/baseball/](docs/baseball/README.md) |
+| オンライン版の作りと本番の手順 | [docs/online/](docs/online/README.md) |
+| Android アプリ | [mobile/README.md](mobile/README.md) |
+| コードを変えるときの決まりと検査 | [CLAUDE.md](CLAUDE.md) |
+| 球種・物理・試合の進み方（一人用の試合の作り） | [仕様書.md](仕様書.md)・[ゲームフロー.md](ゲームフロー.md) |
+
 ## 🚀 起動方法
 
 ### かんたん起動（Windows）
@@ -84,7 +94,7 @@ npm run dev -- --port 3001
 └── tailwind.config.js
 ```
 
-Vite移行前のHTML、旧チームエディターとその `js/`、資料は `docs/archive/legacy-app/` に保存しています。
+Vite移行前のHTML、旧チームエディターとその `js/`・説明（`TEAM_EDITOR_README.md`）、移行前の `開発ガイド.md`、資料は `docs/archive/legacy-app/` に保存しています。
 
 ## ✨ 機能
 

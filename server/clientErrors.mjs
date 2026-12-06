@@ -28,7 +28,9 @@ const HOUR_MS = 60 * 60 * 1000;
 const LIMITS = { message: 300, source: 200, stack: 1500, page: 120, agent: 160, version: 40 };
 
 /** 隠す鍵の名前（URL の外・相対の URL に書かれていても隠す） */
-const SECRET_KEYS = /([?&#;\s]|^)(invite|token|access_token|refresh_token|apikey|api_key|key|code|password|secret)=[^&\s#;)'"<>]*/gi;
+//    名前はアプリとサーバーの書き方（`accessToken=`）も。大文字小文字は見ない（i）
+const SECRET_NAMES = 'invite|token|access_?token|refresh_?token|id_?token|provider_?token|jwt|api_?key|key|password|secret';
+const SECRET_KEYS = new RegExp(`([?&#;\\s]|^)(${SECRET_NAMES}|code)=[^&\\s#;)'"<>]*`, 'gi');
 /**
  * URL の問い合わせ・断片を落とす（`?invite=…` の合言葉や鍵を残さない）。
  * ⚠ 完全な URL は `?` から後を全部落とす。相対の URL（`/api/online?action=…&invite=…`）や文の中に
@@ -36,7 +38,13 @@ const SECRET_KEYS = /([?&#;\s]|^)(invite|token|access_token|refresh_token|apikey
  */
 /** JSON に書かれた鍵（`"access_token":"…"`）と `Bearer …`（アプリの JSON の読み違いの文に、元の文の抜粋が入る） */
 //    名前はアプリとサーバーの書き方（`accessToken`・`refreshToken`）も。文に入れ直した JSON（`\"token\":\"…\"`）も
-const SECRET_JSON = /(\\?"(?:invite|token|access_?token|refresh_?token|api_?key|key|code|password|secret)\\?"\s*:\s*)\\?"(?:[^"\\]|\\[^"])*\\?"/gi;
+//    ⚠ 値の終わりの `"` が無くても隠す（送る側が先に300字で切る・アプリの JSON の読み違いの文は途中で切った抜粋。
+//       閉じ引用符を要る形にしていて、切れた JWT がそのまま残った。監査24）
+//    ⚠ JSON の `"code"` は隠さない（Supabase・PostgREST のエラーコード `"code":"23505"` が読めなくなる。
+//       URL の `?code=`（OAuth の合言葉）は上の SECRET_KEYS が隠す）
+const SECRET_JSON = new RegExp(`(\\\\?"(?:${SECRET_NAMES})\\\\?"\\s*:\\s*)\\\\?"(?:[^"\\\\]|\\\\[^"])*(?:\\\\?"|\\\\?$)`, 'gi');
+/** 名前の無い JWT（`eyJ…`。3つ目の欠けた切れ端も）。名前で見つけられない書き方（`{token: '…'}` など）の守り */
+const JWT = /\beyJ[\w-]{6,}\.[\w-]*(?:\.[\w-]*)?/g;
 const BEARER = /\b(Bearer\s+)[\w.~+/=-]+/gi;
 export const stripQueries = (text) =>
   text
@@ -45,7 +53,8 @@ export const stripQueries = (text) =>
     .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s?#()'"<>]*)[?#][^\s()'"<>]*?((?::\d+){1,2})?(?=[\s()'"<>]|$)/gi, '$1$2')
     .replace(SECRET_KEYS, '$1$2=…')
     .replace(SECRET_JSON, '$1"…"')
-    .replace(BEARER, '$1…');
+    .replace(BEARER, '$1…')
+    .replace(JWT, 'eyJ…');
 
 const clip = (value, max) => {
   if (typeof value !== 'string') return '';

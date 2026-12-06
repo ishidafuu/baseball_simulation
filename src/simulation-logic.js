@@ -2,6 +2,7 @@
 // 試合ロジック - simulation-logic.js
 // 野球シミュレーションの物理計算と判定ロジック
 // ============================================================
+import { HEAVY_BALL_TYPES } from './game/heavyBall.js';
 import { PITCHING_FORM_EFFECTS } from './utils/constants.js';
 import { BALL_EFFECTS, formPitchBonus, pitchVelocityDrop, isUnreadablePitch, KNUCKLE_TIMING } from './utils/constants.js';
 
@@ -90,6 +91,21 @@ const DECEPTION_W = 0.18;
 // 打高へ振れていないかは必ずシーズンで確認すること（spin-probe / season-check）。
 // 実測ではリーグ集計はシード間のブレ（防御率で±0.25）の内側に収まっている。
 const SPIN_FASTBALL_W = 0.48;   // 直球系: ホップ成分そのもの。回転数の主戦場
+// ⚠ 直球系は **40〜50 がいちばん打ちやすい谷**（いしだ 2026-12-06「40〜50が最も打ちやすいゾーンにしたい」）。
+//    51以上はノビで空振りが増える（下の直接項）。39以下は空振りの不利を付けず、打たれたときに
+//    芯を外す（`calculateBattedBallPhysics` の `lowSpinEvMult`。沈む・動く「重い」直球）。
+//    以前は 50 を境に一方向で、低い回転は空振りが取れないだけの弱い能力だった。
+//    変化球（キレ）は今までどおり高いほど良い（実効変化量 `getEffectiveBreakLevel` と下の直接項）
+export const SPIN_VALLEY_LOW = 40;
+export const SPIN_VALLEY_HIGH = 50;
+// 回転0の直球を打たれたときの打球の初速の倍率（39→0 にかけて 1→この値）
+const LOW_SPIN_EV_FLOOR = 0.94;
+/** 直球系の回転による打球の初速の倍率（39以下だけ1より小さい） */
+export const lowSpinEvMult = (spinRate) => {
+  const spin = spinRate ?? 50;
+  if (spin >= SPIN_VALLEY_LOW) return 1;
+  return 1 - (1 - LOW_SPIN_EV_FLOOR) * ((SPIN_VALLEY_LOW - spin) / SPIN_VALLEY_LOW);
+};
 const SPIN_BREAKING_W = 0.14;   // 変化球: 直接項は控えめ（本体は実効変化量経由）
 const SPIN_BREAK_LEVEL_W = 0.16; // 実効変化量: 回転100で +8 / 回転0で -8
 
@@ -273,9 +289,12 @@ export const calculatePhysicsContact = (pitcher, batter, isGuessRight, pitch, tu
   //         実効変化量経由は 1.0pt ＝ 12%）。実効変化量の値打ちは空振りより
   //         制球・球速差・釣り球など「変化量が上がる」こと全体に効く点にある
   const spinRate = pitcher.spinRate ?? 50;
-  if (spinRate !== 50) {
-    const spinDeviation = (spinRate - 50) / 100;
-    let spinEffect = spinDeviation * (isSpinFastball(pitch.type) ? SPIN_FASTBALL_W : SPIN_BREAKING_W);
+  // ⚠ 直球系は 40〜50 の谷より下では空振りの不利を付けない（打たれたときの芯外しで効かせる）
+  const fastball = isSpinFastball(pitch.type);
+  const spinForWhiff = fastball && spinRate < SPIN_VALLEY_HIGH ? SPIN_VALLEY_HIGH : spinRate;
+  if (spinForWhiff !== 50) {
+    const spinDeviation = (spinForWhiff - 50) / 100;
+    let spinEffect = spinDeviation * (fastball ? SPIN_FASTBALL_W : SPIN_BREAKING_W);
     // 遅い球は滞空時間が長く、回転による変化量が増幅される
     const spinVelocityBoost = 1 + Math.max(0, (150 - pitchVelocity) / 50);
     spinEffect *= spinVelocityBoost;
@@ -508,8 +527,17 @@ const LOC_ANGLE_DEG = 7.5;
 
 const locAxis = (v) => Math.max(-1, Math.min(1, v - 2));
 
+// 重い球（生まれつきの低回転。`src/game/heavyBall.js`）: 直球系を打たれたとき、芯を外す
+//   ⚠ 打球の初速を下げ、角度を下げる（ゴロ・弱い打球）。空振りは変えない
+const HEAVY_BALL_EV_MULT = 0.97;
+const HEAVY_BALL_ANGLE = -4;
+
 export const calculateBattedBallPhysics = (batter, pitcher, pitch, physicsResult, pitchLoc = null, lastPitch = null) => {
-  const { exitVelocity, meetQuality } = physicsResult;
+  const { meetQuality } = physicsResult;
+  const heavy = !!pitcher.heavyBall && HEAVY_BALL_TYPES.has(pitch.type);
+  // 低い回転の直球は芯を外す（40〜50 の谷より下。`lowSpinEvMult`）。重い球はさらに上乗せ
+  const lowSpin = isSpinFastball(pitch.type) ? lowSpinEvMult(pitcher.spinRate) : 1;
+  const exitVelocity = physicsResult.exitVelocity * lowSpin * (heavy ? HEAVY_BALL_EV_MULT : 1);
   const locCol = pitchLoc ? locAxis(pitchLoc.col) - LOC_COL_MEAN : 0;
   const locRow = pitchLoc ? locAxis(pitchLoc.row) - LOC_ROW_MEAN : 0;
 
@@ -536,7 +564,7 @@ export const calculateBattedBallPhysics = (batter, pitcher, pitch, physicsResult
   // 低めはゴロ・高めはフライ
   const locAngleAdj = -locRow * LOC_ANGLE_DEG;
   const launchAngle = calculateLaunchAngle(meetQuality, batter)
-    + spinAngleAdj + velocityAngleAdj + ballGroundAdj + locAngleAdj;
+    + spinAngleAdj + velocityAngleAdj + ballGroundAdj + locAngleAdj + (heavy ? HEAVY_BALL_ANGLE : 0);
   // 物理シミュレーション（飛距離・滞空時間）
   const rad = launchAngle * Math.PI / 180;
   const v = exitVelocity / 3.6;  // km/h to m/s

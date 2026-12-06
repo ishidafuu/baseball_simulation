@@ -14,10 +14,18 @@
 //                無ければ**取り込み先そのもの**のブランチを見る（2026-12-04 から、いしだも ice-north に
 //                直接ブランチを push して PR を出す。ice-north のブランチにあって main に無いコミットが取りこぼし）
 // 取ってきた先頭は refs/unmerged/ に置く（手元のブランチや remote の追跡には触らない）。
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// ⚠ Node の組み込みの fetch は HTTPS_PROXY を読まない。中継を通すクラウドのセッションでは PR の一覧が
+//    取れず、PR のある作業ブランチまで「PR 無し」に数えていた（監査24）。中継があるときは、中継を読む設定
+//    （NODE_USE_ENV_PROXY。Node 22.21・24.5 から）を付けて自分を起動し直す
+if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {
+  const again = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1' } });
+  process.exit(again.status ?? 1);
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const UPSTREAM_REPO = process.env.UPSTREAM_REPO || 'ice-north/baseball_simulation';
@@ -74,6 +82,9 @@ try {
   execFileSync('git', ['fetch', '--quiet', '--no-tags', UPSTREAM_URL, '+refs/heads/main:refs/unmerged/upstream'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 execFileSync('git', ['fetch', '--quiet', '--no-tags', '--prune', FORK_URL, '+refs/heads/*:refs/unmerged/fork/*'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+// フォークを見るときは取り込み先のブランチも取る（PR の先頭がフォークの先頭より進んでいるかを見る。下の `copiedSha`）
+if (slug(FORK_URL) !== slug(UPSTREAM_URL))
+  tryGit('fetch', '--quiet', '--no-tags', '--prune', UPSTREAM_URL, '+refs/heads/*:refs/unmerged/upstream-heads/*');
 
 // 見ないブランチ
 const ignoreFile = join(root, '.github', 'unmerged-ignore.txt');
@@ -154,8 +165,14 @@ for (const name of heads) {
   });
   const newest = Math.max(...commits.map((c) => c.time));
   let pr = prs?.get(name) ?? null;
-  // ice-north に写したブランチの PR は、フォークの先頭と同じときだけ「PR に出ている」（写した後に足した分の取りこぼしを拾う）
-  if (pr?.copiedSha && pr.copiedSha !== git('rev-parse', ref)) pr = null;
+  // ice-north に写したブランチの PR は、フォークの先頭が PR に入っているときだけ「PR に出ている」（写した後に足した分の
+  // 取りこぼしを拾う）。⚠ 先頭が同じかだけで見ると、PR を出した後にレビューの直しを ice-north にだけ push した
+  // （いまの基本の道）ときに「PR 無し」と数えていた。PR の先頭の祖先なら PR に出ている（監査24）
+  if (pr?.copiedSha) {
+    const head = git('rev-parse', ref);
+    const inPr = head === pr.copiedSha || tryGit('merge-base', '--is-ancestor', head, pr.copiedSha) !== null;
+    if (!inPr) pr = null;
+  }
   branches.push({ name, commits, newest, days: Math.floor((now - newest) / 86400000), pr });
 }
 branches.sort((a, b) => (b.newest ?? 0) - (a.newest ?? 0));

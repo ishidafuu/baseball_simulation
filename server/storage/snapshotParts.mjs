@@ -19,8 +19,10 @@
 //   games-<年>-<塊> … 今季（終わっていない年）の試合の記録を、試合 id 100 ごとの塊に分けたもの。
 //                  試合の記録は1年目の終盤で約19MB（展開後）あり、1試合足すたびに記録まるごとを
 //                  文字にして圧縮し直して上げていた（監査 2026-12-04 B3）。塊に分けると、変わった塊
-//                  （その日の試合の入る1〜2個）だけ圧縮して上げればよい。軽い読みでも読む（ビューと
-//                  索引が今季の試合をなめるため）。records の中のその場所には印（`SEASON_GAMES`）を置く
+//                  （その日の試合の入る1〜2個）だけ圧縮して上げればよい。records の中のその場所には
+//                  印（`SEASON_GAMES`）と、保存の時に作った要約（`gamesDigest`。`server/seasonDigest.mjs`）を置く。
+//                  軽い読みは塊を読まず、番人に要約を結び付ける（ビューと索引は要約で答える。監査23 判断2）。
+//                  番人に触れたら塊まで読んでやり直す（`runWithLightRead` の 'light-games'）
 //
 // 【軽い読み（light）】芯と records だけ読み、world と backup は「触ったら印を付けて
 //   止まる」番人（Proxy）に差し替える。命令やビュー作りが番人に触ったら、
@@ -100,19 +102,53 @@ export function splitSeasonGames(records) {
   }
   return seasons ? { records: { ...records, seasons }, blocks } : { records, blocks };
 }
-/** 塊の部分を、印の場所に戻す（記録はその場で書き換える）。`parts` の塊は詰めたままでも戻す */
-function restoreSeasonGames(records, parts) {
+/**
+ * `splitSeasonGames` に、今季の試合の要約（`gamesDigest`。`server/seasonDigest.mjs`）を添えたもの。
+ * 要約は印にした年の記録（写し）に置く。生きた記録には置かない（読むときに外す）
+ */
+export function splitSeasonGamesWithDigest(records, league) {
+  const split = splitSeasonGames(records);
+  if (split.records === records) return split;
+  for (const [key, season] of Object.entries(split.records.seasons)) {
+    const source = records.seasons[key];
+    if (season?.games !== SEASON_GAMES || source?.games === SEASON_GAMES) continue;
+    const digest = seasonDigestFor(league, source, source.games);
+    if (digest) split.records.seasons[key] = { ...season, gamesDigest: digest };
+  }
+  return split;
+}
+/** 今季の塊の部分の名前か（その年の） */
+const isBlockOfYear = (name, key) => {
+  const prefix = gameBlockName(key, '');
+  return name.startsWith(prefix) && /^(\d+|x)$/.test(name.slice(prefix.length));
+};
+/**
+ * 塊の部分を、印の場所に戻す（記録はその場で書き換える）。`parts` の塊は詰めたままでも戻す。
+ * `guardOf(年, 要約)` を渡すと、塊を読まなかった年は番人にする（`assembleLight`）。要約は外す
+ */
+function restoreSeasonGames(records, parts, guardOf = null) {
   for (const [key, season] of Object.entries(records?.seasons || {})) {
     if (season?.games !== SEASON_GAMES) continue;
-    const prefix = gameBlockName(key, '');
+    const digest = season.gamesDigest;
+    delete season.gamesDigest;
     const entries = Object.keys(parts || {})
-      .filter((name) => name.startsWith(prefix) && /^(\d+|x)$/.test(name.slice(prefix.length)))
-      .map((name) => [name.slice(prefix.length), unpackGamesPart(parts[name])]);
+      .filter((name) => isBlockOfYear(name, key))
+      .map((name) => [name.slice(gameBlockName(key, '').length), unpackGamesPart(parts[name])]);
+    if (!entries.length && guardOf) {
+      season.games = guardOf(key, digest);
+      continue;
+    }
     if (!entries.length) throw new Error(`今季（${key}）の試合の記録が見つかりません`);
     season.games = joinGameBlocks(entries);
   }
   return records;
 }
+/**
+ * 軽い読みで今季の試合を読まずに保存したとき、前の塊の参照をそのまま使う部分か
+ * （`inspect` の返す `keepBlocksOf` の年の塊）。本番と検査用の保存の両方が使う
+ */
+export const keepsGameBlock = (name, prepared) =>
+  isGameBlockName(name) && (prepared?.keepBlocksOf || []).some((key) => isBlockOfYear(name, key));
 /**
  * 今季の試合結果（`season.results[].result`）が、日程の同じ試合（`season.schedule[].result`）と
  * 同じ中身のときに置く印。
@@ -175,7 +211,11 @@ import {
   packGamesPart,
   unpackGamesPart,
 } from './recordPacking.mjs';
+import { seasonDigestFor, usableDigest } from '../seasonDigest.mjs';
+import { attachSeasonDigest } from './seasonGuard.mjs';
 
+/** 読まなかった今季の試合の番人に触れたときの理由の頭（`runWithLightRead` が塊まで読んでやり直す） */
+const SEASON_GAMES_TOUCH = '今季の試合';
 export class NeedsFullWorld extends Error {
   constructor(reason) {
     super(`軽い読み込みでは足りません（${reason}）`);
@@ -272,7 +312,7 @@ export function splitBundle(bundle, { keepPastGames = false } = {}) {
   if (records !== undefined) {
     const split = splitPastGames(records, league.season?.year, { keepPastGames });
     // 今季の試合は塊に分け、数の行は詰めて保存する（`recordPacking.mjs`。読むときに戻す）
-    const season = splitSeasonGames(split.records);
+    const season = splitSeasonGamesWithDigest(split.records, league);
     parts.records = packRecords(season.records);
     for (const [name, games] of Object.entries(season.blocks)) parts[name] = packGamesPart(games);
     if (split.pastGames) parts.pastGames = packPastGames(split.pastGames);
@@ -324,7 +364,8 @@ export function assembleBundle(core, order, parts, { pastGuardOf = null } = {}) 
  *    同じこの判定を使う**。両方に書き写していると、片方だけ直したときに検査が本番の
  *    取りこぼしを捕まえられなくなる。
  *
- * - `load(light, mode)` … 保存を読む。軽い読み（`mode` が 'light'）なら `run` に `assembleLight` の、
+ * - `load(light, mode)` … 保存を読む。軽い読み（`mode` が 'light'・'light-games'）なら `run` に `assembleLight` の
+ *   （'light' は今季の試合の塊を読まない。'light-games' は読む）、
  *   'world' なら `assembleWorld` の返り値を入れて返す。'all' は全部（`run` なし）
  * - `attempt(loaded)` … 命令を走らせ、`{ outcome, prepared, ... }` を返す。
  *   `prepared` は変更を保存する形（軽い読みなら `run.inspect(bundle)`。null は保存できない）
@@ -340,9 +381,15 @@ export async function runWithLightRead({ full = false, load, attempt, onEscalate
   //    終わった年の試合はまず読まない。その記録は1年で約22MB（展開後）ずつ増え、全部を読むと
   //    読み・複製・書き出し（変わっていないかの確かめに JSON にする）が年々重くなっていた
   //    （3年目で1回あたり約1.5秒、10年目で約6秒の見込み）。触ったら 'all' で読み直す
+  // ⚠ 'light' は今季の試合の塊も読まない（番人と、保存の時に作った要約。監査23 判断2）。
+  //    今季の試合にだけ触れた（要約の無い古い保存・要約で答えられない問い）なら、塊まで読む
+  //    'light-games' でやり直す（世界はまだ読まない）。ほかに触れた・複製で落ちた（軽い読みには
+  //    世界の番人がいつもあるので、塊を読んでも複製できない）なら 'all'
   let mode = full === 'all' ? 'all' : full ? 'world' : 'light';
+  const next = (touched) =>
+    mode === 'light' && typeof touched === 'string' && touched.startsWith(SEASON_GAMES_TOUCH) ? 'light-games' : 'all';
   for (let attempts = 1; ; attempts++) {
-    const loaded = await load(mode === 'light', mode);
+    const loaded = await load(mode.startsWith('light'), mode);
     const run = loaded.run || null;
     let result;
     try {
@@ -350,14 +397,14 @@ export async function runWithLightRead({ full = false, load, attempt, onEscalate
     } catch (error) {
       if (run && (run.tracker.touched || error?.name === 'DataCloneError')) {
         onEscalate(run.tracker.touched, error);
-        mode = 'all';
+        mode = next(run.tracker.touched);
         continue;
       }
       throw error;
     }
     if (run && (run.tracker.touched || (!result.outcome?.unchanged && !result.prepared))) {
       onEscalate(run.tracker.touched, null);
-      mode = 'all';
+      mode = next(run.tracker.touched);
       continue;
     }
     return { ...result, loaded, attempts, mode };
@@ -434,6 +481,8 @@ export function assembleLight(core, order, parts, refs) {
   const guards = {};
   // 終わった年の試合の記録の番人（年 → 番人）
   const pastGuards = {};
+  // 読まなかった今季の試合の番人（年 → { guard, digest }）
+  const seasonGuards = {};
   if (refs.backup) bundle.backup = guards.backup = guard('backup');
   const league = bundle.league;
   let teamsTarget = null;
@@ -459,7 +508,14 @@ export function assembleLight(core, order, parts, refs) {
     const nextLeague = { ...league, game: ordered(order.game, game) };
     if (parts.records !== undefined) {
       // ⚠ 終わった年の試合の記録は読まない。印の場所を番人にする（触ったら全体を読み直す）
-      nextLeague.records = restoreSeasonGames(unpackRecords(parts.records), parts);
+      // ⚠ 今季の試合の塊も読まなかった（`parts` に無い）なら、その場所を番人にし、保存の時に作った要約を
+      //    結び付ける（`seasonGuard.mjs`。ビュー・球団の索引は要約で答える）。触ったら塊まで読み直す
+      nextLeague.records = restoreSeasonGames(unpackRecords(parts.records), parts, (key, digest) => {
+        const g = (seasonGuards[key] = { guard: guard(`${SEASON_GAMES_TOUCH} ${key}`), digest });
+        // ⚠ 使う側へは写しを渡す（ビューに載った答えをどこかが書き換えても、保存し直す要約は変わらない）
+        if (usableDigest(digest)) attachSeasonDigest(g.guard, structuredClone(digest));
+        return g.guard;
+      });
       for (const [key, season] of Object.entries(nextLeague.records?.seasons || {}))
         if (season?.games === PAST_GAMES) season.games = pastGuards[key] = guard(`終わった年の試合 ${key}`);
     }
@@ -476,12 +532,20 @@ export function assembleLight(core, order, parts, refs) {
    */
   const withPastMarkers = (records) => {
     const years = Object.keys(pastGuards);
-    if (!years.length || !isObject(records?.seasons)) return records;
+    const current = Object.keys(seasonGuards);
+    if ((!years.length && !current.length) || !isObject(records?.seasons)) return records;
     const seasons = { ...records.seasons };
     for (const key of years) {
       const season = seasons[key];
       if (!season || season.games !== pastGuards[key]) return null;
       seasons[key] = { ...season, games: PAST_GAMES };
+    }
+    // 読まなかった今季の試合は印に戻し、要約もそのまま置く（試合は変わっていない。塊は前のまま）
+    for (const key of current) {
+      const season = seasons[key];
+      if (!season || season.games !== seasonGuards[key].guard) return null;
+      const { digest } = seasonGuards[key];
+      seasons[key] = { ...season, games: SEASON_GAMES, ...(digest ? { gamesDigest: digest } : {}) };
     }
     return { ...records, seasons };
   };
@@ -530,10 +594,17 @@ export function assembleLight(core, order, parts, refs) {
     nextOrder.league = Object.keys(after.league);
     nextOrder.game = Object.keys(game);
     // 今季の試合は塊に分けて返す（保存側は中身の変わった塊だけ上げ直す）
-    const season = splitSeasonGames(records);
+    const season = splitSeasonGamesWithDigest(records, after.league);
     const gameBlocks = {};
     for (const [name, games] of Object.entries(season.blocks)) gameBlocks[name] = packGamesPart(games);
-    return { core: packResults(coreOut), order: nextOrder, records: packRecords(season.records), gameBlocks };
+    return {
+      core: packResults(coreOut),
+      order: nextOrder,
+      records: packRecords(season.records),
+      gameBlocks,
+      // 塊を読まなかった年（前の塊の参照をそのまま使う。`keepsGameBlock`）
+      keepBlocksOf: Object.keys(seasonGuards),
+    };
   };
   return { bundle: shaped, tracker, inspect };
 }
