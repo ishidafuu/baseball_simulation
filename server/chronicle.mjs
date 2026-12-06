@@ -20,7 +20,19 @@ import {
 import { SEASON_PHASES } from '../src/season/seasonManager.js';
 import { KOSHIEN_STAGE_LABEL } from '../src/season/koshien.js';
 import { SEASON_START_MONTH } from '../src/online/shared.js';
-import { teamSplitsOf } from '../src/online/recordStats.js';
+import { teamSplitsOf, movedKeysOf } from '../src/online/recordStats.js';
+import { seasonDigestOf } from './storage/seasonGuard.mjs';
+
+/**
+ * 今季の球団ごとの成績（`teamSplitsOf`）。軽い読みで試合を読んでいなければ、保存の時に作った要約から。
+ * ⚠ 要約を作った後に移籍した人がいる（移った人の鍵が違う）なら、要約は使わず試合から作り直す
+ *    （試合の番人に触れて、保存側が試合まで読んでやり直す）
+ */
+function currentTeamSplits(season) {
+  const splits = seasonDigestOf(season.games)?.splits;
+  if (splits && JSON.stringify(splits.moved) === JSON.stringify(movedKeysOf(season))) return splits.value;
+  return teamSplitsOf(season);
+}
 import { honorTitlesOf, honorsView, titleHistory } from './seasonAwards.mjs';
 import { npbShort } from './proDraft.mjs';
 import { withProCareer, proCareersOf, rowsWithCareer, newsOfCareers } from './proCareer.mjs';
@@ -552,7 +564,7 @@ export function teamChronicle(league, teamName, activeKeys = new Set()) {
     //    軽い読みでは読まない（触ると全体を読み直す。`snapshotParts.mjs`）。今季は試合の記録から作る
     const moved = new Map();
     const anyMoved = Object.values(season.players || {}).some((rec) => rec.teams?.includes(teamName) && rec.teams.length > 1);
-    const splits = anyMoved ? season.teamSplits || teamSplitsOf(season) : null;
+    const splits = anyMoved ? season.teamSplits || currentTeamSplits(season) : null;
     for (const rec of Object.values(season.players || {}))
       if (rec.teams?.includes(teamName) && rec.teams.length > 1) {
         const t = { batting: {}, pitching: {} };

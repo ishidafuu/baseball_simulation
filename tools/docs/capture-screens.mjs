@@ -216,10 +216,29 @@ async function runStep(page, full, onBefore) {
   await page.waitForTimeout(600);
 }
 
+// 動き（カードが浮かび上がる・小窓が出る）が終わるまで待つ。⚠ 撮るときは animations: 'disabled' で動きを
+// 最後まで進めるが、枠と切り抜きの位置はその前に測るので、動きの途中の位置になって枠がずれていた（監査24）。
+// 終わらない動き（回り続ける印）は待たない。長くても3秒で先へ進む
+async function settle(page) {
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getTiming?.().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]),
+  );
+}
+
 // ---------- 枠・入力の印を画面に描く（撮ったら消す） ----------
 async function resolveRect(page, where) {
   if (where.startsWith('cssall:')) {
     // 当たる要素をぜんぶ囲む1つの枠（左メニューのまとまり全部、など）
+    // ⚠ locator.all() は出るのを待たないので、先に1つ目を待つ（描くのが遅いと「場所が見つからない」で落ちた。監査24）
+    await page.locator(where.slice(7)).first().waitFor({ timeout: 30000 });
     const boxes = (await Promise.all((await page.locator(where.slice(7)).all()).map((l) => l.boundingBox()))).filter(Boolean);
     if (!boxes.length) throw new Error(`場所が見つからない: ${where}`);
     const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
@@ -411,6 +430,7 @@ async function shoot(browser, row, marksOf) {
     if (!row.file.endsWith('.gif')) {
       for (const s of steps) await runStep(page, s);
       await page.waitForTimeout(400);
+      await settle(page);
       const clip = await clipOf(page, row.crop, st);
       const marks = [];
       for (const m of marksOf(row.file)) marks.push({ no: m.no, ...(await onScreen(page, m.where)) });
@@ -425,6 +445,7 @@ async function shoot(browser, row, marksOf) {
     for (const s of steps.slice(0, Math.max(0, recAt))) await runStep(page, s);
     steps.splice(0, recAt + 1);
     await page.waitForTimeout(300);
+    await settle(page);
     const clip0 = await clipOf(page, row.crop, st);
     const grab = async (ms, input = null) => {
       if (input) {

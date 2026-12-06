@@ -1,6 +1,5 @@
 # 大きなデータファイル（229KB）
 src/data/playerNames.js
-js/data/playerNames.js
 
 # バックアップファイル
 *.old

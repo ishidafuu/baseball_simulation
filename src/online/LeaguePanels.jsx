@@ -29,6 +29,7 @@ import {
   ROSTER_STANDARD,
 } from './shared.js';
 import { PlayerStatsButton } from './PlayerPerformance.jsx';
+import StandingsTrend from './StandingsTrend.jsx';
 import TeamLineupButton from './TeamLineup.jsx';
 import { ShowMore } from './PageNav.jsx';
 import { Page } from './Page.jsx';
@@ -198,7 +199,8 @@ export function Standings({ view, action = null }) {
         // すぐ上の順位の球団とのゲーム差（`standingsGap.js`）
         const gaps = gamesBehind(rows);
         return (
-        <table key={league.id} className="online-standings">
+        <React.Fragment key={league.id}>
+        <table className="online-standings">
           <caption>{league.name}</caption>
           <thead>
             <tr>
@@ -313,6 +315,8 @@ export function Standings({ view, action = null }) {
             })}
           </tbody>
         </table>
+        <StandingsTrend series={view.standingsTrend?.[league.id]} ownTeam={view.teamName} />
+        </React.Fragment>
         );
       })}
     </section>

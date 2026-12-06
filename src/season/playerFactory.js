@@ -17,6 +17,7 @@ import { generateBats } from '../utils/handedness.js';
 import { fillPlayerOrigin } from './playerOrigin.js';
 import { withSeededRandom, hashSeed, shuffleInPlace } from '../game/rng.js';
 import { generateScoutComment } from '../game/scoutComment.js';
+import { markHeavyBall } from '../game/heavyBall.js';
 
 /**
  * 特性の数を決定（確率分布）
@@ -284,6 +285,8 @@ export function createCandidatePlayer(options) {
     fillPlayerOrigin(player, { university: options.withUniversity !== false }),
   );
 
+  // 重い球（生まれたときの回転が低い投手。`heavyBall.js`）
+  markHeavyBall(player);
   player.scoutComment = generateScoutComment(player);
   return player;
 }

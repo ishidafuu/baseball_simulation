@@ -13,7 +13,9 @@
 //         古い保存を書き換える段は無い（持たない保存はトライアウトを最初からやり直す）。
 // 2.17.0: 大学の卒業・入部レポート（seasonData.universityGraduationReport）に NPB の指名
 //         （npbDrafted）を足した。項目を足しただけで段は無い（持たない保存は指名の欄を出さない）。
-export const CURRENT_SAVE_VERSION = '2.17.0';
+// 2.18.0: 重い球（生まれつきの低回転の投手の印 `pitching.heavyBall`）を足した。前からいる投手は
+//         いまの回転が20以下なら付ける（`heavyBall.js` の `markHeavyBall`）。
+export const CURRENT_SAVE_VERSION = '2.18.0';
 
 // "a.b.c" を比較。a<b→-1, a>b→1, 等しい→0。数値でない部分は0扱い。
 export function compareVersions(a, b) {
@@ -29,6 +31,7 @@ export function compareVersions(a, b) {
 import { createSeededRandom, hashSeed } from './rng.js';
 import { tryoutDraftPlayers } from '../season/tryoutDraftState.js';
 import { clampOverCap } from '../utils/constants.js';
+import { markHeavyBall } from './heavyBall.js';
 
 // 1選手に必須フィールドの既定値をバックフィルする（破壊しない・欠損のみ補う）。
 export function normalizePlayer(p) {
@@ -180,7 +183,16 @@ function normalizeSaveData(data) {
 // バージョン別の破壊的変更ステップ。version より古いセーブに apply() を適用する。
 // 例: { version: '3.0.0', apply(data) { /* フィールド名変更など */ } }
 const MIGRATIONS = [
-  // （現時点では構造の破壊的変更なし。正規化のみで対応）
+  {
+    version: '2.18.0',
+    // 重い球: 生まれたときの回転は残っていないので、いまの回転が20以下の投手に付ける（何度当てても同じ）
+    apply(data) {
+      for (const team of Object.values(data.teamsData || {}))
+        for (const p of team?.players || []) markHeavyBall(p);
+      for (const p of data.releasedPlayersPool || []) markHeavyBall(p);
+      for (const p of tryoutDraftPlayers(data.seasonData?.tryoutDraft)) markHeavyBall(p);
+    },
+  },
 ];
 
 // セーブデータを現行スキーマへ移行する。

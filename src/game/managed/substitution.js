@@ -139,6 +139,24 @@ function swapTwoWayReliever({ players, player1, player2 }) {
   }
 }
 
+/**
+ * 退く選手（out）の守りの場所を入る選手（inn）に渡す。
+ * ⚠ DH は守備位置ではなく `_isDH` の印で持つ（position は本来の守備位置のまま。lineup.js）。
+ *    以前は position だけ写して印を渡さなかったので、DH に代わって入った選手が本来の野手と同じ守備位置に
+ *    重なり、守備の記録が二重に付く・捕手が二人に見える、が起きていた。印も渡す（監査24）。
+ *    position は今までどおり写す（控えの投手が DH に入ったとき、自分の 'pitcher' のままだと
+ *    `position === 'pitcher'` で探す所が投手を2人と見る。守備の検索はどれも `!_isDH` で DH を外す）
+ */
+export function takeOverFieldSpot(out, inn) {
+  inn.position = out.position;
+  if (out._isDH) {
+    inn._isDH = true;
+    delete out._isDH;
+  } else {
+    delete inn._isDH;
+  }
+}
+
 // スタメンと控えの交代。player1 / player2 は setTeam の中で写した選手で、直接書き換える
 function swapStarterAndBench({ player1, player2, gameStarted }) {
   // スタメンフラグを交換
@@ -161,14 +179,14 @@ function swapStarterAndBench({ player1, player2, gameStarted }) {
   if (tempStarter) {
     // player1がスタメンだった → player2がスタメンになる
     player2.battingOrder = player1.battingOrder;
-    player2.position = player1.position;
+    takeOverFieldSpot(player1, player2);
     player1.battingOrder = 0;
     // ベンチに下がる選手の守備位置を最高適正ポジションに戻す
     player1.position = getBestFitPosition(player1);
   } else {
     // player2がスタメンだった → player1がスタメンになる
     player1.battingOrder = player2.battingOrder;
-    player1.position = player2.position;
+    takeOverFieldSpot(player2, player1);
     player2.battingOrder = 0;
     // ベンチに下がる選手の守備位置を最高適正ポジションに戻す
     player2.position = getBestFitPosition(player2);

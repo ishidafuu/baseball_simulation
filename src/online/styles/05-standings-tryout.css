@@ -763,3 +763,47 @@
 .online-client-error-list button {
   justify-self: start;
 }
+
+/* 順位の推移（先方 Issue #26 の5）。順位表の部ごとの下。押して開く */
+.online-trend-chart {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  touch-action: pan-y;
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 6px;
+}
+.online-trend-cursor {
+  stroke: currentColor;
+  stroke-width: 0.8;
+  stroke-dasharray: 3 3;
+}
+.online-trend-day {
+  margin: 4px 0;
+  font-weight: 700;
+}
+.online-trend-day small {
+  font-weight: 400;
+  opacity: 0.7;
+}
+.online-trend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.online-trend-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.online-trend-list li[data-own] {
+  font-weight: 700;
+}
+.online-trend-list li small {
+  margin-left: auto;
+  opacity: 0.8;
+}

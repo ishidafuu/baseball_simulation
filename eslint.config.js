@@ -12,16 +12,19 @@ const jsxNoUndef = {
     const defined = (scope, name) => {
       for (let s = scope; s; s = s.upper) {
         const v = s.set.get(name);
-        if (v && (s.type !== 'global' || v.defs.length > 0)) return true;
+        // `/* global Foo */` で書いた名前も定義あり（defs は無いが、コメントで宣言してある）
+        if (v && (s.type !== 'global' || v.defs.length > 0 || v.eslintExplicitGlobalComments?.length > 0)) return true;
       }
       return false;
     };
     return {
       JSXOpeningElement(node) {
-        // <Foo> と <Foo.Bar> の頭だけを見る（<div> のような小文字の要素・<a:b> は見ない）
+        // <Foo> と <foo.Bar>・<Foo.Bar> の頭だけを見る（<div> のような小文字1語の要素・<a:b> は見ない）。
+        // ⚠ 点の付く名前は頭が小文字でも変数（<motion.div> の motion の import 忘れは ReferenceError。監査24）
         let name = node.name;
+        const member = name.type === 'JSXMemberExpression';
         while (name.type === 'JSXMemberExpression') name = name.object;
-        if (name.type !== 'JSXIdentifier' || !/^[A-Z]/.test(name.name)) return;
+        if (name.type !== 'JSXIdentifier' || name.name === 'this' || (!member && !/^[A-Z]/.test(name.name))) return;
         const scope = context.sourceCode.getScope(node);
         if (!defined(scope, name.name))
           context.report({ node: name, messageId: 'undef', data: { name: name.name } });

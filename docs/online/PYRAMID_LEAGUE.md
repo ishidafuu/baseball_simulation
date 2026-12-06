@@ -811,6 +811,10 @@ PCの画面に収まる）。項目を足すときは、どれかを削るか列
   同じまとめへ移した（`YearSummary.kt`・`YearSummaryCard`）。`lastOffseason` はアプリの通知
   （`year`・`departed`）がまだ読むので残している。能力の差（`gains`）は Web もアプリも読まなくなったが、
   古い版のアプリが空の札を出すだけなので、ほとんどの人が新しい版にしてから外す。
+  ⚠ **アプリのホームは 2026-12-05 に紙面の記事へ替えた**（いしだ「新聞の上の情報、これ新聞に書くべきじゃない？」）。
+  紙面の上の札をやめ、年度更新から開幕した月まで地元紙に「昨季の総括」（順位・入退団・主な出来事）を載せる
+  （アプリ `FrontPageYear.kt`・PC の新聞 `src/online/paper/yearNews.js`。文は両方同じで、照合の場面 `summary`）。
+  札は手続きの画面に残してある。
 - **トレードは活躍の場を与える場**（`src/online/tradeSearch.js` の `playingTimeFactor`）。
   いしだ 2026-11-24「トレードは戦力の充実はもちろんですが、選手に活躍の場を与える場にすべきです。
   もっとも得点が高いのは、余剰戦力が相手チームでレギュラーになれる場合です」。
@@ -843,7 +847,9 @@ PCの画面に収まる）。項目を足すときは、どれかを削るか列
   ⚠ 変えるのは**キャンプの「フォーム改造」**。2026-11-23 から投手も野手も使える（投手は投球フォーム、
   野手は打撃フォーム）。対象の種類は `campTargetKind` が選手で分ける（サーバーの受け付け・実行・画面・
   アプリの4か所が必ずこれを通す）。判定は `batter-stance-check`。
-- **NPBドラフトの発表**（Web の `ProDraftResult.jsx`・アプリの `ProDraftCard`。ホーム・手続き・契約更改）。
+- **NPBドラフトの発表**（Web の `ProDraftResult.jsx`・アプリの `ProDraftCard`。手続き・契約更改）。
+  ホームは 2026-12-05 から札ではなく**紙面の記事**（指名から年度更新まで。地元紙は自球団の選手を先に、
+  全国紙はリーグ全体。アプリ `FrontPageYear.kt`・PC の新聞 `src/online/paper/yearNews.js`、照合の場面 `draft`・`draftOther`）。
   中身はビューの `chronicle.proDrafted` のその年の行。名前を押すと指名した時点の能力が開く
   （保存の `proDrafted[].player`。`server/proDraft.mjs` の `draftSnapshot` で、新しい24件にだけ
   残す。ビューには今年の指名の分だけ載せる。`server/chronicle.mjs`）。

@@ -53,6 +53,12 @@ private fun JsonElement?.wholeOrNull(): Int? = num()?.takeIf { it.isFinite() && 
 fun hasLivePlays(game: JsonElement?): Boolean =
     game.at("plays").obj()?.values?.any { rows -> rows.list().any { r -> (r as? JsonArray)?.let { it.size >= 5 } == true } } == true
 
+/**
+ * 点の札の O の丸の数。ふだんは2つで、3つ目のアウトの結果（チェンジ・試合終了）だけ3つにして全部灯す
+ * （Web の `LivePlays.jsx` の `Bso` と同じ。毎晩の見回り 2026-12-04 で Web だけ直していた。監査24）
+ */
+fun outLampCount(outs: Int): Int = if (outs >= 3) 3 else 2
+
 /** 塁の並び（一塁＝1・二塁＝2・三塁＝4 の和）→ 「一・二塁」「満塁」 */
 fun basesText(bases: Int): String {
     if (bases == 0) return "走者なし"

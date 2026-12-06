@@ -38,7 +38,10 @@ import { staffReportView } from './staffReport.mjs';
 import { teamRatings } from '../src/online/teamRatings.js';
 import { ownerRecords } from './ownerRecords.mjs';
 import { seasonReview } from './seasonReview.mjs';
+import { standingsTrendFor } from './standingsTrend.mjs';
 import { strategyStats } from '../src/online/strategyStats.js';
+import { recentGameDetail } from './recentGames.mjs';
+import { seasonDigestOf } from './storage/seasonGuard.mjs';
 import { tiesArticles } from '../src/online/hometown.js';
 import { teamDisplayOf, teamHomeOf, teamLabelIn } from '../src/online/membership.js';
 import { attachTeamLogos } from '../src/online/look/teamLogo.js';
@@ -281,38 +284,6 @@ export function teamStreaks(schedule) {
 }
 
 /**
- * その試合の本塁打（打った人と「何号」）。
- *
- * ⚠ **記録（`league.records`）から引く**。日程の `result` には打席の中身が
- *    残っていない（1試合100KBになるので削っている）。
- * ⚠ 何号かは記録を取ったときに置いた `seasonHomeruns`（その試合までの通算）。
- *    古い試合には無いので、そのときは番号を付けずに名前だけ返す。
- * ⚠ 1試合に2本なら `通算-1号` と `通算号`。
- * ⚠ **多すぎたら切る**。ホームの枠は決まっているので、4本以上は数だけ添える。
- */
-function homerunsOf(league, game, year) {
-  const box = league.records?.seasons?.[year]?.games?.[game.id];
-  if (!box?.teams) return null;
-  // ⚠ 記録がある試合は**本塁打0でも空の配列**を返す（画面が「なし」と出せる。
-  //    null は「記録そのものが無い試合」）
-  const hit = [];
-  for (const [teamName, lines] of Object.entries(box.teams))
-    for (const line of lines) {
-      const n = line.batting?.homeruns || 0;
-      if (!n) continue;
-      for (let i = 0; i < n; i += 1)
-        hit.push({
-          name: line.name,
-          team: teamName,
-          number: line.seasonHomeruns
-            ? line.seasonHomeruns - (n - 1 - i)
-            : null,
-        });
-    }
-  return hit;
-}
-
-/**
  * 自球団の**直近の試合**（新しい順ではなく**古い順**で返す。画面が上から並べる）。
  *
  * ⚠ リーグ全体の `results`（直近14試合）では足りない。12球団は毎ターン6試合
@@ -320,12 +291,24 @@ function homerunsOf(league, game, year) {
  * ⚠ 通し番号の数え方は `ownUpcomingGames` と**同じ**にすること。片方だけ
  *    数え方を変えると、同じ試合が画面の左右で違う番号になる。
  */
+/** 作戦別成績。軽い読みで試合を読んでいなければ、保存の時に作った要約から（`storage/seasonGuard.mjs`） */
+function strategyStatsOf(games, teamName) {
+  const digest = seasonDigestOf(games);
+  if (digest?.strategy) return Object.hasOwn(digest.strategy, teamName) ? digest.strategy[teamName] : null;
+  return strategyStats(games, teamName);
+}
+
 export function ownRecentGames(schedule, ownTeam, size = 5, league = null) {
   const own = ownGamesByDate(schedule, ownTeam);
   const played = [];
   own.forEach((g, i) => {
-    if (!g.result) return;
-    played.push({
+    if (g.result) played.push([g, i]);
+  });
+  // ⚠ 本塁打・得点経過は出す分（直近 `size` 試合）だけ引く。前は自球団の全試合ぶん記録を引いていた
+  return played.slice(-size).map(([g, i]) => {
+    // 本塁打（打った人と何号）と回ごとの得点経過。記録の無い試合では null
+    const detail = league ? recentGameDetail(league, g) : null;
+    return {
       id: g.id,
       date: g.date,
       number: i + 1,
@@ -340,15 +323,12 @@ export function ownRecentGames(schedule, ownTeam, size = 5, league = null) {
       decisions: decisionRefs(g.result.decisions),
       // ⚠ 本塁打（打った人と何号）。直近の行の高さを今後の行にそろえるために
       //    足した（いしだ要望）。記録の無い試合では null
-      homeruns: league ? homerunsOf(league, g, league.season.year) : null,
+      homeruns: detail ? detail.homeruns : null,
       // 回ごとの得点と得点経過（アプリの速報再生・試合の詳細）。記録の無い試合では null
       lineScore: g.result.lineScore || null,
-      scoring: league
-        ? league.records?.seasons?.[league.season.year]?.games?.[g.id]?.scoring || null
-        : null,
-    });
+      scoring: detail ? detail.scoring : null,
+    };
   });
-  return played.slice(-size);
 }
 
 export function projectLineup(team) {
@@ -573,6 +553,8 @@ function leagueWideItems(l, wide, shared) {
       (l.teams || []).map((t) => [t.name, t.league]),
     ),
     teamStreaks: teamStreaks(l.season.schedule),
+    // 順位の推移（部ごと。日ごとの順位・勝・敗。順位表の下のグラフ。`standingsTrend.mjs`）
+    standingsTrend: standingsTrendFor(l),
     leaders: withPace(leagueLeaders(l, seasonStatsOf, labelOf), l, left),
     races: leagueRaces(l, left),
     seasonReview: seasonReview(l, (name) => teamLabels[name]?.short || name),
@@ -734,6 +716,7 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
     standings: l.season.standings,
     // 球団ごとの今の連勝・連敗（全国紙の「○○、5連勝」）。引き分けは続きを切る
     teamStreaks: items.teamStreaks,
+    standingsTrend: items.standingsTrend,
     // ⚠ 各項目の上位10人（Web は5人まで出す）。12球団×24人をなめるので**1回の投影で1度だけ**作る
     // ⚠ 数える項目の上位には「このままなら年間○」（`pace`）を添える
     leaders: items.leaders,
@@ -972,7 +955,7 @@ export function projectLeague(bundle, userId, sessionId, adminId, shared = null)
     // 同窓・地元の縁（地元紙の記事。自球団と次の相手。飾り。`hometown.js`）
     ties: tiesFor(l, member.teamName, team, teamLabels),
     // 作戦別成績（自球団だけ。今季、方針の印のある試合。`strategyStats.js`）
-    strategyStats: strategyStats(l.records?.seasons?.[l.season.year]?.games, member.teamName),
+    strategyStats: strategyStatsOf(l.records?.seasons?.[l.season.year]?.games, member.teamName),
     // 参加した時刻（はじめての1週間の案内。`firstWeek.js`。リーグを作ったときの人には無い）
     joinedAt: member.joinedAt || null,
     notices: l.notices.slice(0, 4),

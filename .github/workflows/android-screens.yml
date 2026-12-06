@@ -3,13 +3,24 @@ name: android-screens
 # スマホアプリの画面の見回り。エミュレーターで全画面を開いてスクショを撮る（約20分）。
 # 場面（初期メンバー選択・キャンプ・シーズン中・契約更改・トライアウト）は
 # mobile/tools/seed-league.mjs が開発サーバーの保存として作る。
-# スクショはフォークでは android-screens ブランチに置く。成果物（Artifacts）には落ちたときだけ出す。
+# スクショは git の隠れた置き場に置く（ブランチではないので、ふつうの clone・fetch には付いてこない）:
+#   main の分     … refs/screens/main
+#   PR・手動の分  … refs/screens/pr（いちばん新しい実行の分で上書き。どの版かはコミットの題）
+# 取り出し方: git fetch --depth 1 origin refs/screens/main && git show FETCH_HEAD:shots/<名前>.png > x.png
+# 成果物（Artifacts）には落ちたときだけ出す。
 # ⚠ android.yml とは別の実行にしておく。同じ実行に入れると、見回りが終わるまで APK のリンクが出ず、
 #    APK の横に50MBのスクショが並ぶ（2026-11-16 に一度まとめて戻した）
 on:
   push:
-    # pr/** は PR を頼むためだけのブランチ（upstream-pr.yml）
-    branches-ignore: ['pr/**']
+    # ⚠ push で動くのは main だけ（android.yml と同じ）。作業ブランチは PR で動く。前はどのブランチの push でも
+    #    動き、しかも ice-north ではスクショをどこにも残していなかった（置くのはフォークだけ・成果物は落ちたときだけ）ので、
+    #    約20分の実行が写真を捨てていた（2026-12-06）。PR を出す前に見たいときは Actions の「Run workflow」
+    branches: [main, master]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-screens.yml'
+      - '.github/ci/gradle-retry.sh'
+  pull_request:
     paths:
       - 'mobile/**'
       - '.github/workflows/android-screens.yml'
@@ -17,7 +28,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: android-screens-${{ github.ref }}
+  group: android-screens-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -112,15 +123,21 @@ jobs:
           name: android-screens-failed
           path: screens/
           retention-days: 3
-      # 作業用のフォーク（ice-north 以外）では、ブランチにも置いて git で取り出せるようにする
-      - name: スクショをブランチに置く（フォークのみ）
-        if: always() && github.repository_owner != 'ice-north'
+      # スクショを隠れた置き場（refs/screens/…）に置く。見回りが途中で落ちても、撮れた分は置く。
+      # ⚠ フォークからの PR は書き込めない（トークンが読むだけ）ので置かない
+      - name: スクショを置く
+        if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        env:
+          DEST: ${{ (github.event_name == 'push' && 'main') || 'pr' }}
+          # ⚠ 引用符で囲む。囲まないと「 #」から後ろが YAML の注釈になり、式が途中で切れてファイルごと読めなくなる
+          TITLE: "screens ${{ github.event.pull_request.head.sha || github.sha }} ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
         run: |
-          [ -d screens ] || exit 0
+          [ -d screens/shots ] || { echo "スクショが無い（見回りが撮る前に落ちた）"; exit 0; }
           cd screens
-          git init -q -b android-screens
+          git init -q -b screens
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
-          git commit -qm "screens ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-screens
+          git commit -qm "$TITLE"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/screens/$DEST"
+          echo "置いた: refs/screens/$DEST（$TITLE）" >> "$GITHUB_STEP_SUMMARY"

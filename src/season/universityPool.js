@@ -13,6 +13,7 @@ import { getUniversityGrowthMultiplier, UNIVERSITY_TEAMS } from '../university/u
 import { assignHighSchool } from '../data/highSchoolData.js';
 import { getVelocityCap, getVelocityCatchupMult } from '../utils/physics.js';
 import { dexterityMult } from './growthUtils.js';
+import { markHeavyBall } from '../game/heavyBall.js';
 import { STAT_GROWTH, growthThreshold, growthDecayRate, stochasticRound, ceilOf, dampBreakingGain } from './growthSystem.js';
 import { generateHandedness } from '../utils/handedness.js';
 import { releasedPlayersPool, TEAMS_DATA } from '../teams-data.js';
@@ -422,7 +423,7 @@ function generateHighSchoolPlayer(id) {
   const famNoise = Math.round((Math.random() - 0.5) * 8);
   const fame = Math.max(0, Math.min(50, schoolRankFame + abilityFame + overallBonus + famNoise));
 
-  return {
+  const player = {
     id,
     name,
     age: 18,
@@ -472,6 +473,9 @@ function generateHighSchoolPlayer(id) {
     seasonStats: createEmptyStats(),
     careerStats: createEmptyStats()
   };
+  // 重い球（生まれたときの回転が低い投手。`heavyBall.js`）
+  markHeavyBall(player);
+  return player;
 }
 
 function generateFielderArsenalBasic() {

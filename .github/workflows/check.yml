@@ -22,6 +22,9 @@ jobs:
   # 重さが揃うように2台へ分ける（run-checks.mjs の --shard。分け方は各検査の slow の目安で決まる）
   check:
     runs-on: ubuntu-24.04
+    # ⚠ どのジョブにも打ち切りを置く。無いと、画面検査などが固まったときに GitHub の既定の6時間まで待ち続ける
+    #    （ふだんの長さの2〜3倍。check 9〜14分・ui 10〜13分・ui-yearend 5〜6分。2026-12-06）
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +51,7 @@ jobs:
   #    整理の PR（題かブランチ名に「整理」「tidy」「refactor」）だけ違いで落とし、ほかは知らせる（notice）だけ
   replay:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,6 +72,7 @@ jobs:
   # progression-check（多年次の人口保存・年齢ピラミッド・ポジション均衡）
   progression:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,6 +86,7 @@ jobs:
   # オンラインの通年検査（1年目の開幕から2年目まで実際の日次で進める。約2〜3分）
   online-season:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,11 +96,16 @@ jobs:
       - run: npm ci
       - name: Online actual daily season (year 1 to year 2)
         run: npm run check:online:season
+      # アプリが読む項目（mobile/tools/view-contract.mjs）が、年度更新のあとのキャンプまでの答えにもあるか（約80秒）。
+      # 開幕直後の分は check で回る。年の分は check:full にしか無く、CI のどこでも走っていなかった（監査23 判断2）
+      - name: App view contract through the year
+        run: node tools/sim-harness/online-view-contract-check.mjs --year
 
   # 保存とビューの大きさが上限（tools/sim-harness/size-budget.json）の内か。1年目の開幕から2年目まで進めて測る（約3分）。
   # 大きさの表は実行のまとめ（Summary）に出る
   online-size:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -109,6 +120,7 @@ jobs:
   # 4モードを同時に進めて、4コアで約2分半）。ui ジョブに足すとそのぶん延びるので、別のジョブで並べる
   ui-yearend:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -155,6 +167,7 @@ jobs:
   ui:
     # Playwright 1.58.x が対応するOSへ固定し、latestの更新による導入失敗を防ぐ。
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -10,7 +10,7 @@
 
 - `npm run dev`: 開発サーバー。保存領域のオリジンを固定するため `vite.config.js` の `strictPort` を維持する。
 - `npm run build`: 配布用のHTMLを2枚作る。一人用 `dist/index.html`（`src/main.jsx`）とオンライン `dist/online.html`（`online.html` → `src/onlineMain.jsx`。本番は `vercel.json` の rewrites で `/online` をここへ、開発サーバーと `vite preview` は `vite.config.js` の `onlinePath` が同じ振り分け）。オンラインの画面検査は `dist/online.html` を開く（`lib/browser.mjs` の `distHtml`）。オンラインの画面から一人用の大きなもの（選手名の表・一人用の画面）を import しない（`online-dist-split-check` が選手名の表と日程画面の印・大きさの上限で見る）。
-- `npm run lint -- --quiet`: React Hooks の呼出順と、定義の無い名前（`no-undef` と、JSX の部品の名前を見る `eslint.config.js` の `local/jsx-no-undef`。`src`・`server`・`api`・`tools`）を検査する。
+- `npm run lint -- --quiet`: React Hooks の呼出順と、定義の無い名前（`no-undef` と、JSX の部品の名前を見る `eslint.config.js` の `local/jsx-no-undef`。`src`・`server`・`api`・`tools`）と、乱数を返す比較関数での並べ替え（混ぜるときは `src/game/rng.js` の `shuffleInPlace`。ブラウザで並びが揺れる。`tools` は対象外）を検査する。
 - `npm run check:quick`（約30秒）: 普段の作業で回す。lint と軽い検査。
 - `npm run check`（4コアで約6分。いちばん長い online-coach-check が約4分）: コミット前に回す。全検査を CPU の数だけ並列に走らせる。`check:full` は複数年進行も足す。
 - `npm run check:ui`（約2分）: 一人用の通し検査。ビルドしてブラウザで開幕からドラフト会議まで進める。
@@ -19,6 +19,7 @@
 - 動きを変えない整理（関数の移動・写しの片付け）は `npm run check:replay -- --strict` で確かめる（約1分半）。固定の種で一人用の試合とオンラインの開幕40回を回し、結果のハッシュを**ice-north の main との分かれ目のコミット**（`--base` で変えられる）を同じように回したものと比べる。年度更新をまたぐ分は `--year`。記録のファイルは持たない（前は `replay-hashes.json` に記録していて、動きを変える PR が毎回書き直してぶつかった）。CI は check.yml の replay ジョブで、PR の題かブランチ名に「整理」「tidy」「refactor」があるときだけ違いで落とし、ほかは知らせるだけ。
 - 取りこぼし検知: `npm run check:unmerged` で、作業ブランチにあって ice-north の main に無いコミットが一覧になる（手元にフォークの remote があればフォークのブランチ、無ければ ice-north のブランチを見る）。**PR を出す前と、総合監査の最初に回す**。直しは別のブランチに置かず、開いている PR のブランチに載せる（別のブランチに置いた直しは、PR に入らないまま忘れられたことがある）。
 - PR: **ice-north/baseball_simulation に直接ブランチを push して、そこから main へ PR を作る**（いしだは 2026-12-04 から Collaborator。フォークからの PR は Vercel の Git Fork Protection で毎回プレビューが承認待ちになるため。Fork Protection は切らない: 切ると誰のフォークの PR でも、承認なしで Vercel の環境変数を読めるコードが動く）。main は ruleset「main を緑に保つ」で、PR を通さないマージ・直接の push・強制の上書き・削除ができず、必須の検査（check・progression・ui・ui-yearend）が緑のときだけマージできる。ice-north へ push できないセッション（フォークしか触れない）だけ、従来の道を使う: 題と本文だけのコミットを作業ブランチの先頭に載せてフォークの `pr/<ブランチ名>` へ push すると、作業ブランチを ice-north の同じ名前のブランチへ写して PR が作られる（`.github/workflows/upstream-pr.yml` の先頭。ワークフローを変えるブランチだけはフォークのブランチから作る）。**写した後にフォークへ足したコミットは PR に載らない**ので、足したらもう一度 `pr/` で頼む。
+- 置き場は ice-north に寄せる（2026-12-06）: 作業ブランチ・PR・10年の長期シミュ（`sim/**` への push で long-sim.yml）・アプリの画面のスクショ（`refs/screens/main`・`refs/screens/pr`。取り出し方は `mobile/README.md` の「ビルド」）は ice-north。フォーク（ishidafuu/baseball_simulation）に残すのは要望の掲示板（Issues と、そこから動く即時対応）だけ。CI の検査（check.yml）は作業ブランチの push では走らない（PR と main だけ）ので、PR を出す前の全検査は手元で `npm run check`。どのジョブにも打ち切り時間がある（固まっても6時間は待たない）。
 
 触った場所ごとに、少なくとも回す検査:
 

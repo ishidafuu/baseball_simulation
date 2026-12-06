@@ -20,6 +20,7 @@ import {
   assembleWorld,
   runWithLightRead,
   isGameBlockName,
+  keepsGameBlock,
 } from '../../../server/storage/snapshotParts.mjs';
 import { createStopwatch, pushTiming } from '../../../server/storage/timings.mjs';
 
@@ -71,6 +72,11 @@ export class MemoryStore {
   }
   // ⚠ 「まず軽い読み、だめなら全体で読み直す」判定は本番と同じ関数（`runWithLightRead`）を使う。
   //    書き写すと、片方だけ直したときに検査が本番の取りこぼしを捕まえられない
+  // 検査用: 保存してある形（芯と部分の文字）をそのまま返す。書き換えると次の読みに効く
+  //（要約の無い古い保存を作る `online-light-games-check`）
+  rawForTest() {
+    return memory.get(this.path);
+  }
   // 処理時間の記録（本番は `views._timings`。`SupabaseStore.readTimings`）
   async readTimings() {
     return this.timings || null;
@@ -115,14 +121,15 @@ export class MemoryStore {
             return { stored, value: run.bundle, run, world: true };
           }
           if (!(light && split)) return { stored, value: await this.read(), run: null };
-          // 本番の `loadSnapshot` と同じく、軽い読みは記録と今季の試合の塊だけ読む
+          // 本番の `loadSnapshot` と同じく、軽い読みは記録だけ読む（'light-games' は今季の試合の塊も）
           const records =
             stored.parts.records === undefined ? {} : { records: JSON.parse(stored.parts.records) };
-          for (const [name, text] of Object.entries(stored.parts))
-            if (isGameBlockName(name)) records[name] = JSON.parse(text);
+          if (mode === 'light-games')
+            for (const [name, text] of Object.entries(stored.parts))
+              if (isGameBlockName(name)) records[name] = JSON.parse(text);
           const refs = Object.fromEntries(Object.keys(stored.parts).map((name) => [name, {}]));
           const run = assembleLight(JSON.parse(stored.core), stored.order, records, refs);
-          return { stored, value: run.bundle, run };
+          return { stored, value: run.bundle, run, mode };
         },
         attempt: async ({ value, run }) => {
           const outcome = await watch.time('run', () => fn(value, control));
@@ -144,7 +151,8 @@ export class MemoryStore {
         memory.set(this.path, { core: JSON.stringify(next.core), order: next.order, parts });
       } else if (prepared) {
         const parts = { ...stored.parts };
-        for (const name of Object.keys(parts)) if (isGameBlockName(name)) delete parts[name];
+        for (const name of Object.keys(parts))
+          if (isGameBlockName(name) && !keepsGameBlock(name, prepared)) delete parts[name];
         if (prepared.whole || prepared.records === undefined) delete parts.records;
         else {
           parts.records = JSON.stringify(prepared.records);
@@ -163,7 +171,8 @@ export class MemoryStore {
       }
       if (marks.size) attemptMarks.delete(this.path);
       // 'world' は世界まで読んだ（終わった年の試合だけ読まない）。'full' は全部読んだ
-      this.lastMode = loaded.world ? 'world' : run ? 'light' : 'full';
+      // 'light-games' は軽い読みで、今季の試合の塊も読んだ
+      this.lastMode = loaded.world ? 'world' : run ? loaded.mode || 'light' : 'full';
       // 何回読んだか（世界に触れて全体でやり直すと2）。全体の印の付け忘れを見る
       this.lastAttempts = attempts;
       this.timings = pushTiming(this.timings, {
