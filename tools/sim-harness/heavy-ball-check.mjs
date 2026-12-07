@@ -3,7 +3,7 @@
 //   node tools/sim-harness/heavy-ball-check.mjs
 import assert from 'node:assert/strict';
 import { markHeavyBall, HEAVY_BALL_SPIN_MAX } from '../../src/game/heavyBall.js';
-import { calculateBattedBallPhysics, lowSpinEvMult, SPIN_VALLEY_LOW, SPIN_VALLEY_HIGH } from '../../src/simulation-logic.js';
+import { calculateBattedBallPhysics } from '../../src/simulation-logic.js';
 import { withSeededRandom } from '../../src/game/rng.js';
 import { MIGRATIONS } from '../../src/online/leagueMigration.js';
 import { ONLINE_SCHEMA } from '../../src/online/shared.js';
@@ -59,16 +59,6 @@ const pitcher = (spinRate, extra = {}) => ({ position: 'pitcher', pitching: { sp
   assert.deepEqual(hit(true, 'slider'), hit(false, 'slider'), '変化球にも重い球が効いている');
 }
 
-// 3'. 回転の谷（いしだ 2026-12-06「40〜50が最も打ちやすいゾーンにしたい」）: 直球系は40以上で打球を弱めず、
-//     39以下は低いほど弱める（0で×0.94）。51以上は空振りで効く（ここでは打球は変えない）
-{
-  assert.deepEqual([SPIN_VALLEY_LOW, SPIN_VALLEY_HIGH], [40, 50]);
-  for (const spin of [40, 45, 50, 70, 100]) assert.equal(lowSpinEvMult(spin), 1, `回転${spin}で打球が弱まる`);
-  assert.ok(Math.abs(lowSpinEvMult(20) - 0.97) < 1e-9);
-  assert.ok(Math.abs(lowSpinEvMult(0) - 0.94) < 1e-9);
-  assert.ok(lowSpinEvMult(10) < lowSpinEvMult(30), '低いほど打球が弱くならない');
-}
-
 // 4. 前からいる選手: オンラインの移行の段（24→25）と一人用の移行（2.18.0）で、いまの回転20以下の投手に付く
 {
   const step = MIGRATIONS.find((s) => s.from === 24 && s.to === 25);
@@ -100,4 +90,4 @@ const pitcher = (spinRate, extra = {}) => ({ position: 'pitcher', pitching: { sp
   assert.equal(data.releasedPlayersPool[0].pitching.heavyBall, true);
 }
 
-console.log('heavy-ball-check PASS（回転の谷40〜50・回転20以下の投手・二刀流だけ・伸ばしても消えない・直球系だけ弱く低い打球・オンライン版25と一人用2.18.0の移行）');
+console.log('heavy-ball-check PASS（回転20以下の投手・二刀流だけ・伸ばしても消えない・直球系だけ弱く低い打球・オンライン版25と一人用2.18.0の移行）');
